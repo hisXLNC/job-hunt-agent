@@ -74,6 +74,8 @@ func StandIn() llm.Engine {
 			out = standMailReply(req.Input.(mailInput))
 		case "senders":
 			out = standSenders(req.Input.([]Sender))
+		case "role_words":
+			out = wordsOut{Words: standWords(req.Input.(wordsInput))}
 		case "check_cv":
 			out = standCheck(req.Input.(checkInput))
 		case "offer":
@@ -1193,4 +1195,27 @@ func standCVIdea(in cvIdeaInput) CVIdea {
 		}
 	}
 	return CVIdea{}
+}
+
+// standWords finds a posting's word on the CV by its longest word: the line
+// that has it shows it.
+func standWords(in wordsInput) []WordShown {
+	var out []WordShown
+	for _, w := range in.Words {
+		long := ""
+		for _, f := range strings.Fields(strings.ToLower(w)) {
+			if len(f) > len(long) {
+				long = f
+			}
+		}
+		x := WordShown{Word: w, Kind: "no"}
+		for _, line := range strings.Split(in.Sent, "\n") {
+			if len(long) > 4 && strings.Contains(strings.ToLower(line), long) {
+				x.Kind, x.Where = "close", strings.TrimSpace(line)
+				break
+			}
+		}
+		out = append(out, x)
+	}
+	return out
 }

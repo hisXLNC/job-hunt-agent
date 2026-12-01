@@ -3,12 +3,14 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ledongthuc/pdf"
 
+	"jobhunt/internal/brain"
 	"jobhunt/internal/store"
 )
 
@@ -470,5 +472,33 @@ func TestClearingTakenDownRoles(t *testing.T) {
 	}
 	if n, _ := e.ClearTakenDown(); n != 0 {
 		t.Errorf("a second tidy closed %d more", n)
+	}
+}
+
+// The posting's words the CV lacks as written are looked for in the person's
+// work said another way; each comes back with where it is shown, or not.
+func TestMissingWordsLookedForInOtherWords(t *testing.T) {
+	e, id, _ := prepared(t)
+	r, _ := e.S.Role(id)
+	var rd brain.Reading
+	json.Unmarshal(r.Reading, &rd)
+	rd.Keywords = append(rd.Keywords, "integrations leadership", "underwater basket weaving")
+	e.S.SetReading(id, r.Fit, r.Band, rd)
+	if err := e.LookAtWords(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	var doc WordsDoc
+	if ok, _ := e.S.Doc(id, "words", &doc); !ok || doc.Of != TextHash(e.SentText(id)) {
+		t.Fatalf("not kept: %+v", doc)
+	}
+	kinds := map[string]string{}
+	for _, w := range doc.Words {
+		kinds[w.Word] = w.Kind
+		if w.Kind != "no" && w.Where == "" {
+			t.Errorf("%q shown without saying where", w.Word)
+		}
+	}
+	if kinds["underwater basket weaving"] != "no" || kinds["integrations leadership"] == "no" || kinds["integrations leadership"] == "" {
+		t.Errorf("kinds: %v", kinds)
 	}
 }

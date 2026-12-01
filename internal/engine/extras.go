@@ -66,6 +66,46 @@ func (e *Engine) CheckCV(ctx context.Context, roleID int64) error {
 	return e.S.SaveDoc(roleID, "check", CheckDoc{Lines: lines, Of: TextHash(text), At: e.Now().Unix()})
 }
 
+// WordsDoc is Claude's look at the posting's words the CV does not contain as
+// written: whether the person's work shows each in other words, and where.
+type WordsDoc struct {
+	Words []brain.WordShown `json:"words"`
+	Of    string            `json:"of"` // the CV text it was made for
+	At    int64             `json:"at"`
+}
+
+// LookAtWords asks Claude which of the missing words the person's work
+// already shows in other words. One request.
+func (e *Engine) LookAtWords(ctx context.Context, roleID int64) error {
+	r, err := e.S.Role(roleID)
+	if err != nil {
+		return err
+	}
+	text := e.SentText(roleID)
+	if strings.TrimSpace(text) == "" {
+		return store.ErrNotFound
+	}
+	var rd brain.Reading
+	json.Unmarshal(r.Reading, &rd)
+	var lack []string
+	for _, k := range Keywords(rd.Keywords, text) {
+		if !k.In {
+			lack = append(lack, k.Word)
+		}
+	}
+	if len(lack) == 0 {
+		return e.S.SaveDoc(roleID, "words", WordsDoc{Words: []brain.WordShown{}, Of: TextHash(text), At: e.Now().Unix()})
+	}
+	got, err := e.brain.WordsShown(ctx, e.Person(), postingOf(r), lack, text)
+	if err != nil {
+		return err
+	}
+	if got == nil {
+		got = []brain.WordShown{}
+	}
+	return e.S.SaveDoc(roleID, "words", WordsDoc{Words: got, Of: TextHash(text), At: e.Now().Unix()})
+}
+
 // SentText is the text of the CV that goes, or went, out for a role: the
 // person's own file if they chose one, else Job Hunt's tailored CV, else the
 // file the old app wrote for it. "" when there is none.

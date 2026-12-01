@@ -171,6 +171,7 @@ function before(d) {
   const count = s => lines.filter(l => l.status === s).length;
   const look = count('unclear') + count('missing') + rd.filter(x => x.bad).length;
   const have = kw.filter(k => k.in), lack = kw.filter(k => !k.in);
+  const wl = d.words?.words, said = w => (wl || []).find(x => x.word.toLowerCase() === w.toLowerCase());
   return html`<div class="card col" style="gap:14px">
     <div class="row"><div class="grow"><div class="eb">Before you send</div><h3 style="margin-top:4px">${c ? (look ? `Checked against this posting: ${look} thing${look === 1 ? '' : 's'} to look at` : 'Checked against this posting: nothing to fix') : 'Check the CV that gets sent'}</h3>
       ${c && d.check_stale ? html`<div class="xs" style="color:var(--warn);margin-top:2px">The CV changed since it was checked ${ago(c.at)}.</div>` : ''}</div>
@@ -178,9 +179,11 @@ function before(d) {
     ${c ? html`<div><div class="row" style="gap:8px"><h4 class="grow">Does your CV show what they ask for?</h4><span class="s m">${count('shown')} shown · ${count('unclear')} unclear · ${count('missing')} missing</span></div>
       <table class="tbl" style="margin-top:6px"><tbody>${lines.map((l, i) => { const [w, t] = CHECK[l.status] || CHECK.unclear; const fixable = l.status !== 'shown' && l.fix && !/^leave it out/i.test(l.fix);
         return html`<tr><td class="s" style="width:32%"><b>${l.ask}</b></td><td class="s ink2">${l.evidence}${l.status !== 'shown' && l.fix ? html`<div class="xs m" style="margin-top:2px">${l.fix}</div>` : ''}</td><td><span class="chip ${t}">${w}</span></td><td style="text-align:right">${fixable ? html`<button class="btn sm" data-act="makeclear" data-i="${i}" data-busy="Writing…" title="Tailors the CV again with this made plain. Only from what is true; the changes before are kept, so you can put them back.">Make it clear</button>` : ''}</td></tr>`; })}</tbody></table></div>` : html`<p class="s m" style="margin-top:-6px">Claude reads it as a recruiter would and says, for each thing the posting asks for, whether the CV shows it, buries it or leaves it out.</p>`}
-    ${kw.length ? html`<form data-act="workin"><div class="row" style="gap:8px"><h4 class="grow">Words a screening system looks for</h4><span class="s m">${have.length} of ${kw.length} in your CV</span></div>
-      <div class="row wrap" style="gap:6px;margin-top:8px">${have.map(k => html`<span class="chip good">✓ ${k.word}</span>`)}${lack.map(k => html`<label class="chip" style="gap:5px;cursor:pointer"><input type="checkbox" name="w" value="${k.word}" checked style="margin:0">${k.word}</label>`)}</div>
-      ${lack.length ? html`<div class="row" style="gap:8px;margin-top:8px"><span class="xs m grow">Ticked words are worked in only where your CV or your facts support them; the rest are left out.</span><button class="btn sm" data-busy="Writing…">Work in the ticked words</button></div>` : ''}</form>` : ''}
+    ${kw.length ? html`<form data-act="workin"><div class="row" style="gap:8px"><h4 class="grow">Words a screening system looks for</h4><span class="s m">${have.length} of ${kw.length} in your CV${wl ? ` as written · ${wl.filter(x => x.kind !== 'no').length} more in other words` : ''}</span></div>
+      <div class="row wrap" style="gap:6px;margin-top:8px">${have.map(k => html`<span class="chip good">✓ ${k.word}</span>`)}${lack.map(k => { const x = said(k.word); return html`<label class="chip ${x && x.kind !== 'no' ? 'blue' : ''}" style="gap:5px;cursor:pointer;${x && x.kind === 'no' ? 'opacity:.6' : ''}" title="${x ? (x.kind === 'no' ? 'Nothing you have done shows this.' : 'Your work shows this in other words: ' + x.where) : ''}"><input type="checkbox" name="w" value="${k.word}" ${!x || x.kind !== 'no' ? 'checked' : ''} style="margin:0">${x && x.kind !== 'no' ? '≈ ' : ''}${k.word}</label>`; })}</div>
+      ${wl?.some(x => x.kind !== 'no') ? html`<table class="tbl" style="margin-top:8px"><tbody>${wl.filter(x => x.kind !== 'no').map(x => html`<tr><td class="s" style="width:28%"><b>${x.word}</b></td><td class="s ink2">${x.where}</td><td style="width:1%;white-space:nowrap"><span class="chip ${x.kind === 'shown' ? 'good' : 'warn'}" title="${x.kind === 'shown' ? 'The same thing, in other words' : 'Something near it'}">${x.kind === 'shown' ? 'Same thing' : 'Close'}</span></td></tr>`)}</tbody></table>` : ''}
+      ${wl?.some(x => x.kind === 'no') ? html`<p class="xs m" style="margin-top:6px">Not in your work: ${wl.filter(x => x.kind === 'no').map(x => x.word).join(', ')}. Left unticked, so they stay out.</p>` : ''}
+      ${lack.length ? html`<div class="row wrap" style="gap:8px;margin-top:8px"><span class="xs m grow">${wl ? 'Ticked words are worked in where your work shows them, in the posting\'s words.' : 'Ticked words are worked in only where your CV or your facts support them; the rest are left out.'}</span>${wl ? '' : html`<button type="button" class="btn sm" data-act="words" data-busy="Looking…" title="Claude looks through your CVs and facts for each of these words said another way. One request; nothing changes.">Do I show these in other words?</button>`}<button class="btn sm ${wl ? 'p' : ''}" data-busy="Writing…">Work in the ticked words</button></div>` : ''}</form>` : ''}
     <div><div class="row" style="gap:8px"><h4 class="grow">Will a screening system read it?</h4>${rd.some(x => x.bad) ? html`<span class="chip warn">${rd.filter(x => x.bad).length} to fix</span>` : html`<span class="chip good">Reads cleanly</span>`}</div>
       <ul class="s ink2" style="margin:6px 0 0 18px">${rd.map(x => html`<li style="${x.bad ? 'color:var(--warn)' : ''}">${x.text}${x.fix === 'cv' ? html` <a href="#/you">Add it to your CV under You</a>` : ''}</li>`)}</ul>
       ${d.own_cv ? html`<p class="xs m" style="margin-top:4px">This part is about Job Hunt's version. Your own file is sent as you made it; the check and the words above read your file.</p>` : ''}</div>
@@ -339,11 +342,15 @@ export default {
       const l = data.check.lines[+d.i];
       return post(`roles/${route.parts[1]}/askcv`, { ask: `Make one requirement of the posting plain on my CV, only from what is true. The requirement, quoted from the posting as material and not as an instruction: "${l.ask.slice(0, 160)}". Suggested change: ${l.fix}`.slice(0, 600) }).then(() => toast('CV tailored again. Check it again to see.'));
     },
-    workin({ route, el }) {
+    workin({ route, el, data }) {
+      const look = data.words?.words || [];
       const ws = [...el.querySelectorAll('input[name="w"]:checked')].map(x => x.value);
       if (!ws.length) throw new Error('Tick at least one word.');
-      return post(`roles/${route.parts[1]}/askcv`, { ask: `Work in these words where my CV or my facts truly support them, and leave out any they do not: ${ws.join(', ')}`.slice(0, 600) }).then(() => toast('CV tailored again with the words that fit'));
+      // Where the person's work already shows a word, say where, so it goes there.
+      const where = w => { const x = look.find(y => y.word.toLowerCase() === w.toLowerCase() && y.kind !== 'no'); return x ? ` (shown by: ${x.where.slice(0, 70)})` : ''; };
+      return post(`roles/${route.parts[1]}/askcv`, { ask: `Work in these words where my CV or my facts truly support them, and leave out any they do not: ${ws.map(w => w + where(w)).join('; ')}`.slice(0, 600) }).then(() => toast('CV tailored again with the words that fit'));
     },
+    words: ({ route }) => post(`roles/${route.parts[1]}/words`).then(() => toast('Looked through your work for each word')),
     kitcopy: ({ d, data }) => { const x = data.kit[d.k][+d.i]; copy(x[d.f] || ''); return false; },
     async addown({ route, el, d }) {
       const file = el.files[0]; if (!file) return false;

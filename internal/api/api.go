@@ -820,6 +820,8 @@ func (s *Server) Handler() http.Handler {
 			return nil, e.WriteCase(ctx, id)
 		case "check":
 			return rewrite(func(ctx context.Context) error { return e.CheckCV(ctx, id) })
+		case "words":
+			return rewrite(func(ctx context.Context) error { return e.LookAtWords(ctx, id) })
 		case "offer":
 			if strings.TrimSpace(in.Text) == "" {
 				return nil, bad("Paste the offer first.")
@@ -2453,6 +2455,10 @@ func (s *Server) roleDetail(id int64) (any, error) {
 		if ok, _ := st.Doc(id, "check", &check); ok {
 			out["check"] = check
 			out["check_stale"] = check.Of != engine.TextHash(text)
+		}
+		var words engine.WordsDoc
+		if ok, _ := st.Doc(id, "words", &words); ok && words.Of == engine.TextHash(text) {
+			out["words"] = words
 		}
 	}
 	out["own_cv"] = e.OwnInfo(id, "cv")

@@ -2,6 +2,15 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.11.74
+
+- **Do I show these in other words?** Under "Words a screening system looks for" on a role, the
+  words your CV lacks as written can now be looked for in your work said another way. Claude goes
+  through your CVs and facts and, for each word, says "Same thing" or "Close" with the line that
+  shows it (and the employer), or that nothing you have done is it. Words your work shows stay
+  ticked, and "Work in the ticked words" then puts the posting's word on the line that shows it;
+  words it doesn't are unticked, so they stay out. One request; nothing changes until you press.
+
 ## 26.11.73
 
 - **BMO and Bank of Montreal are one employer.** Postings name some employers in more than one
