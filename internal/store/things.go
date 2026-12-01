@@ -92,7 +92,7 @@ var sameEmployer = map[string]string{
 	"manulife financial": "manulife", "manulife financial corporation": "manulife",
 	"intact financial": "intact", "intact insurance": "intact",
 	"pricewaterhousecoopers": "pwc",
-	"ernst and young": "ey", "ernst young": "ey",
+	"ernst and young":        "ey", "ernst young": "ey",
 	"deloitte and touche": "deloitte", "deloitte touche tohmatsu": "deloitte",
 	"rogers communications": "rogers", "bce": "bell",
 	"telus communications": "telus", "loblaw companies": "loblaw", "canadian tire corporation": "canadian tire",
@@ -101,7 +101,7 @@ var sameEmployer = map[string]string{
 // MergeSameEmployers puts together, once, employers saved under two names
 // that NormName now knows are one: the roles, people and everything else of
 // the one with fewer roles move to the other, which keeps its name. Being
-// followed, a job board and notes carry over. It reports how many merged.
+// muted or followed, a job board and notes carry over. It reports how many merged.
 func (s *Store) MergeSameEmployers() int {
 	rows, err := s.db.Query(`SELECT id, name, norm, (SELECT COUNT(*) FROM roles r WHERE r.company_id = companies.id) FROM companies ORDER BY id`)
 	if err != nil {
@@ -156,7 +156,12 @@ func (s *Store) MergeSameEmployers() int {
 			for _, t := range tables {
 				s.db.Exec(`UPDATE `+t+` SET company_id = ? WHERE company_id = ?`, keep.id, c.id)
 			}
-			if to.State != "following" && from.State == "following" {
+			// Muted is the person's "never show again": it stands over
+			// the other name's state. Otherwise being followed carries over.
+			switch {
+			case from.State == "muted":
+				to.State = "muted"
+			case to.State == "suggested" && from.State == "following":
 				to.State = "following"
 			}
 			if to.BoardKind == "" && from.BoardKind != "" {

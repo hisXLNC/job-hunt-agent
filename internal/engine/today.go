@@ -84,7 +84,7 @@ type Brief struct {
 	Headline string           `json:"headline"`
 	Numbers  []Number         `json:"numbers"`
 	Question *store.Question  `json:"question,omitempty"`
-	Waiting  int              `json:"waiting"` // more questions behind this one
+	Waiting  int              `json:"waiting"`  // more questions behind this one
 	CVIdeas  []CVIdea         `json:"cv_ideas"` // answers that could go on a CV, waiting for the person
 	Cards    []Card           `json:"cards"`
 	More     int              `json:"more"` // cards not shown

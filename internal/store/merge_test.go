@@ -55,3 +55,35 @@ func TestSameEmployerUnderTwoNames(t *testing.T) {
 		t.Error("merged again")
 	}
 }
+
+// An employer the person muted stays muted when it is put together with the
+// same employer under another name, whichever of the two has more roles.
+func TestMergeKeepsAMutedEmployerMuted(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, norm, state string) int64 {
+		res, err := s.db.Exec(`INSERT INTO companies(name, norm, state, source, plan, created_at) VALUES(?,?,?,?,'{}',0)`, name, norm, state, "search")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := res.LastInsertId()
+		return id
+	}
+	muted, other := add("BMO", "bmo", "muted"), add("Bank of Montreal", "bank of montreal", "following")
+	for _, key := range []string{"a", "b"} {
+		if _, err := s.db.Exec(`INSERT INTO roles(company_id, key, title, url, first_seen_at, last_seen_at, stage_at) VALUES(?,?,?,?,0,0,0)`, other, key, "Analyst", "https://x/"+key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := s.MergeSameEmployers(); n != 1 {
+		t.Fatalf("merged %d", n)
+	}
+	if _, err := s.Company(muted); err == nil {
+		t.Error("the one with fewer roles is still there")
+	}
+	if c, err := s.CompanyByName("BMO"); err != nil || c.State != "muted" {
+		t.Fatalf("a muted employer came back: %+v, %v", c, err)
+	}
+}

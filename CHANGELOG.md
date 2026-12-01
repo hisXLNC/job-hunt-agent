@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.2
+
+- An employer you muted stays muted when Job Hunt puts it together with the same employer under
+  another name (BMO and Bank of Montreal). Before, the merge could bring it back as followed or
+  suggested.
+
 ## 26.12.1
 
 - When the check finds none of a role's missing words in your work, the role now says so ("None
