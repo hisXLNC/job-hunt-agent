@@ -1,4 +1,5 @@
 import { html, api, post, put, toast, copy, listSize, endless, href, safeUrl, rel, employer } from '../app.js';
+import { toField, outButtons, outActions } from '../outbox.js';
 
 // Leads: ways in that are not postings. Hiring posts the side panel reads on
 // LinkedIn, funding and growth news, and what the person pastes in. Claude
@@ -43,6 +44,7 @@ function list(d, route) {
       <div class="${begun ? 'row wrap' : 'col'}" style="gap:${begun ? 12 : 8}px;align-items:${begun ? 'center' : 'flex-end'}">${look}
         <label class="row s" style="gap:8px"><button class="switch ${d.auto ? 'on' : ''}" role="switch" aria-checked="${d.auto ? 'true' : 'false'}" aria-label="Look for news by itself" data-act="auto" data-to="${d.auto ? '' : '1'}"></button>Look by itself every day</label>
         ${d.looked ? html`<span class="xs m">Last looked ${rel(d.looked)}</span>` : ''}</div></div>
+    ${d.notes_goal || d.notes_today ? html`<div class="row wrap s" style="gap:10px;padding:0 4px"><b style="${d.notes_goal && d.notes_today >= d.notes_goal ? 'color:var(--good)' : ''}">${d.notes_today}${d.notes_goal ? ` of ${d.notes_goal}` : ''}</b><span class="m">note${d.notes_today === 1 && !d.notes_goal ? '' : 's'} sent today, to people and leads</span>${d.notes_goal ? html`<span class="bar goal ${d.notes_today >= d.notes_goal ? 'met' : ''}" style="width:120px"><i style="width:${Math.min(100, Math.round(d.notes_today * 100 / d.notes_goal))}%"></i></span>` : html`<a href="#/you?open=letters">Set a daily goal</a>`}</div>` : ''}
     <div class="cols wide"><div class="col" style="gap:14px">
       <div class="stick"><div class="tabs">${SHOW.map(([k, v]) => html`<a class="${k === show ? 'on' : ''}" href="${href('leads', k === 'open' ? {} : { show: k })}">${v} <span class="m">${c[k] || 0}</span>${k === 'written' && c.due ? html` <span class="chip warn" style="margin-left:4px;padding:1px 7px" title="Written to a week ago with no answer: one follow-up is worth sending.">${c.due} due</span>` : ''}</a>`)}</div></div>
       ${d.reading ? html`<p class="s m"><span class="spin"></span> Sizing up new leads…</p>` : ''}
@@ -82,11 +84,13 @@ function note(l, which, label) {
       <li>One small ask: fifteen minutes, or who to speak to.</li>
       <li>Your first name.</li></ol></div>` : '';
   return html`${points}<form data-act="save" data-which="${which}" class="col" style="gap:8px">
+    ${which === 'note' && !l.sent_at || which === 'follow_up' && l.sent_at && !l.followed_at && !l.replied_at ? toField(l.read.email?.address || '') : ''}
     <label class="field">Subject <span class="h">For an e-mail; leave it out on LinkedIn</span><input type="text" name="subject" value="${m.subject || ''}"></label>
     <textarea name="body" rows="${which === 'note' ? 8 : 5}" aria-label="${label}">${m.body || ''}</textarea>
     <div class="row wrap"><button type="button" class="btn ${which === 'note' ? (l.sent_at ? '' : 'p') : (l.due ? 'p' : '')}" data-act="copy">Copy</button>
       ${which === 'note' && !l.sent_at ? html`<button type="button" class="btn" data-act="step" data-step="sent" data-to="1">I sent it</button>` : ''}
       ${which === 'follow_up' && l.sent_at && !l.followed_at && !l.replied_at ? html`<button type="button" class="btn" data-act="step" data-step="followed" data-to="1">I sent the follow-up</button>` : ''}
+      ${which === 'note' && !l.sent_at ? outButtons('lead', l.id) : which === 'follow_up' && l.sent_at && !l.followed_at && !l.replied_at ? outButtons('leadfollow', l.id) : ''}
       <span class="grow"></span><button class="btn sm">Save changes</button><button type="button" class="btn sm ghost" data-act="write" data-which="${which}" data-busy="Writing…" data-confirm="${mine ? 'Have Claude write it? What is in the box now is replaced.' : 'Write it again? What is in the box now is replaced.'}">${mine ? 'Have Claude write it' : 'Write it again'}</button></div></form>`;
 }
 
@@ -146,6 +150,7 @@ export default {
   },
   view: (d, route) => (route.parts[1] ? one(d) : list(d, route)),
   actions: {
+    ...outActions,
     find: () => post('leads/find').then(() => toast('Looking. This takes a minute or two.')),
     auto: ({ d }) => put('leads/auto', { on: !!d.to }),
     async add({ f }) { const r = await post('leads', f); location.hash = `#/leads/${r.id}`; return false; },

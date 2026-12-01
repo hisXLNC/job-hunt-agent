@@ -423,6 +423,9 @@ func (s *Server) Handler() http.Handler {
 		if p.Goal() > 100 || (p.WeeklyGoal != nil && *p.WeeklyGoal < 0) {
 			return nil, bad("Applications a week is 0 to 100 (0 means no goal).")
 		}
+		if p.NotesGoal < 0 || p.NotesGoal > 100 {
+			return nil, bad("Notes a day is 0 to 100 (0 means no goal).")
+		}
 		// The closing under a letter: a few short lines, no more.
 		sig := strings.Split(strings.ReplaceAll(p.Signature, "\r", ""), "\n")
 		var lines []string

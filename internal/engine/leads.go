@@ -465,6 +465,9 @@ type LeadsPage struct {
 	Reading   bool           `json:"reading"`
 	Looked    int64          `json:"looked"`
 	Searches  []LeadSearch   `json:"searches"`
+	// Notes sent today (to people and leads) and the person's daily goal, 0 for none.
+	NotesToday int `json:"notes_today"`
+	NotesGoal  int `json:"notes_goal"`
 }
 
 func (e *Engine) leadView(l store.Lead) LeadView {
@@ -497,6 +500,7 @@ func (e *Engine) Leads(show string, limit int) LeadsPage {
 		"due":       e.S.Count(`SELECT COUNT(*) FROM leads WHERE state = 'open' AND sent_at > 0 AND sent_at <= ? AND followed_at = 0 AND replied_at = 0`, due),
 	}
 	pg.Searches = e.LeadSearches()
+	pg.NotesToday, pg.NotesGoal = e.NotesToday(), e.S.Profile().NotesGoal
 	return pg
 }
 

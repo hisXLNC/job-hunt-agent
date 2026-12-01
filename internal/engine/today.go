@@ -58,6 +58,8 @@ type Number struct {
 	// Of, when above 0, is a goal the figure counts towards, and Done how far along it is.
 	Done int `json:"done,omitempty"`
 	Of   int `json:"of,omitempty"`
+	// GoalText says what the goal is, where it is not the week's applications.
+	GoalText string `json:"goal_text,omitempty"`
 }
 
 // Step is one line of the "before you land" list.
@@ -234,6 +236,17 @@ func (e *Engine) Today() Brief {
 		{Label: "People who know you", Value: fmt.Sprint(know), Sub: "in " + firstOf(p.City, "your city")},
 	}
 
+	// Notes to people today, against the daily goal, when the person set one.
+	if p.NotesGoal > 0 {
+		sent := e.NotesToday()
+		n := Number{Label: "Notes today", Value: fmt.Sprintf("%d of %d", sent, p.NotesGoal), Sub: "to people and leads", Done: sent, Of: p.NotesGoal, GoalText: fmt.Sprintf("Your goal is %d notes a day. Change it under You.", p.NotesGoal)}
+		if sent >= p.NotesGoal {
+			n.Tone = "good"
+		}
+		at := min(2, len(b.Numbers))
+		b.Numbers = append(b.Numbers[:at:at], append([]Number{n}, b.Numbers[at:]...)...)
+	}
+
 	// One sentence that says what today is about.
 	switch {
 	case len(talks) > 0:
@@ -270,6 +283,13 @@ func (e *Engine) Today() Brief {
 // weekStart is the Monday the week of a moment began on.
 func weekStart(now time.Time) time.Time {
 	return dayStart(now).AddDate(0, 0, -(int(now.Weekday())+6)%7)
+}
+
+// NotesToday counts the notes the person sent today: to people, first notes
+// to leads, and follow-ups to leads.
+func (e *Engine) NotesToday() int {
+	since := dayStart(e.Now()).Unix()
+	return e.S.Count(`SELECT (SELECT COUNT(*) FROM notes WHERE sent_at >= ?) + (SELECT COUNT(*) FROM leads WHERE sent_at >= ?) + (SELECT COUNT(*) FROM leads WHERE followed_at >= ?)`, since, since, since)
 }
 
 // appliedNumber is the week's applications, against the goal when there is one.

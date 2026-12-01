@@ -2,6 +2,24 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.10
+
+Writing to leads, counted and sent from Job Hunt:
+
+- **Send a lead's note from Job Hunt.** With sending switched on for your mail (Replies, the
+  inbox card), a lead's note and its one follow-up get a "To" box, "Save as a Gmail draft" and
+  "Send". The address Job Hunt found is filled in for you to check. Send asks once more, sends
+  that one message from your own address and marks the lead as written to. A first note goes
+  once and a follow-up goes once, after it. Claude can do the same: its Send waits for your button.
+- **Notes today, against a goal you set.** Leads shows how many notes you sent today, to people
+  and leads together. Set "Notes a day" under You, Letters and follow-ups, and Today shows the
+  count against it. No goal is set unless you set one.
+- **A post nobody has reacted to yet is read as having none.** Before, the side panel left such
+  a post as "not known", so the newest posts were not marked Fresh. Checked against an
+  imitation of LinkedIn's page, not yet on LinkedIn itself.
+- **The demo has a fresh lead** (posted two hours ago, 14 reactions) so the Fresh mark, the
+  e-mail lookup and the note can be tried.
+
 ## 26.12.9
 
 The rest of what the review of the older code found:

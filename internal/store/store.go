@@ -612,6 +612,8 @@ type Profile struct {
 	ChaseDays *int `json:"chase_days"`
 	// Applications the person aims to send each week. 0 = no goal. Not set = 10.
 	WeeklyGoal *int `json:"weekly_goal"`
+	// Notes to people the person aims to send each day. 0 = no goal (the default).
+	NotesGoal int `json:"notes_goal"`
 
 	// The fit a role needs to be kept at all. Not set = 55.
 	KeepFit *int `json:"keep_fit"`

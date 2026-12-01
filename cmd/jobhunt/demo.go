@@ -220,8 +220,18 @@ func seedDemo(e *engine.Engine) error {
 		l.FoundAt = now.Add(-time.Duration(3+i*20) * time.Hour).Unix()
 		s.AddLead(l)
 	}
+	// A post up for two hours with few reactions: the kind worth writing to today.
+	s.AddLead(store.Lead{Key: "demo:lead:fresh", Kind: "post", Source: "linkedin", Author: "Priya Nair", AuthorTitle: "Head of Tax at Harbourfront Bank", URL: "https://example.com/posts/harbourfront-hiring",
+		FoundAt: now.Add(-30 * time.Minute).Unix(), PostedAt: now.Add(-2 * time.Hour).Unix(), Likes: 14,
+		Text: "I'm hiring a Senior Manager, Indirect Tax Technology in Toronto. You will own our Vertex set-up and the move to S/4HANA. If you have done this before, write to me directly."})
 	e.ReadLeads(ctx)
-	if leads, _, _ := s.Leads(store.LeadFilter{}); len(leads) > 0 {
+	leads, _, _ := s.Leads(store.LeadFilter{})
+	for i, l := range leads {
+		if l.Key == "demo:lead:0" { // not the fresh one: that is for today
+			leads[0], leads[i] = leads[i], leads[0]
+		}
+	}
+	if len(leads) > 0 {
 		// The person asked for a note to the best one, sent it eight days ago
 		// and heard nothing: the follow-up is due, not yet written. The others
 		// have no note until asked.

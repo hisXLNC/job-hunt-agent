@@ -245,7 +245,7 @@ func TestProfileSettingsForLettersFollowUpsAndGoal(t *testing.T) {
 	if p = srv.S.Profile(); p.LetterStyle != "warm" || p.ChaseAfter() != 0 || p.Goal() != 5 {
 		t.Fatalf("lost on a later save: %+v", p)
 	}
-	for _, body := range []string{`{"letter_style":"loud"}`, `{"chase_days":-1}`, `{"chase_days":400}`, `{"weekly_goal":1000}`} {
+	for _, body := range []string{`{"letter_style":"loud"}`, `{"chase_days":-1}`, `{"chase_days":400}`, `{"weekly_goal":1000}`, `{"notes_goal":101}`, `{"notes_goal":-1}`} {
 		if code, _ := put(body); code != 400 {
 			t.Errorf("%s was accepted", body)
 		}

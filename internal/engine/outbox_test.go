@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"jobhunt/internal/brain"
 	"jobhunt/internal/sources"
 	"jobhunt/internal/store"
 )
@@ -603,5 +604,96 @@ func TestRecruiterScanCarriesOnAndTrustsNoClaims(t *testing.T) {
 	}
 	if n := e.S.Count(`SELECT COUNT(*) FROM people WHERE email = 'lee@lookalike.example'`); n != 0 {
 		t.Error("the look-alike became a person")
+	}
+}
+
+// A lead's note sent from Job Hunt goes once, to the one address, marks the
+// lead as written to and counts towards the day's notes.
+func TestALeadsNoteSentFromJobHunt(t *testing.T) {
+	e, im, sm, _ := mailEngine(t, map[int]string{})
+	ctx := context.Background()
+	e.S.Set("mail", MailSet{On: true, Host: "imap.gmail.com:993", User: "me@example.com", Pass: "app-pass", Drafts: true, Send: true})
+	id, _, _ := e.S.AddLead(store.Lead{Key: "k1", Kind: "post", Source: "linkedin", Company: "Northwind", Author: "Hannah Lee", Text: "We're hiring."})
+	e.S.SetLeadReading(id, 80, "Northwind", "open", brain.LeadReading{Hiring: true, Who: []brain.LeadWho{{Name: "Hannah Lee"}}})
+	if n := e.NotesToday(); n != 0 {
+		t.Fatalf("notes today before: %d", n)
+	}
+	o := Outgoing{Kind: "lead", ID: id, To: "hannah.lee@northwind.example", Subject: "Your post", Body: "Hi Hannah,\nI saw your post.\nSam"}
+	// A follow-up cannot go before the first note.
+	if err := e.SendMail(ctx, Outgoing{Kind: "leadfollow", ID: id, To: o.To, Subject: "Re", Body: "Early"}); err == nil || len(sm.datas) != 0 {
+		t.Fatalf("a follow-up went before the note: %v", err)
+	}
+	// A draft in the person's own mail sends nothing and counts for nothing.
+	if err := e.SaveDraft(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.Lead(id); len(im.drafts) != 1 || len(sm.datas) != 0 || v.SentAt != 0 || e.NotesToday() != 0 {
+		t.Fatalf("after a draft: drafts %d sent %d sent_at %d notes %d", len(im.drafts), len(sm.datas), v.SentAt, e.NotesToday())
+	}
+	if err := e.SendMail(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	if len(sm.datas) != 1 || !strings.Contains(sm.datas[0], "To: <hannah.lee@northwind.example>") {
+		t.Fatalf("sent: %v", sm.datas)
+	}
+	v, _ := e.Lead(id)
+	if v.SentAt == 0 || v.Read.Note.Body != o.Body {
+		t.Fatalf("the lead: sent_at %d note %q", v.SentAt, v.Read.Note.Body)
+	}
+	if n := e.NotesToday(); n != 1 {
+		t.Fatalf("notes today: %d", n)
+	}
+	if err := e.SendMail(ctx, o); err == nil || len(sm.datas) != 1 {
+		t.Fatal("the same note went twice")
+	}
+	// Other words from a stale page or the assistant do not go either: the lead is written to.
+	again := o
+	again.Body = "Hi Hannah,\nDifferent words.\nSam"
+	if err := e.SendMail(ctx, again); err == nil || !strings.Contains(err.Error(), "already gone") || len(sm.datas) != 1 {
+		t.Fatalf("a second first note went: %v", err)
+	}
+	f := Outgoing{Kind: "leadfollow", ID: id, To: o.To, Subject: "Re: Your post", Body: "Hi Hannah,\nOne more line.\nSam"}
+	if err := e.SendMail(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = e.Lead(id)
+	if len(sm.datas) != 2 || v.FollowedAt == 0 || v.Read.FollowUp.Body != f.Body {
+		t.Fatalf("the follow-up: sent %d followed_at %d", len(sm.datas), v.FollowedAt)
+	}
+	if n := e.NotesToday(); n != 2 {
+		t.Fatalf("notes today after the follow-up: %d", n)
+	}
+	f.Body = "Hi Hannah,\nAnd another.\nSam"
+	if err := e.SendMail(ctx, f); err == nil || len(sm.datas) != 2 {
+		t.Fatalf("a second follow-up went: %v", err)
+	}
+	// With a goal set, Today shows the count against it.
+	p := e.S.Profile()
+	p.NotesGoal = 5
+	e.S.SaveProfile(p)
+	found := false
+	for _, n := range e.Today().Numbers {
+		if n.Label == "Notes today" {
+			found = n.Done == 2 && n.Of == 5
+		}
+	}
+	if !found {
+		t.Fatalf("Today has no notes count: %+v", e.Today().Numbers)
+	}
+}
+
+// A notes goal on an empty Job Hunt still gives a Today page.
+func TestNotesGoalWithNothingElse(t *testing.T) {
+	e, _, _, _ := mailEngine(t, map[int]string{})
+	p := e.S.Profile()
+	zero := 0
+	p.NotesGoal, p.WeeklyGoal = 3, &zero
+	e.S.SaveProfile(p)
+	found := false
+	for _, n := range e.Today().Numbers {
+		found = found || (n.Label == "Notes today" && n.Of == 3 && n.Done == 0)
+	}
+	if !found {
+		t.Fatalf("numbers: %+v", e.Today().Numbers)
 	}
 }

@@ -203,6 +203,23 @@ func (e *Engine) outFor(o Outgoing) (outFor, error) {
 			return f, err
 		}
 		f.roleID, f.personID = n.RoleID, n.PersonID
+	case "lead", "leadfollow":
+		// A lead's first note, or its one follow-up.
+		l, err := e.S.Lead(o.ID)
+		if err != nil {
+			return f, err
+		}
+		// One first note and one follow-up, in that order: a second press, a
+		// stale page or the assistant cannot send either again.
+		switch {
+		case o.Kind == "lead" && l.SentAt > 0:
+			return f, errors.New("your note to this lead has already gone")
+		case o.Kind == "leadfollow" && l.SentAt == 0:
+			return f, errors.New("send the first note before a follow-up")
+		case o.Kind == "leadfollow" && l.FollowedAt > 0:
+			return f, errors.New("the follow-up to this lead has already gone")
+		}
+		f.roleID, f.personID, f.companyID = l.RoleID, l.PersonID, l.CompanyID
 	default:
 		return f, errors.New("unknown kind of message")
 	}
@@ -324,6 +341,10 @@ func (e *Engine) keepWording(o Outgoing) error {
 		return e.SaveThanks(o.ID, subject, body)
 	case "note":
 		return e.S.SaveNoteText(o.ID, subject, body)
+	case "lead":
+		return e.SaveLeadNote(o.ID, "note", subject, body)
+	case "leadfollow":
+		return e.SaveLeadNote(o.ID, "follow_up", subject, body)
 	case "noreply":
 		var n NoReply
 		if ok, err := e.S.Doc(o.ID, "noreply", &n); err != nil || !ok {
@@ -494,6 +515,10 @@ func (e *Engine) SendMail(ctx context.Context, o Outgoing) error {
 		e.ChaseSent(o.ID)
 	case "note":
 		e.NoteSent(o.ID)
+	case "lead":
+		e.LeadStep(o.ID, "sent", true)
+	case "leadfollow":
+		e.LeadStep(o.ID, "followed", true)
 	}
 	var d savedDraft
 	if ok, _ := e.S.Get(draftKey(o), &d); ok && d.MsgID != "" && set.Drafts {

@@ -87,7 +87,9 @@ function pageGrabPosts() {
     // How long it has been up ("2h •") and how many reacted, as the page shows them. Job Hunt
     // reads them itself and treats anything unclear as not known.
     const age = shown(b.querySelector('.update-components-actor__sub-description, .feed-shared-actor__sub-description'));
-    const likes = shown(b.querySelector('.social-details-social-counts__reactions-count, .social-details-social-counts__social-proof-fallback-number'));
+    let likes = shown(b.querySelector('.social-details-social-counts__reactions-count, .social-details-social-counts__social-proof-fallback-number'));
+    // A post whose Like button is there but which shows no counts at all has no reactions yet.
+    if (!likes && !b.querySelector('.social-details-social-counts, [class*="social-counts"]') && b.querySelector('.feed-shared-social-action-bar, .social-actions-button, button[aria-label*="React" i]')) likes = '0';
     out.push({
       age: age.slice(0, 40), likes: likes.slice(0, 20),
       author: shown(actor).slice(0, 120), headline: shown(desc).slice(0, 200), text: t.slice(0, 6000),

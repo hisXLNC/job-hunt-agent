@@ -245,7 +245,7 @@ var tools = []tool{
 	{Method: "PUT", Pattern: "/api/profile", Class: mustAsk, Label: "Change your profile", Help: `Body: only the fields to change, from GET /api/you: name, headline, summary, years, strengths, rare, home, city, places (other towns that count as the city, besides its own surrounding area listed under "area"), country, arrive_on (YYYY-MM-DD), work_status (citizen|resident|permit|none), start_early, titles {"level": [], "step_up": [], "sideways": []}, domain, avoid, workplaces (remote,hybrid,onsite), pay_floor, pay_unit, letter_style (standard|formal|short|warm: how new letters are written), signature (their own closing under a letter, one line each, "" for the usual), chase_days (days of silence after applying before a follow-up is suggested; 0 = never), weekly_goal (applications a week they aim for; 0 = no goal). A list is replaced whole: send the full new list.`},
 	{Method: "PUT", Pattern: "/api/phone", Class: mustAsk, Label: "Change phone notifications", Help: `Body: any of {"on", "min_fit", "quiet_from", "quiet_to"} (hours 0-23). Where notifications are sent is changed by the person under Settings, Connections.`, Show: []string{"on", "min_fit", "quiet_from", "quiet_to"}, Only: true},
 	{Method: "POST", Pattern: "/api/places/remove", Class: mustAsk, Label: "Stop watching a job site", Help: `Body: {"id": "..."}. Roles already found there stay.`, Show: []string{"id"}, Only: true},
-	{Method: "POST", Pattern: "/api/mail/send", Class: mustAsk, Label: "Send an e-mail", Help: `Body: {"kind": "mail" (an answer to a message) | "chase" (a role's follow-up) | "note" (a note to a person), "id": its number, "to": "the address", "subject": "...", "body": "the whole message"}. Use the written draft's own words and the address the app holds. The person's button is the Send; say it is waiting under your reply.`, Show: []string{"to", "subject"}},
+	{Method: "POST", Pattern: "/api/mail/send", Class: mustAsk, Label: "Send an e-mail", Help: `Body: {"kind": "mail" (an answer to a message) | "chase" (a role's follow-up) | "note" (a note to a person) | "lead" (a lead's first note) | "leadfollow" (a lead's follow-up), "id": its number, "to": "the address", "subject": "...", "body": "the whole message"}. Use the written draft's own words and the address the app holds. The person's button is the Send; say it is waiting under your reply.`, Show: []string{"to", "subject"}},
 	{Method: "POST", Pattern: "/api/cvs/{id}/file", Class: mustAsk, Kind: "cv", Label: "Put a new file in place of a CV", Help: `Query: name (the file name). Set "file" to the attachment; no body. The CV is read again from it.`, File: true},
 	{Method: "PUT", Pattern: "/api/llm", Class: mustAsk, Label: "Change how Claude is used", Help: `Body: any of {"model", "score_model" (reading roles), "write_model" (tailoring and letters), "effort": ""|"low"|"medium"|"high", "grouped": bool, "daily_limit": dollars a day}. The key and the way of signing in are the person's, under Settings, Connections.`, Show: []string{"model", "score_model", "write_model", "effort", "grouped", "daily_limit"}, Only: true},
 	{Method: "POST", Pattern: "/api/budget/cancel", Class: mustAsk, Label: "Set tonight's batch aside unread"},
@@ -596,7 +596,7 @@ func (s *Server) nameOf(kind string, id int64) string {
 		if c, err := st.CV(id); err == nil {
 			return c.Name
 		}
-	case "lead":
+	case "lead", "leadfollow":
 		if l, err := st.Lead(id); err == nil {
 			return clipTo(l.Company, 70)
 		}
