@@ -18,24 +18,24 @@ function row(t, past) {
 }
 
 const ICS_TIP = 'Downloads a calendar file for this one. Open it and your calendar program adds it, with a reminder half an hour before.';
-const tabs = (on, route) => html`<div class="tabs"><a class="${on === 'list' ? 'on' : ''}" href="${with_(route, { view: '', m: '' })}">List</a><a class="${on === 'month' ? 'on' : ''}" href="${with_(route, { view: 'month' })}" title="A month at a glance: interviews, conversations, follow-ups that fall due and the days postings close.">Month</a></div>`;
+const tabs = (on, route) => html`<div class="tabs"><a class="on" href="${with_(route, { view: '', m: '' })}">List</a><a href="#/calendar">Calendar</a></div>`;
 
 // ---- the month ---------------------------------------------------------------------
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const ym = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-function monthOf(q) {
+export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const ym = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+export function monthOf(q) {
   const m = /^(\d{4})-(\d{2})$/.exec(q.m || ''), now = new Date();
   return m && +m[2] >= 1 && +m[2] <= 12 ? new Date(+m[1], +m[2] - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
 }
 // The weeks a month's page shows, Monday first: from the Monday on or before the 1st to the Sunday on or after the last day.
-function gridOf(first) {
+export function gridOf(first) {
   const start = new Date(first.getFullYear(), first.getMonth(), 1 - ((first.getDay() + 6) % 7));
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
   const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 7 - ((last.getDay() + 6) % 7));
   return [start, end];
 }
-const WHAT = { interview: 'Interview', chat: 'Conversation', follow: 'Follow-up due', closes: 'Posting closes' };
-function month(d, route) {
+export const WHAT = { interview: 'Interview', chat: 'Conversation', follow: 'Follow-up due', closes: 'Posting closes' };
+export function monthCard(d, route) {
   const first = monthOf(route.q), [start, end] = gridOf(first), today = ymd(new Date()), nowTs = Date.now() / 1000;
   const by = {};
   for (const it of d.items || []) (by[it.day] ||= []).push(it);
@@ -43,16 +43,11 @@ function month(d, route) {
   for (let x = new Date(start); x < end; x = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1)) days.push(x);
   const go = n => with_(route, { m: ym(new Date(first.getFullYear(), first.getMonth() + n, 1)) });
   const ev = (it, key) => it.kind === 'own' ? html`<span class="ev k-own ${(it.at ? it.at < nowTs - 3600 : key < today) ? 'past' : ''}" title="In your own calendar${it.at ? ' · ' + when(it.at) : ''}\n${it.title}\n${it.sub}">${it.at ? clock(it.at) + ' ' : ''}${it.title}</span>` : html`<a class="ev k-${it.kind} ${(it.at ? it.at < nowTs - 3600 : key < today) ? 'past' : ''}" href="${/^#\//.test(it.go || '') ? it.go : '#/interviews'}" title="${WHAT[it.kind] || ''}${it.at ? ' · ' + when(it.at) : ''}\n${it.title}${it.sub ? '\n' + it.sub : ''}">${it.at ? clock(it.at) + ' ' : ''}${it.title}</a>`;
-  const feed = location.origin + '/api/calendar.ics';
-  return html`<div class="body">${tabs('month', route)}
-    <div class="card" style="padding:0"><div class="row wrap" style="padding:12px 16px;gap:10px"><h3 style="min-width:150px">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3>
+  return html`<div class="card" style="padding:0"><div class="row wrap" style="padding:12px 16px;gap:10px"><h3 style="min-width:150px">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3>
       <span class="row wrap" style="gap:12px">${Object.entries(WHAT).map(([k, v]) => html`<span class="key"><i class="k-${k}"></i>${v}</span>`)}${d.own ? html`<span class="key"><i class="k-own"></i>Your own calendar</span>` : html`<a class="xs" href="#/settings/connections?hl=owncal">Show my Google Calendar here</a>`}</span><span class="grow"></span>
       <a class="btn sm" href="${go(-1)}" aria-label="Previous month">Previous</a>${ym(first) === ym(new Date()) ? '' : html`<a class="btn sm" href="${with_(route, { m: '' })}">This month</a>`}<a class="btn sm" href="${go(1)}" aria-label="Next month">Next</a></div>
       <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => html`<div class="wd">${w}</div>`)}
-        ${days.map(x => { const key = ymd(x), items = by[key] || []; return html`<div class="day ${x.getMonth() === first.getMonth() ? '' : 'out'} ${key === today ? 'today' : ''}"><span class="dn" ${key === today ? html`title="Today"` : ''}>${x.getDate()}</span>${items.slice(0, 5).map(it => ev(it, key))}${items.length > 5 ? html`<span class="xs m" title="${items.slice(5).map(it => it.title).join('\n')}">and ${items.length - 5} more</span>` : ''}</div>`; })}</div></div>
-    ${(d.items || []).length ? '' : html`<p class="s m">Nothing dated in these weeks. Interviews and conversations you add, follow-ups that fall due and postings that name a closing date show up here.</p>`}
-    <div class="card row wrap" style="gap:10px"><div class="grow" style="min-width:260px"><h4>In your own calendar</h4><p class="xs m" style="margin-top:3px">One calendar file with everything dated in the next 90 days. Open it and your calendar program adds the lot. A calendar program on this computer can also read it from the address, so it stays up to date; nothing outside this computer can.</p></div>
-      <a class="btn sm" href="/api/calendar.ics" download title="Downloads job-hunt.ics: interviews and conversations with their times, follow-ups and closing dates as whole-day entries.">Download the next 90 days</a><button type="button" class="btn sm" data-act="copyfeed" data-text="${feed}" title="Copies ${feed}. In Outlook or another calendar program on this computer, choose to add a calendar from the internet and paste it.">Copy the address</button></div></div>`;
+        ${days.map(x => { const key = ymd(x), items = by[key] || []; return html`<div class="day ${x.getMonth() === first.getMonth() ? '' : 'out'} ${key === today ? 'today' : ''}"><span class="dn" ${key === today ? html`title="Today"` : ''}>${x.getDate()}</span>${items.slice(0, 5).map(it => ev(it, key))}${items.length > 5 ? html`<span class="xs m" title="${items.slice(5).map(it => it.title).join('\n')}">and ${items.length - 5} more</span>` : ''}</div>`; })}</div></div>`;
 }
 
 // Entries in the person's Google Calendar that name an employer they applied
@@ -131,21 +126,14 @@ const ts = v => Math.floor(new Date(v).getTime() / 1000);
 
 export default {
   title: (d, route) => route.parts[1] ? d.talk.title : 'Interviews',
-  sub: (d, route) => route.parts[1] ? when(d.talk.at) : route.q.view === 'month' ? 'Interviews, conversations, follow-ups and closing dates' : 'Conversations and interviews, with you prepared for each',
+  sub: (d, route) => route.parts[1] ? when(d.talk.at) : 'Conversations and interviews, with you prepared for each',
   topics: ['talks', 'people', 'roles'],
   load(route) {
     if (route.parts[1]) return api('talks/' + route.parts[1]);
-    if (route.q.view !== 'month') return Promise.all([api('talks'), api('google/lookalikes').catch(() => null)]).then(([t, g]) => ({ ...t, looks: g?.lookalikes || [] }));
-    const [start, end] = gridOf(monthOf(route.q));
-    const span = `from=${Math.floor(start / 1000)}&to=${Math.floor(end / 1000)}`;
-    // The person's own entries come by a route of their own: Claude can read the month, not these.
-    return Promise.all([api('calendar?' + span), api('owncal?' + span).catch(() => null)]).then(([c, o]) => {
-      const own = (o?.events || []).map(x => ({ kind: 'own', day: ymd(new Date(x.start * 1000)), at: x.all_day ? 0 : x.start, title: x.title || 'Busy', sub: x.all_day ? 'All day' : `until ${clock(x.end)}` }));
-      const items = [...(c.items || []), ...own].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at || 9e12) - (b.at || 9e12));
-      return { ...c, items, own: !!(o?.known ?? o?.on) };
-    });
+    if (route.q.view === 'month') { location.replace('#/calendar' + (route.q.m ? '?m=' + route.q.m : '')); return new Promise(() => {}); }
+    return Promise.all([api('talks'), api('google/lookalikes').catch(() => null)]).then(([t, g]) => ({ ...t, looks: g?.lookalikes || [] }));
   },
-  view: (d, route) => route.parts[1] ? one(d) : route.q.view === 'month' ? month(d, route) : list(d, route),
+  view: (d, route) => route.parts[1] ? one(d) : list(d, route),
   actions: {
     ...outActions,
     copyfeed: ({ d }) => copy(d.text).then(() => false),

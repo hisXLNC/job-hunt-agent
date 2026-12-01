@@ -2,6 +2,15 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.13
+
+- **The Calendar is back as a screen of its own**, in the menu under Interviews, laid out like
+  the old Job Hunt's. "Coming up" lists the next 30 days day by day: interviews and
+  conversations with their times, follow-ups that fall due and the days postings close, each
+  with its button. Under it is the month at a glance, then the last two weeks folded away.
+  "Download for Outlook or Apple" and the calendar's address are at the top. The Month tab
+  that was under Interviews now opens this screen, and old links to it still work.
+
 ## 26.12.12
 
 - **Keywords are checked for every posting Job Hunt reads, by itself.** Before, the words a

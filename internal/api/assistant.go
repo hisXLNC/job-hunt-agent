@@ -823,6 +823,8 @@ func screenCall(page string) string {
 			return "/api/talks/" + id
 		}
 		return "/api/talks"
+	case "calendar":
+		return "/api/calendar"
 	case "progress":
 		return "/api/progress"
 	case "you", "settings":
