@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.12
+
+- **Keywords are checked for every posting Job Hunt reads, by itself.** Before, the words a
+  screening system looks for were counted against your CV only after a CV was prepared for the
+  role. Now every role that has been read shows them under "Why": which are already in your CV
+  as it is, and which are missing. It costs no Claude request. Once a CV is prepared, the count
+  is against that CV, as before.
+
 ## 26.12.11
 
 Screens:

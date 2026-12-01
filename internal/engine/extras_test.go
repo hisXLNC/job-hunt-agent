@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"jobhunt/internal/brain"
 	"jobhunt/internal/cv"
 	"jobhunt/internal/store"
 )
@@ -295,5 +296,27 @@ func TestAppliedBeforeWithTheOldAppsFile(t *testing.T) {
 	before := e.EarlierHere(r)
 	if before == nil || before.RoleID != old || !strings.Contains(before.text, "Led Vertex") {
 		t.Fatalf("earlier = %+v", before)
+	}
+}
+
+// A posting that was read gets its words counted against the CV it was read
+// against, with nothing prepared.
+func TestPostingWordsBeforePreparing(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	// As a reading leaves it: the posting's own terms, and no CV named.
+	rd := brain.Reading{Keywords: []string{"Vertex", "SAP S/4HANA", "Kubernetes"}}
+	kw, name := e.PostingWords(rd)
+	in := 0
+	for _, k := range kw {
+		if k.In {
+			in++
+		}
+	}
+	if len(kw) == 0 || name == "" || in == 0 || in == len(kw) {
+		t.Fatalf("words %v against %q", kw, name)
+	}
+	if kw, _ := e.PostingWords(brain.Reading{}); kw != nil {
+		t.Fatal("words for a posting never read")
 	}
 }

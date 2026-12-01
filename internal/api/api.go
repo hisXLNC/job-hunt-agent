@@ -2456,6 +2456,11 @@ func (s *Server) roleDetail(id int64) (any, error) {
 	if f, err := e.OldCVFile(id); err == nil {
 		out["old_cv"] = f.Name
 	}
+	// Every posting that was read: which of its words the CV already has,
+	// before anything is prepared. A prepared one replaces this below.
+	if kw, name := e.PostingWords(reading); len(kw) > 0 {
+		out["keywords"], out["keywords_cv"] = kw, name
+	}
 	// Around a prepared application: the check, the words, the readability,
 	// the kit, the employer's own site, an offer, the answer to a no.
 	if _, sent, doc, err := e.RoleCV(id); err == nil {

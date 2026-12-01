@@ -54,12 +54,22 @@ function cvSheet(c) {
     ${(c.sections || []).map(s => html`<h6>${s.title}</h6>${(s.items || []).map(it => html`${it.heading || it.org || it.dates ? html`<div class="ih"><span>${[it.heading, it.org].filter(Boolean).join(', ')}</span><span style="font-weight:400">${it.dates}</span></div>` : ''}${it.text ? html`<p>${it.text}</p>` : ''}${it.bullets?.length ? html`<ul>${it.bullets.map(b => html`<li>${b}</li>`)}</ul>` : ''}`)}`)}</div>`;
 }
 
-function why(rd) {
+// Before anything is prepared: which of the posting's words the CV already has.
+function postingWords(d) {
+  const kw = d.keywords || [];
+  if (d.cv || !kw.length) return '';
+  const have = kw.filter(k => k.in), lack = kw.filter(k => !k.in);
+  return html`<div style="margin-top:12px"><div class="row wrap"><div class="eb grow">Words a screening system looks for</div><span class="xs m">${have.length} of ${kw.length} in your ${d.keywords_cv || 'CV'} as it is</span></div>
+    <div class="row wrap" style="gap:6px;margin-top:6px">${have.map(k => html`<span class="chip good">✓ ${k.word}</span>`)}${lack.map(k => html`<span class="chip">${k.word}</span>`)}</div>
+    ${lack.length ? html`<p class="xs m" style="margin-top:6px">Checked by itself for every posting Job Hunt reads. Preparing the CV works in the missing ones that are true of you; none is added that is not.</p>` : ''}</div>`;
+}
+
+function why(rd, d) {
   if (!rd || (!rd.summary && !rd.asks?.length)) return '';
   return html`<div class="card"><div class="eb">Why</div><p style="margin-top:6px;font-size:14.5px">${rd.summary}</p>
     ${rd.asks?.length ? html`<table class="tbl" style="margin-top:10px"><thead><tr><th>What they ask for</th><th>What you have</th><th></th></tr></thead><tbody>
       ${rd.asks.map(a => { const [l, c] = STRENGTH[a.strength] || ['', '']; return html`<tr><td class="s" style="width:38%"><b>${a.ask}</b></td><td class="s ink2">${a.evidence}</td><td><span class="chip ${c}">${l}</span></td></tr>`; })}</tbody></table>` : ''}
-    ${rd.concerns?.length ? html`<div style="margin-top:10px"><div class="eb">Worth knowing</div><ul class="s ink2" style="margin:4px 0 0 18px">${rd.concerns.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}</div>`;
+    ${rd.concerns?.length ? html`<div style="margin-top:10px"><div class="eb">Worth knowing</div><ul class="s ink2" style="margin:4px 0 0 18px">${rd.concerns.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}${d ? postingWords(d) : ''}</div>`;
 }
 
 // Who the person would be working for: the employer in general, and the part
@@ -285,7 +295,7 @@ export default {
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : ''}`}
         </div></div>
-      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading)}${who(d)}` : html`${who(d)}${why(d.reading)}${folded(d)}`}${kit(d)}
+      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading, d)}${who(d)}` : html`${who(d)}${why(d.reading, d)}${folded(d)}`}${kit(d)}
         <div class="card"><details ${d.cv || d.reading?.summary ? '' : 'open'}><summary>The posting</summary><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></details></div></div>
         ${side(d)}</div></div>`;
   },

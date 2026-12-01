@@ -210,6 +210,29 @@ func wordsOf(s string) []string {
 	return out
 }
 
+// PostingWords counts the posting's words against the CV a role was read
+// against, before anything is prepared for it: every posting Claude has read
+// gets the count, at no cost. It reports the CV's name too. Nothing comes back
+// when the posting was never read or no CV is there.
+func (e *Engine) PostingWords(rd brain.Reading) ([]Keyword, string) {
+	if len(rd.Keywords) == 0 {
+		return nil, ""
+	}
+	id := rd.CVID
+	if id == 0 {
+		cvs, _ := e.S.CVs()
+		if len(cvs) == 0 {
+			return nil, ""
+		}
+		id = cvs[0].ID
+	}
+	c, err := e.CVModel(id)
+	if err != nil {
+		return nil, ""
+	}
+	return Keywords(rd.Keywords, cv.Text(c)), e.cvName(id)
+}
+
 // Keywords counts, here and without Claude, which of the posting's words the
 // CV as sent contains. Words are matched whole: "AI" is not found in
 // "trained", nor "ERP" in "enterprise".
