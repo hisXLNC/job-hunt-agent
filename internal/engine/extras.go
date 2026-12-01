@@ -72,6 +72,8 @@ type WordsDoc struct {
 	Words []brain.WordShown `json:"words"`
 	Of    string            `json:"of"` // the CV text it was made for
 	At    int64             `json:"at"`
+	// Auto: the words Job Hunt worked in by itself while preparing.
+	Auto []string `json:"auto,omitempty"`
 }
 
 // LookAtWords asks Claude which of the missing words the person's work
@@ -104,6 +106,66 @@ func (e *Engine) LookAtWords(ctx context.Context, roleID int64) error {
 		got = []brain.WordShown{}
 	}
 	return e.S.SaveDoc(roleID, "words", WordsDoc{Words: got, Of: TextHash(text), At: e.Now().Unix()})
+}
+
+// wordsFromWork runs, as part of preparing a role, what the person can do by
+// hand under "Words a screening system looks for": the posting's words the
+// tailored CV lacks are looked for in their work said another way, and those
+// it shows are worked in on the line that shows them. The rest stay out. The
+// CV as it was is kept, so "Put back" undoes it. It reports the words put in.
+func (e *Engine) wordsFromWork(ctx context.Context, roleID int64) []string {
+	if _, own := e.Own(roleID, "cv"); own {
+		return nil
+	}
+	if err := e.LookAtWords(ctx, roleID); err != nil {
+		return nil
+	}
+	var doc WordsDoc
+	if ok, _ := e.S.Doc(roleID, "words", &doc); !ok {
+		return nil
+	}
+	var put, parts []string
+	for _, w := range doc.Words {
+		if w.Kind == "no" {
+			continue
+		}
+		put = append(put, w.Word)
+		parts = append(parts, w.Word+" (shown by: "+clipText(w.Where, 70)+")")
+	}
+	if len(put) == 0 {
+		return nil
+	}
+	ask := clipText("Work in these words where my CV or my facts truly support them, and leave out any they do not: "+strings.Join(parts, "; "), 600)
+	if err := e.retailor(ctx, roleID, ask, "Worked in the posting's words your work already shows ("+strings.Join(put, ", ")+"): %d changes", put); err != nil {
+		return nil
+	}
+	// The look stays good for the CV as it now is: only the words still not
+	// on it, as written, are kept.
+	text := e.SentText(roleID)
+	var r store.Role
+	r, _ = e.S.Role(roleID)
+	var rd brain.Reading
+	json.Unmarshal(r.Reading, &rd)
+	still := map[string]bool{}
+	for _, k := range Keywords(rd.Keywords, text) {
+		if !k.In {
+			still[strings.ToLower(k.Word)] = true
+		}
+	}
+	kept := []brain.WordShown{}
+	for _, w := range doc.Words {
+		if still[strings.ToLower(w.Word)] {
+			kept = append(kept, w)
+		}
+	}
+	var in []string
+	for _, w := range put {
+		if !still[strings.ToLower(w)] {
+			in = append(in, w)
+		}
+	}
+	e.S.SaveDoc(roleID, "words", WordsDoc{Words: kept, Of: TextHash(text), At: doc.At, Auto: in})
+	return in
 }
 
 // SentText is the text of the CV that goes, or went, out for a role: the

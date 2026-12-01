@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -500,5 +501,39 @@ func TestMissingWordsLookedForInOtherWords(t *testing.T) {
 	}
 	if kinds["underwater basket weaving"] != "no" || kinds["integrations leadership"] == "no" || kinds["integrations leadership"] == "" {
 		t.Errorf("kinds: %v", kinds)
+	}
+}
+
+// While preparing, missing words the person's work shows are worked in by
+// themselves, marked as Job Hunt's doing so "Put it back" undoes them.
+func TestPrepareWorksInWordsTheWorkShows(t *testing.T) {
+	e, id, _ := prepared(t)
+	r, _ := e.S.Role(id)
+	var rd brain.Reading
+	json.Unmarshal(r.Reading, &rd)
+	rd.Keywords = append(rd.Keywords, "integrations leadership", "underwater basket weaving")
+	e.S.SetReading(id, r.Fit, r.Band, rd)
+	if err := e.Prepare(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	var doc WordsDoc
+	if ok, _ := e.S.Doc(id, "words", &doc); !ok || doc.Of != TextHash(e.SentText(id)) {
+		t.Fatalf("words not looked at for the CV sent: %+v", doc)
+	}
+	var tc TailoredCV
+	e.S.Doc(id, "cv", &tc)
+	if tc.Prev == nil || tc.Prev.Ask != "" || !slices.Contains(tc.Prev.Words, "integrations leadership") || slices.Contains(tc.Prev.Words, "underwater basket weaving") {
+		t.Fatalf("prev: %+v", tc.Prev)
+	}
+	if !slices.Contains(doc.Auto, "integrations leadership") {
+		t.Errorf("auto: %+v", doc.Auto)
+	}
+	if !strings.Contains(strings.ToLower(e.SentText(id)), "integrations leadership") {
+		t.Error("not in the CV sent")
+	}
+	for _, w := range doc.Words {
+		if w.Word == "integrations leadership" {
+			t.Error("still listed as missing")
+		}
 	}
 }

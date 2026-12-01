@@ -1511,6 +1511,9 @@ type CVBefore struct {
 	Questions []string        `json:"questions"`
 	FitAfter  int             `json:"fit_after"`
 	Ask       string          `json:"ask"` // what they asked for
+	// Words: Job Hunt itself worked in these words of the posting, which the
+	// person's work shows, while preparing; nobody asked.
+	Words []string `json:"words,omitempty"`
 }
 
 // LetterDoc is the "letter" document of a role.
@@ -1615,6 +1618,7 @@ func (e *Engine) Prepare(ctx context.Context, id int64) error {
 				Why: "Asked while tailoring for " + r.Title + " at " + r.Company + ". Your answer is kept and used wherever it helps."})
 		}
 	}
+	e.wordsFromWork(ctx, id)
 	e.S.Advance(id, "ready")
 	e.S.Log(store.Activity{Kind: "prepared", RoleID: id, CompanyID: r.CompanyID, Text: fmt.Sprintf("CV and letter ready (%d changes)", len(tail.Changes))})
 	e.maybePush(r, reading.Fit, tail.FitAfter)

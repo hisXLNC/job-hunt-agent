@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -667,6 +668,33 @@ func standTailor(in tailorInput) Tailoring {
 			if strings.Contains(low, k) && !strings.HasPrefix(low, k) {
 				t.Changes = append(t.Changes, cv.Change{ID: u.ID, After: strings.ToUpper(k[:1]) + k[1:] + ": " + u.Text, Why: "Leads with \"" + k + "\", which the posting asks for"})
 				used++
+				break
+			}
+		}
+	}
+	// Asked to work in the posting's words, it adds each one to the first bullet.
+	if rest, ok := strings.CutPrefix(in.Ask, "Work in these words"); ok {
+		if _, list, ok := strings.Cut(rest, ": "); ok {
+			for _, u := range cv.Units(in.CV) {
+				if !strings.Contains(u.ID, ".b") {
+					continue
+				}
+				var add []string
+				for _, part := range strings.Split(list, "; ") {
+					w, _, _ := strings.Cut(part, " (shown by")
+					if w = strings.TrimSpace(w); w != "" {
+						add = append(add, w)
+					}
+				}
+				if len(add) > 0 {
+					ch := cv.Change{ID: u.ID, After: strings.TrimRight(u.Text, ". ") + ", drawing on " + strings.Join(add, " and "), Why: "Says it in the posting's words"}
+					i := slices.IndexFunc(t.Changes, func(c cv.Change) bool { return c.ID == u.ID })
+					if i >= 0 {
+						t.Changes[i].After = strings.TrimRight(t.Changes[i].After, ". ") + ", drawing on " + strings.Join(add, " and ")
+					} else {
+						t.Changes = append(t.Changes, ch)
+					}
+				}
 				break
 			}
 		}

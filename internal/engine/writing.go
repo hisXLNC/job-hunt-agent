@@ -112,6 +112,12 @@ func (e *Engine) SaveLetter(roleID int64, text string) error {
 // RetailorCV tailors a role's CV again with what the person asked for. The
 // edits as they were are kept so they can be put back.
 func (e *Engine) RetailorCV(ctx context.Context, roleID int64, ask string) error {
+	return e.retailor(ctx, roleID, ask, "CV tailored again as you asked (%d changes)", nil)
+}
+
+// retailor tailors the CV again; words, when set, are the posting's words Job
+// Hunt is working in by itself, not something the person asked.
+func (e *Engine) retailor(ctx context.Context, roleID int64, ask, said string, words []string) error {
 	ask = strings.TrimSpace(ask)
 	if ask == "" {
 		return errors.New("say what to change")
@@ -141,13 +147,16 @@ func (e *Engine) RetailorCV(ctx context.Context, roleID int64, ask string) error
 		return err
 	}
 	next := doc
-	next.Prev = &CVBefore{Changes: doc.Changes, LeftOut: doc.LeftOut, Questions: doc.Questions, FitAfter: doc.FitAfter, Ask: ask}
+	next.Prev = &CVBefore{Changes: doc.Changes, LeftOut: doc.LeftOut, Questions: doc.Questions, FitAfter: doc.FitAfter, Ask: ask, Words: words}
+	if words != nil {
+		next.Prev.Ask = ""
+	}
 	next.Changes, next.LeftOut, next.Questions, next.FitAfter = tail.Changes, tail.LeftOut, tail.Questions, tail.FitAfter
 	if err := e.S.SaveDoc(roleID, "cv", next); err != nil {
 		return err
 	}
 	e.S.SetFitTailored(roleID, tail.FitAfter)
-	e.S.Log(store.Activity{Kind: "rewrote", RoleID: roleID, CompanyID: r.CompanyID, Text: fmt.Sprintf("CV tailored again as you asked (%d changes)", len(tail.Changes))})
+	e.S.Log(store.Activity{Kind: "rewrote", RoleID: roleID, CompanyID: r.CompanyID, Text: fmt.Sprintf(said, len(tail.Changes))})
 	return nil
 }
 

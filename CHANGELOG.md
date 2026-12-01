@@ -2,6 +2,15 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.0
+
+- **Words your work shows are worked in by themselves.** When Job Hunt prepares a role, it now
+  looks for the posting's missing words in your work said another way (the 26.11.74 check), and
+  works in the ones your CVs or facts truly show, on the line that shows them. Words nothing you
+  have done supports stay out. The role says which words it worked in, and "Put it back" under the
+  CV undoes it. Skipped when you put your own CV file on the role. One or two more requests per
+  prepared role.
+
 ## 26.11.74
 
 - **Do I show these in other words?** Under "Words a screening system looks for" on a role, the
