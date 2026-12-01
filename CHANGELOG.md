@@ -2,6 +2,11 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.3
+
+- A change from your answers that is already on your CV keeps its "Take back" if it is then set
+  aside. Before, setting it aside left the change on the CV with no way to undo it.
+
 ## 26.12.2
 
 - An employer you muted stays muted when Job Hunt puts it together with the same employer under

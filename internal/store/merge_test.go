@@ -86,4 +86,15 @@ func TestMergeKeepsAMutedEmployerMuted(t *testing.T) {
 	if c, err := s.CompanyByName("BMO"); err != nil || c.State != "muted" {
 		t.Fatalf("a muted employer came back: %+v, %v", c, err)
 	}
+	// The other way round: the muted one has the roles and is the one kept.
+	kept, _ := add("RBC", "rbc", "muted"), add("Royal Bank of Canada", "royal bank of canada", "following")
+	if _, err := s.db.Exec(`INSERT INTO roles(company_id, key, title, url, first_seen_at, last_seen_at, stage_at) VALUES(?,?,?,?,0,0,0)`, kept, "c", "Analyst", "https://x/c"); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.MergeSameEmployers(); n != 1 {
+		t.Fatalf("merged %d", n)
+	}
+	if c, err := s.CompanyByName("Royal Bank of Canada"); err != nil || c.ID != kept || c.State != "muted" {
+		t.Fatalf("a muted employer came back: %+v, %v", c, err)
+	}
 }

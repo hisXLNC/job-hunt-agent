@@ -66,6 +66,13 @@ func TestAnswerOfferedForTheCV(t *testing.T) {
 	if look, _ := e.LookAtCV(id); len(look.FromAnswers) != 1 {
 		t.Errorf("not listed under the CV: %+v", look.FromAnswers)
 	}
+	// Setting aside a change that is on the CV leaves it there with its way back.
+	if err := e.NoCVIdea(x.ID); err != nil {
+		t.Fatal(err)
+	}
+	if look, _ := e.LookAtCV(id); len(look.FromAnswers) != 1 {
+		t.Fatal("a change on the CV lost its Take back")
+	}
 	if err := e.UndoCVIdea(x.ID); err != nil {
 		t.Fatal(err)
 	}

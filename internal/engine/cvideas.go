@@ -204,9 +204,13 @@ func (e *Engine) UndoCVIdea(id int64) error {
 func (e *Engine) NoCVIdea(id int64) error {
 	cvIdeaMu.Lock()
 	defer cvIdeaMu.Unlock()
-	_, b, i, err := e.cvIdea(id)
+	x, b, i, err := e.cvIdea(id)
 	if err != nil {
 		return err
+	}
+	// One already on the CV stays listed there, so it can still be taken back.
+	if x.State == "used" {
+		return nil
 	}
 	b.List[i].State = "no"
 	e.S.Set(cvIdeasKey, b)
