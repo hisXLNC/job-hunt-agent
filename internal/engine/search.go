@@ -1780,7 +1780,13 @@ func (e *Engine) AddRole(company, title, location, url, description, source stri
 		source = "manual"
 	}
 	key := source + ":" + firstOf(url, store.NormName(company)+":"+strings.ToLower(title))
-	if id, _, seen := e.S.SeenRole(key); seen {
+	// A role the person said no to stays closed whoever adds it again: a
+	// pasted posting, a lead, the side panel or the assistant. Only their own
+	// "Bring back" on the role reopens it.
+	if id, closed, seen := e.S.SeenRole(key); seen {
+		if closed == "no" {
+			return id, ErrSaidNo
+		}
 		if description != "" {
 			e.S.TouchRole(id, -1, description)
 		}
@@ -1788,6 +1794,9 @@ func (e *Engine) AddRole(company, title, location, url, description, source stri
 		return id, nil
 	}
 	if id, closed, dup := e.S.SimilarRole(c.ID, title, location); dup {
+		if closed == "no" {
+			return id, ErrSaidNo
+		}
 		if description != "" {
 			e.S.TouchRole(id, -1, description)
 		}

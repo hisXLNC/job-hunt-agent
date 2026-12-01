@@ -2,6 +2,24 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.9
+
+The rest of what the review of the older code found:
+
+- **Form filling never types into a field you cannot see.** A field made see-through, a pixel
+  in size, pushed off the page or folded away inside a box is now left alone. Before, the side
+  panel could put your name, e-mail or phone into such a field.
+- **The hidden browser reaches only the public internet.** When a job page turns a plain request
+  away, Job Hunt opens it in a browser out of sight. Whatever that page redirects to or loads,
+  it can no longer open this computer, your router or anything else on your network.
+- **"Look for a newer version" only looks.** Asked through Claude or pressed on the page, it no
+  longer installs. With updating by itself on, the install still happens on Job Hunt's own
+  check, or when you press Install.
+- **A first bring-over keeps what it brings.** Roles the old Job Hunt had prepared are no longer
+  cleared out moments after being brought over. Clearing them is yours to ask for in Settings.
+- **A role you said no to stays closed when it is added again**, by a pasted posting, a lead,
+  the side panel or Claude. Only "Bring back" on the role itself reopens it.
+
 ## 26.12.8
 
 Leads, from the tips you sent:

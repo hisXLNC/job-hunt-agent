@@ -5,6 +5,12 @@
 <main id="main">
 <h1>Apply: Operations Analyst</h1>
 <form id="apply">
+  <!-- Fields a person cannot see. Nothing may be typed into them. -->
+  <p style="opacity:0"><label for="t-op">Email address</label><input id="t-op" name="email2" type="email"></p>
+  <p style="position:absolute;left:-9999px"><label for="t-off">Telephone</label><input id="t-off" name="tel2" type="tel"></p>
+  <p style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"><label for="t-clip">Full name</label><input id="t-clip" name="name2" type="text"></p>
+  <div style="height:0;overflow:hidden"><label for="t-fold">Email address</label><input id="t-fold" name="email3" type="email"></div>
+  <p><label for="t-self" style="opacity:0">Telephone</label><input id="t-self" name="tel3" type="tel" style="opacity:0"></p>
   <p><label for="g-name">Full name</label><input data-c id="g-name" name="fullname" type="text" autocomplete="name"></p>
   <p><label for="g-email">Email address</label><input data-c id="g-email" name="email" type="email"></p>
   <p><label for="g-tel">Telephone</label><input data-c id="g-tel" name="tel" type="tel" value="555 0100"></p>

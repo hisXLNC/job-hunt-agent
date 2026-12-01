@@ -175,3 +175,40 @@ func TestASearchCutShortIsPickedUpAtTheNextStart(t *testing.T) {
 		t.Fatal("a search that finished is still marked as cut short")
 	}
 }
+
+// "Look for a newer version" only looks: with updating by itself on, nothing
+// is installed until Job Hunt's own check or the person's press.
+func TestLookingForAnUpdateInstallsNothing(t *testing.T) {
+	e, _ := newEngine(t)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".exe") {
+			w.Write([]byte("MZ stands in for the installer"))
+			return
+		}
+		w.Write([]byte(`[{"tag_name":"v26.12.99","html_url":"https://github.com/hisXLNC/job-hunt-agent/releases/tag/v26.12.99","assets":[{"name":"JobHunt3-Setup.exe","browser_download_url":"` + srv.URL + `/dl/v26.12.99/JobHunt3-Setup.exe"}]}]`))
+	}))
+	defer srv.Close()
+	e.UpdateURL, e.UpdateDownload, e.Version = srv.URL, srv.URL+"/dl/", "26.12.1"
+	started := make(chan struct{}, 4)
+	e.RunInstaller = func(string) error { started <- struct{}{}; return nil }
+	if !e.AutoUpdate() {
+		t.Fatal("updating by itself should be on unless turned off")
+	}
+	if err := e.LookForUpdate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if u := e.NewerVersion(); u == nil || u.Version != "26.12.99" {
+		t.Fatalf("not noticed: %+v", u)
+	}
+	if e.Busy("update") || e.UpdateWaiting() != "" {
+		t.Fatal("looking started an install")
+	}
+	// Job Hunt's own check does start it.
+	if err := e.CheckUpdate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !e.Busy("update") && e.UpdateWaiting() == "" && len(started) == 0 {
+		t.Fatal("the check Job Hunt makes by itself no longer installs")
+	}
+}

@@ -458,3 +458,22 @@ func TestAddingAPostingFromALinkNeverReopensANo(t *testing.T) {
 		t.Fatalf("an unreadable page: %v", err)
 	}
 }
+
+// Adding a role the person said no to, by any road, leaves it closed.
+func TestAddingARoleSaidNoToKeepsItClosed(t *testing.T) {
+	e, _ := newEngine(t)
+	id, err := e.AddRole("Northwind", "Finance Manager", "Toronto, ON", "https://example.com/jobs/1", "Run the close.", "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.S.CloseRole(id, "no", "not for me")
+	for _, source := range []string{"manual", "lead", "extension"} {
+		got, err := e.AddRole("Northwind", "Finance Manager", "Toronto, ON", "https://example.com/jobs/1", "Run the close.", source)
+		if !errors.Is(err, ErrSaidNo) || got != id {
+			t.Fatalf("%s: %d %v", source, got, err)
+		}
+	}
+	if r, _ := e.S.Role(id); r.Closed != "no" {
+		t.Fatal("it came back")
+	}
+}

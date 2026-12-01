@@ -448,6 +448,13 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 	// 6. Jobs.
 	ids := map[string]int64{} // old job id → role here
 	jobsSeen := 0
+	// What a first bring-over brings (the roles prepared in the old app among
+	// them) is the person's to clear out, from Settings: the clear-out that
+	// runs by itself was for data brought over before it existed.
+	var before OldResult
+	if had, _ := e.S.Get(oldDoneKey, &before); !had {
+		e.S.Set(oldKeepKey, true)
+	}
 	cleared := e.oldWasCleared()
 	e.oldSay(fmt.Sprintf("Bringing over %s", countWord(jobsTotal, "job")), 2+cvCost, whole)
 	err = src.Jobs(nil, func(j old.Job) error {
@@ -842,6 +849,10 @@ func clip(s string, n int) string {
 // cleared out, keeping only those the person applied to. After that, bringing
 // things over again adds only those too.
 const oldClearedKey = "old.cleared"
+
+// oldKeepKey: this data was first brought over after the clear-out existed,
+// so nothing is cleared without the person asking.
+const oldKeepKey = "old.keep"
 
 // OldCleared is what the clear-out removed.
 type OldCleared struct {

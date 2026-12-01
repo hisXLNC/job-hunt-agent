@@ -120,6 +120,7 @@ const PAGES = [
     '[...document.querySelectorAll("[name=currently]")].map(x => x.checked).join()': 'true,false', 'window.sends': 0, 'window.pressed.length': 0,
   }, attach: { ok: true } },
   { file: 'generic.html', site: '', want: {
+    [val('t-op')]: '', [val('t-off')]: '', [val('t-clip')]: '', [val('t-fold')]: '', [val('t-self')]: '',
     [heard('g-name')]: 'Sam Rivera', [heard('g-email')]: 'sam.rivera@example.com', [heard('g-tel')]: '555 0100', [val('g-pass')]: '', [val('g-start')]: '', [heard('g-pay')]: '100000', [heard('g-years')]: '7',
     [heard('g-notice')]: '2 weeks', [val('g-shift')]: '', [heard('g-sin')]: '', [val('g-letter')]: ROLE.letter, 'document.getElementById("more").open': true, [heard('g-site')]: 'https://samrivera.example.com',
     'document.querySelector("[role=group] [aria-pressed=true]").textContent': 'Yes', 'document.querySelector("[role=radio][aria-checked=true]").textContent': 'French',

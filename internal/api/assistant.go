@@ -228,7 +228,7 @@ var tools = []tool{
 	{Method: "POST", Pattern: "/api/otherai/test", Class: canDo, Label: "Test the other AI"},
 	{Method: "POST", Pattern: "/api/claude-code/status", Class: canDo, Label: "Check the Claude Code sign-in"},
 	{Method: "POST", Pattern: "/api/claude-code/signin", Class: canDo, Label: "Open the Claude sign-in window", Help: "Opens a window on this computer; the person signs in there themselves."},
-	{Method: "POST", Pattern: "/api/update/check", Class: canDo, Label: "Look for a newer version"},
+	{Method: "POST", Pattern: "/api/update/check", Class: canDo, Label: "Look for a newer version", Help: "Only looks. Installing is a separate call that waits for the person's button."},
 	{Method: "PUT", Pattern: "/api/schedule", Class: canDo, Label: "Change when Job Hunt searches", Help: `Body: any of {"full": [minutes after midnight of each full search], "fast_minutes": minutes between quick checks (0 = off), "from", "to": the hours quick checks run between}. Returns the schedule.`, Show: []string{"fast_minutes", "from", "to"}},
 	{Method: "PUT", Pattern: "/api/desk", Class: canDo, Label: "Change how Job Hunt behaves on this computer", Help: `Body: any of {"notify": bool, "morning": hour or -1, "awake": "off|working|always", "wake": bool, "clip": bool, "browser": "..."}; see GET /api/desk.`, Show: []string{"notify", "morning", "awake", "wake", "clip"}},
 	{Method: "PUT", Pattern: "/api/startup", Class: canDo, Label: "Start with the computer, or not", Help: `Body: {"on": true|false}.`, Show: []string{"on"}},

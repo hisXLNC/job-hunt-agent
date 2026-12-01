@@ -66,7 +66,14 @@ func Renderer(browser, dir string) func(ctx context.Context, addr string) (strin
 		}
 		ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
 		defer cancel()
+		// Whatever the page redirects to or loads, only public addresses are reached.
+		proxy, stop, err := guardProxy()
+		if err != nil {
+			return "", fmt.Errorf("sources: the browser's guard couldn't start: %w", err)
+		}
+		defer stop()
 		args := []string{
+			"--proxy-server=http://" + proxy, "--proxy-bypass-list=<-loopback>",
 			"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
 			"--mute-audio", "--hide-scrollbars", "--window-size=1366,2400", "--user-data-dir=" + dir,
 			"--user-agent=" + defaultUA, "--lang=en-CA",
@@ -81,7 +88,7 @@ func Renderer(browser, dir string) func(ctx context.Context, addr string) (strin
 		cmd.Stdout = &limited{w: &out, left: maxBody}
 		cmd.WaitDelay = 5 * time.Second
 		hideWindow(cmd)
-		err := cmd.Run()
+		err = cmd.Run()
 		if out.Len() < 200 {
 			if err == nil {
 				err = errors.New("the browser showed an empty page")

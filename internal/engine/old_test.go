@@ -403,6 +403,7 @@ func TestClearingOutTheOldJobsKeepsWhatWasAppliedTo(t *testing.T) {
 	mine, _ := e.S.AddRole(store.Role{CompanyID: c.ID, Key: "greenhouse:new:1", Title: "Tax Manager", Applicants: -1})
 	rail, _, _ := e.S.SeenRole("old:lever:x1")
 
+	e.S.Set(oldKeepKey, false) // as data brought over before the clear-out existed
 	e.clearOldOnce()
 	var done OldCleared
 	if ok, _ := e.S.Get(oldClearedKey, &done); !ok || done.Roles != 3 || done.Copy == "" {
@@ -530,5 +531,22 @@ func TestBringOverLeavesARoleAppliedToHere(t *testing.T) {
 	}
 	if r, _ := e.S.Role(id); r.Closed != "" || r.Stage != "applied" {
 		t.Fatalf("an application made here was closed: %q %q", r.Stage, r.Closed)
+	}
+}
+
+// A bring-over made now is not cleared out a moment later by itself; one
+// made before the clear-out existed still is, once.
+func TestAFreshBringOverIsNotClearedByItself(t *testing.T) {
+	e, _ := newEngine(t)
+	e.S.Set(oldDoneKey, OldResult{Roles: 3})
+	e.S.Set(oldKeepKey, true)
+	e.clearOldOnce()
+	if e.oldWasCleared() {
+		t.Fatal("a fresh bring-over was cleared out without being asked")
+	}
+	e.S.Set(oldKeepKey, false)
+	e.clearOldOnce()
+	if !e.oldWasCleared() {
+		t.Fatal("data brought over before the clear-out existed was not cleared")
 	}
 }

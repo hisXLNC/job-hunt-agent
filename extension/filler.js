@@ -21,10 +21,21 @@
   const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').replace(/\s*[*\u2731\u2732\uFF0A]+\s*$/, '').replace(/\s*\((required|optional)\)\s*$/i, '').trim();
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const win = el => (el.ownerDocument && el.ownerDocument.defaultView) || window;
+  // Whether a person can see it. A field kept out of sight (see-through, a pixel in size, pushed
+  // off the page, or inside a box folded to nothing) is not theirs to answer: nothing they never
+  // saw is typed for them.
   const shown = el => {
     if (!el || !el.isConnected) return false;
-    const r = el.getBoundingClientRect(), s = win(el).getComputedStyle(el);
-    return (r.width > 0 || r.height > 0) && s.visibility !== 'hidden' && s.display !== 'none';
+    const w = win(el), r = el.getBoundingClientRect(), s = w.getComputedStyle(el);
+    if (!(r.width > 0 || r.height > 0) || s.visibility === 'hidden' || s.display === 'none') return false;
+    if (r.width < 2 && r.height < 2) return false;
+    if (r.right + w.scrollX < 0 || r.bottom + w.scrollY < 0) return false;
+    for (let a = el; a && a.nodeType === 1; a = a.parentElement) {
+      const cs = a === el ? s : w.getComputedStyle(a);
+      if (parseFloat(cs.opacity) < 0.05) return false;
+      if (a !== el && cs.overflow !== 'visible') { const b = a.getBoundingClientRect(); if (b.width < 2 || b.height < 2) return false; }
+    }
+    return true;
   };
   function textOf(el) {
     if (!el) return '';

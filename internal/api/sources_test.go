@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"jobhunt/internal/sources"
 	"jobhunt/internal/trace"
@@ -22,7 +23,7 @@ func TestSourceKeysGoInAndNeverComeOut(t *testing.T) {
 			w.WriteHeader(status)
 			return
 		}
-		w.Write([]byte(`{"results":[{"id":"7","title":"Manager","description":"Manage.","created":"2026-11-23T10:00:00Z","redirect_url":"https://www.adzuna.co.uk/land/ad/7","company":{"display_name":"Harbour Trust"},"location":{"display_name":"London"}}],
+		w.Write([]byte(`{"results":[{"id":"7","title":"Manager","description":"Manage.","created":"` + time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339) + `","redirect_url":"https://www.adzuna.co.uk/land/ad/7","company":{"display_name":"Harbour Trust"},"location":{"display_name":"London"}}],
 			"jobs":[{"id":8,"title":"Manager","link":"https://jooble.org/desc/8","company":"Harbour Trust","location":"London","snippet":"Manage."}]}`))
 	}))
 	t.Cleanup(stand.Close)

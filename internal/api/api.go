@@ -2084,7 +2084,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	// Updates: look now, install now, and whether they install by themselves.
 	h("POST /api/update/check", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		if err := e.CheckUpdate(r.Context()); err != nil {
+		if err := e.LookForUpdate(r.Context()); err != nil {
 			return nil, bad("Couldn't look for a newer version just now. Job Hunt tries again by itself.")
 		}
 		return map[string]any{"update": e.NewerVersion()}, nil

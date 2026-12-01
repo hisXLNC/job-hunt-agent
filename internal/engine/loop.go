@@ -517,6 +517,10 @@ func (e *Engine) clearOldOnce() {
 	if e.oldWasCleared() || e.Busy("old") {
 		return
 	}
+	var keep bool
+	if e.S.Get(oldKeepKey, &keep); keep {
+		return
+	}
 	if ok, _ := e.S.Get(oldDoneKey, &last); !ok {
 		return
 	}

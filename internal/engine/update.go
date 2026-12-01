@@ -51,8 +51,17 @@ func (e *Engine) NewerVersion() *Update {
 	return &u
 }
 
-// CheckUpdate asks whether a newer version has been published.
-func (e *Engine) CheckUpdate(ctx context.Context) error {
+// CheckUpdate asks whether a newer version has been published and, when
+// updating by itself is on, installs it.
+func (e *Engine) CheckUpdate(ctx context.Context) error { return e.checkUpdate(ctx, true) }
+
+// LookForUpdate only asks: nothing is installed, whatever the setting. It is
+// what "Look for a newer version" does, from the page or through the
+// assistant; installing then is the person's own press or the next check
+// Job Hunt makes by itself.
+func (e *Engine) LookForUpdate(ctx context.Context) error { return e.checkUpdate(ctx, false) }
+
+func (e *Engine) checkUpdate(ctx context.Context, install bool) error {
 	if _, ok := versionParts(e.Version); !ok {
 		return nil // a build without a version (a trial, a test) never asks
 	}
@@ -116,7 +125,7 @@ func (e *Engine) CheckUpdate(ctx context.Context) error {
 		e.S.Changed("status")
 	}
 	e.S.Set("update:checked", e.Now().Unix())
-	if best.Version != "" && e.AutoUpdate() && (e.CanInstall() || e.RunInstaller != nil) {
+	if install && best.Version != "" && e.AutoUpdate() && (e.CanInstall() || e.RunInstaller != nil) {
 		e.InstallUpdate() // waits by itself while Job Hunt is busy
 	}
 	return nil
