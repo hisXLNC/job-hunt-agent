@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.1
+
+- When the check finds none of a role's missing words in your work, the role now says so ("None
+  of these is in your work, so none is ticked") and "Work in the ticked words" is no longer the
+  blue button.
+
 ## 26.12.0
 
 - **Words your work shows are worked in by themselves.** When Job Hunt prepares a role, it now
