@@ -47,7 +47,7 @@ function heldCard(turn, h, i) {
   return html`<div class="held ${h.state}"><div class="eb">${h.state === 'waiting' ? 'Needs your OK' : 'You decided'}</div><b>${h.label}</b>
     ${h.why ? html`<span class="xs m">Claude: ${h.why}</span>` : ''}${h.note ? html`<span class="xs" style="color:var(--warn)">${h.note}</span>` : ''}
     ${h.to ? html`<div class="mailcard"><div><span class="m">To</span> <b>${h.to}</b></div><div><span class="m">Subject</span> ${h.about || '(none)'}</div><div class="mailtext">${h.text}</div></div>` : ''}${h.result ? html`<span class="xs" style="color:var(--crit)">${h.result}</span>` : ''}
-    <div class="row" style="gap:8px;margin-top:4px">${state || html`<button type="button" class="btn sm p" data-chat="ok" data-turn="${turn.id}" data-i="${i}">Do it</button><button type="button" class="btn sm" data-chat="no" data-turn="${turn.id}" data-i="${i}">Don't</button>`}</div></div>`;
+    <div class="row" style="gap:8px;margin-top:4px">${state || html`<button type="button" class="btn sm p" data-chat="ok" data-turn="${turn.id}" data-i="${i}">${h.to ? 'Send' : 'Do it'}</button><button type="button" class="btn sm" data-chat="no" data-turn="${turn.id}" data-i="${i}">${h.to ? "Don't send" : "Don't"}</button>`}</div></div>`;
 }
 
 function turnView(t) {

@@ -602,6 +602,29 @@ function sized() {
   }, 160);
 }
 window.addEventListener('resize', sized);
+
+// What a control does is in its title. A mouse sees it on hover; here the same
+// words show when the control is reached with the keyboard.
+{
+  let tip;
+  const hide = () => { tip?.remove(); tip = null; };
+  document.addEventListener('focusin', ev => {
+    hide();
+    const el = ev.target.closest?.('[title]');
+    if (!el || !el.title.trim() || el !== ev.target || !el.matches('button,select,summary,a.btn,a.chip') || !el.matches(':focus-visible') || el.closest('.menu>div') || el.title.trim() === el.textContent.trim()) return;
+    tip = document.createElement('div');
+    tip.id = 'hint'; tip.setAttribute('role', 'tooltip'); tip.textContent = el.title;
+    document.body.append(tip);
+    const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(r.left, innerWidth - t.width - 8)) + 'px';
+    tip.style.top = (r.bottom + 6 + t.height > innerHeight ? Math.max(8, r.top - t.height - 6) : r.bottom + 6) + 'px';
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') hide(); });
+  window.addEventListener('scroll', hide, true);
+  document.addEventListener('click', hide, true);
+  window.addEventListener('hashchange', hide);
+}
 let sizeWatch;
 function watchSize() {
   const pg = document.getElementById('page');

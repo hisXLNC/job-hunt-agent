@@ -26,7 +26,7 @@ function chase(d) {
   if (c?.body && !c.dropped_at) return html`<div class="card col" style="gap:10px;border-color:var(--warn)">
     <div class="row"><div class="grow"><div class="eb">Follow up</div><h3 style="margin-top:4px">${quiet}</h3></div>${c.to ? html`<span class="s m">To ${c.to}${c.email ? html` · ${c.email}` : ''}</span>` : ''}</div>
     <form data-act="chasesave" class="col" style="gap:6px">${toField(c.email)}<input type="text" name="subject" value="${replySubject(d.mail, c.email, c.subject)}" aria-label="Subject"><textarea name="text" rows="8" aria-label="Your follow-up">${c.body}</textarea>
-      <div class="row wrap" style="gap:6px"><span class="xs m grow" style="min-width:200px">Job Hunt wrote it; you send it, from your own mail.</span>
+      <div class="row wrap" style="gap:6px"><span class="xs m grow" style="min-width:200px">Job Hunt wrote it; you send it, from your own mail. “I sent it” records it and Job Hunt suggests no other; “Let it go” stops the suggestion.</span>
         <button class="btn sm">Save</button><button type="button" class="btn sm" data-act="chasecopy">Copy</button>
         <button type="button" class="btn sm" data-act="chasemail" title="Opens a new message in your mail program with this text in it. You press Send.">Open in my mail</button>${outButtons('chase', r.id)}
         <button type="button" class="btn sm p" data-act="chasesent" title="Records it in this role's history. Job Hunt won't suggest another.">I sent it</button>
@@ -285,7 +285,7 @@ export default {
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : ''}`}
         </div></div>
-      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading)}${who(d)}` : html`${who(d)}${why(d.reading)}${sent(d)}${before(d)}`}${kit(d)}
+      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading)}${who(d)}` : html`${who(d)}${why(d.reading)}${folded(d)}`}${kit(d)}
         <div class="card"><details ${d.cv || d.reading?.summary ? '' : 'open'}><summary>The posting</summary><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></details></div></div>
         ${side(d)}</div></div>`;
   },
@@ -370,6 +370,22 @@ export default {
     async note({ d, route }) { await post(`people/${d.id}/note`, { purpose: 'applied', role: +route.parts[1] }); location.hash = `#/people/${d.id}`; return false; },
   },
 };
+
+// Once a role is applied to or closed, what was sent and its checks are done
+// with: they fold to one line and open when asked. The page remembers which
+// roles the person opened them on while it is up.
+const unfolded = new Set();
+document.addEventListener('toggle', ev => {
+  const id = ev.target?.dataset?.fold;
+  if (id) ev.target.open ? unfolded.add(id) : unfolded.delete(id);
+}, true);
+function folded(d) {
+  const r = d.role;
+  if (!d.cv || d.preparing || (!r.closed && stageOrder(r.stage) < 3)) return html`${sent(d)}${before(d)}`;
+  const on = d.cv.doc.changes.filter(c => !c.off).length;
+  const what = [d.own_cv ? 'your own CV file' : `your CV with ${on} change${on === 1 ? '' : 's'}`, d.own_letter ? 'your own letter file' : d.letter ? `a letter of ${words(d.letter)} words` : '', d.case ? 'your note to the hiring manager' : '', d.answers?.length ? 'the form answers' : '', 'the checks'].filter(Boolean).join(', ');
+  return html`<details class="fold" data-fold="${r.id}" ${unfolded.has(String(r.id)) ? 'open' : ''}><summary class="card"><b>${stageOrder(r.stage) >= 3 ? 'What you sent' : 'What was prepared'}</b> <span class="s m">· ${what}</span></summary><div class="col" style="gap:14px;margin-top:14px">${sent(d)}${before(d)}</div></details>`;
+}
 
 function stageOrder(s) { return Object.keys(STAGE).indexOf(s); }
 void KIND;

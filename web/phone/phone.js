@@ -88,7 +88,7 @@ async function today() {
     return href ? el('a', { class: 'card', href }, body) : el('div', { class: 'card' }, body);
   });
   const unwritten = d.cards.filter(c => c.kind === 'chase' && !c.body).length;
-  page.replaceChildren(el('div', { class: 'm', style: 'padding:0 2px' }, d.numbers.map(n => `${n.value} ${n.label.toLowerCase()}`).join(' · ')),
+  page.replaceChildren(el('div', { class: 'm', style: 'padding:0 2px' }, d.numbers.map(n => `${n.value} ${n.value === '1' && n.label === 'People who know you' ? 'person who knows you' : n.label.toLowerCase()}`).join(' · ')),
     el('div', { class: unwritten > 1 ? 'two' : '' }, doing('Search now', async b => { b.textContent = 'Starting…'; await post('search'); toast('Searching. New roles show up here in a few minutes.'); }),
       unwritten > 1 ? doing(`Write all ${unwritten} follow-ups`, async b => { b.textContent = 'Starting…'; const r = await post('roles/chaseall'); toast(r.writing ? `Writing ${r.writing}. Press Refresh in a minute.` : 'Every follow-up is written already.'); }) : ''),
     ...(cards.length ? cards : [el('div', { class: 'empty' }, 'Your list is clear.')]));

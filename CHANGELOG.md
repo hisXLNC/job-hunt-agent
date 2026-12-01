@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.11
+
+Screens:
+
+- **A role you applied to is half as long.** Once a role is applied to or closed, "What gets
+  sent" and "Before you send" fold to one line, "What you sent", and open when you press it.
+  A role still being prepared is unchanged.
+- **Menus say what each choice does**, under its name, instead of only when the mouse rests on it.
+- **What a button does shows when you reach it with the keyboard**, the same words a mouse
+  gets on hover.
+- **A lead's "Make it a role", "Watch this employer" and "Read it again" each say what they do**
+  on the page, and so does the follow-up row on a role.
+- **Claude's card for an e-mail says "Send" and "Don't send"**, not "Do it".
+- On the phone, one person who knows you is no longer "1 people".
+
 ## 26.12.10
 
 Writing to leads, counted and sent from Job Hunt:

@@ -596,7 +596,7 @@ func (s *Server) nameOf(kind string, id int64) string {
 		if c, err := st.CV(id); err == nil {
 			return c.Name
 		}
-	case "lead", "leadfollow":
+	case "lead":
 		if l, err := st.Lead(id); err == nil {
 			return clipTo(l.Company, 70)
 		}

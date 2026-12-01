@@ -41,15 +41,15 @@ function more(c) {
   if (c.kind === 'apply' || c.kind === 'decide') {
     if (url && c.kind === 'decide') items.push(html`<a href="${url}" target="_blank" rel="noopener noreferrer">Open the posting</a>`);
     items.push(html`<button data-act="applied" data-id="${c.role_id}">I applied</button>`);
-    items.push(html`<button data-act="no" data-id="${c.role_id}" data-confirm="Not interested in this role? It will never be shown again.">Not for me</button>`);
+    items.push(html`<button data-act="no" data-id="${c.role_id}" data-confirm="Not interested in this role? It will never be shown again." title="Closes it for good. Job Hunt never shows it again.">Not for me</button>`);
   }
   if (c.kind === 'chase') {
     if (c.body) items.push(html`<button data-act="chasesent" data-id="${c.role_id}">I sent it</button>`);
     items.push(html`<button data-act="chasedrop" data-id="${c.role_id}" title="Stops suggesting a follow-up for this application. The application stays as it is.">Let it go</button>`);
   }
   if (c.kind === 'apply' || c.kind === 'decide' || c.kind === 'chase') {
-    items.push(html`<span class="mh">Save for later</span>`);
-    for (const [days, label] of LATER) items.push(html`<button data-act="later" data-id="${c.role_id}" data-days="${days}" title="Leaves Today and comes back by itself.">${label}</button>`);
+    items.push(html`<span class="mh">Save for later <span style="font-weight:400">· comes back by itself</span></span>`);
+    for (const [days, label] of LATER) items.push(html`<button data-act="later" data-id="${c.role_id}" data-days="${days}">${label}</button>`);
   }
   if (c.kind === 'silent') items.push(html`<button data-act="later" data-id="${c.role_id}" data-days="7" title="Leaves Today for a week, then asks again.">Keep waiting a week</button>`);
   if (c.kind === 'talk' && url) items.push(html`<a href="${url}" target="_blank" rel="noopener noreferrer">Join link</a>`);

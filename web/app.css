@@ -364,3 +364,10 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 
 /* A role: its name, fit and main buttons stay in view while the page scrolls. */
 .rolehead{position:sticky;top:0;z-index:6;box-shadow:0 6px 14px -10px var(--shadow)}
+
+/* A menu says what each choice does under its name, not only on hover. */
+.menu>div button[title]::after,.menu>div a[title]::after{content:attr(title);display:block;font-size:11.5px;font-weight:400;color:var(--muted);white-space:normal;width:230px;line-height:1.35;margin-top:1px}
+/* What a control does, shown when it is reached by keyboard (a mouse gets the same words on hover). */
+#hint{position:fixed;z-index:60;max-width:320px;background:var(--ink);color:var(--on-ink);border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 8px 24px var(--shadow);pointer-events:none;white-space:pre-line}
+/* A section already dealt with, folded to its one line. */
+details.fold>summary.card{display:list-item;list-style-position:inside}

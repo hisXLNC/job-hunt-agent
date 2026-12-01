@@ -120,7 +120,7 @@ function table(d, route) {
 function rowMenu(r, now) {
   return html`<details class="menu" style="display:inline-block;vertical-align:middle;text-align:left"><summary aria-label="More for ${r.title}" title="More: save this role for later.">⋯</summary><div>
     ${r.later_until > now ? html`<button data-act="later" data-id="${r.id}" data-days="0">Bring back to Today</button>` : ''}
-    <span class="mh" style="${r.later_until > now ? '' : 'border-top:0;margin-top:0'}">Save for later</span>${LATER.map(([days, label]) => html`<button data-act="later" data-id="${r.id}" data-days="${days}" title="Leaves Today and comes back by itself.">${label}</button>`)}</div></details>`;
+    <span class="mh" style="${r.later_until > now ? '' : 'border-top:0;margin-top:0'}">Save for later <span style="font-weight:400">· comes back by itself</span></span>${LATER.map(([days, label]) => html`<button data-act="later" data-id="${r.id}" data-days="${days}">${label}</button>`)}</div></details>`;
 }
 
 function board(d) {
