@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   release:
+    # Only ever from the rewrite's branch, also when run by hand.
+    if: github.ref == 'refs/heads/redesign'
     runs-on: windows-latest
     timeout-minutes: 40
     env:

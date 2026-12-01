@@ -274,3 +274,22 @@ func TestCalendar(t *testing.T) {
 		t.Errorf("events in the file:\n%s", ics)
 	}
 }
+
+// The copy made before a clear-out is kept by its date, not by its name:
+// "before-clearing" sorts ahead of "before-restore" whatever the day.
+func TestPruneKeepsTheNewestByDate(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"jobhunt-before-restore-20261101-090000.db", "jobhunt-before-restore-20261102-090000.db", "jobhunt-before-restore-20261103-090000.db", "jobhunt-before-clearing-20261201-090000.db"}
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prune(dir, beforeCopy, beforeKept)
+	if _, err := os.Stat(filepath.Join(dir, names[3])); err != nil {
+		t.Error("the newest copy, made before clearing, was removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, names[0])); err == nil {
+		t.Error("the oldest copy was kept")
+	}
+}

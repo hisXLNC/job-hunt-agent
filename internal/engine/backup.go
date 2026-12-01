@@ -154,7 +154,8 @@ func (e *Engine) backup(handed bool) (string, error) {
 }
 
 // prune removes the oldest files in dir whose names match, leaving keep.
-// The names carry their date, so sorting them sorts by age.
+// The names end in their date, so sorting by that ending sorts by age,
+// whatever word ("restore", "clearing") comes before it.
 func prune(dir string, match *regexp.Regexp, keep int) {
 	entries, _ := os.ReadDir(dir)
 	var names []string
@@ -163,7 +164,8 @@ func prune(dir string, match *regexp.Regexp, keep int) {
 			names = append(names, en.Name())
 		}
 	}
-	sort.Strings(names)
+	stamp := func(n string) string { return n[max(0, len(n)-18):] } // YYYYMMDD-HHMMSS.db, or the end of YYYY-MM-DD.db
+	sort.Slice(names, func(i, j int) bool { return stamp(names[i]) < stamp(names[j]) })
 	for len(names) > keep {
 		os.Remove(filepath.Join(dir, names[0]))
 		names = names[1:]

@@ -470,8 +470,13 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 			return nil
 		}
 		key := oldKey(j)
-		if id, _, seen := e.S.SeenRole(key); seen {
+		if id, closed, seen := e.S.SeenRole(key); seen {
 			ids[j.ID] = id
+			// Said no to in the old app: it stays said no to here.
+			if m.closed == "no" && closed != "no" {
+				e.S.CloseRole(id, "no", m.why)
+				res.NotInterested++
+			}
 			return nil
 		}
 		state := "suggested"

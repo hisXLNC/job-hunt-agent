@@ -496,3 +496,21 @@ func TestTheSearchKeysComeOver(t *testing.T) {
 		}
 	}
 }
+
+// A job the person said no to in the old app stays said no to, also when this
+// app already holds that same posting, still open, under the same key.
+func TestBringOverKeepsANoOnARoleAlreadyHere(t *testing.T) {
+	e, _ := newEngine(t)
+	dir := oldData(t, true, false, nil)
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Borealis Ltd.", State: "suggested"})
+	id, err := e.S.AddRole(store.Role{CompanyID: c.ID, Key: "old:indeed:abc", Title: "Tax Analyst", Applicants: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.ImportOld(context.Background(), dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := e.S.Role(id); r.Closed != "no" {
+		t.Fatalf("still shown: closed = %q", r.Closed)
+	}
+}

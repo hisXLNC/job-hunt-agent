@@ -444,3 +444,23 @@ func TestJobAlertMailBecomesPostings(t *testing.T) {
 		}
 	}
 }
+
+// Switching Google for Jobs off says nothing about where its key is from: the
+// key stays with the service it was saved for and is not tried at the other.
+func TestSwitchingASourceKeepsWhereItsKeyIsFrom(t *testing.T) {
+	e, _ := newEngine(t)
+	k := e.sourceKeys()
+	k.JSearch, k.JSearchFrom = "ninja-key-1", "openwebninja"
+	if err := e.S.Set(sourceKeysKey, k); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	stop() // nothing may need the network
+	off := false
+	if _, err := e.SetSource(ctx, "jsearch", SourceKeyInput{On: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.sourceKeys().JSearchFrom; got != "openwebninja" {
+		t.Fatalf("the key now goes to %q", got)
+	}
+}

@@ -98,3 +98,25 @@ func TestEveryCallIsOnTheAssistantsListOrNamedAsLeftOut(t *testing.T) {
 		}
 	}
 }
+
+// Changes the person's button must make: what is searched for, roles closed in
+// bulk, and installing by itself are never done at once by the assistant.
+func TestAssistantWaitsForTheButtonOnTheseCalls(t *testing.T) {
+	find := func(method, pattern string) *tool {
+		for i := range tools {
+			if tools[i].Method == method && tools[i].Pattern == pattern {
+				return &tools[i]
+			}
+		}
+		t.Fatalf("%s %s is not on the list", method, pattern)
+		return nil
+	}
+	for _, c := range [][2]string{{"PUT", "/api/update"}, {"PUT", "/api/searchset"}, {"POST", "/api/career/search"}} {
+		if tl := find(c[0], c[1]); tl.Class != mustAsk {
+			t.Errorf("%s %s is done at once", c[0], c[1])
+		}
+	}
+	if tl := find("PUT", "/api/cvs/{id}"); !tl.Only {
+		t.Error("renaming a CV may carry other fields (titles to search for)")
+	}
+}

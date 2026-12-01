@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.4
+
+From a review of the older code:
+
+- A job you said no to in the old Job Hunt stays said no to when it is brought over, also when
+  this app had already found the same posting.
+- The saved copy made before old roles are cleared out is no longer the first one removed when
+  older copies are tidied away.
+- Switching Google for Jobs on or off through Claude no longer tries its key at the other
+  service the key can come from.
+- Claude now waits for your button before it changes the searching choices (which can set old
+  roles aside), adds a career path's titles to your search, or turns on updating by itself.
+  Renaming a CV through Claude can no longer change the titles searched for.
+- A release can only be built from the rewrite's own branch, also when it is run by hand.
+
 ## 26.12.3
 
 - A change from your answers that is already on your CV keeps its "Take back" if it is then set

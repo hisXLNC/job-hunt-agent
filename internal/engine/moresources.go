@@ -220,7 +220,12 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 			}
 		case "jsearch":
 			k.JSearch = firstOf(key, k.JSearch)
-			from := sources.FromRapidAPI
+			// Nothing said (a switch or a limit only): the key stays with the
+			// service it was saved for, and is never tried at the other.
+			from := firstOf(k.JSearchFrom, sources.FromRapidAPI)
+			if in.From == sources.FromRapidAPI {
+				from = sources.FromRapidAPI
+			}
 			if in.From == sources.FromOpenWebNinja {
 				from = sources.FromOpenWebNinja
 			}
