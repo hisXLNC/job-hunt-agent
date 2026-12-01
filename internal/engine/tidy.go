@@ -139,7 +139,9 @@ func (e *Engine) applyRatingFloor(ids []int64) (aside, back int) {
 				aside++
 			}
 		case r.Closed == "screened" && strings.HasPrefix(r.ClosedWhy, ratingPrefix) && why == "":
-			if e.S.Reopen(id) == nil {
+			if e.mutedEmployer(r.CompanyID) {
+				e.S.CloseRole(id, "screened", store.MutedWhy)
+			} else if e.S.Reopen(id) == nil {
 				back++
 			}
 		case r.Closed == "screened" && strings.HasPrefix(r.ClosedWhy, ratingPrefix) && why != r.ClosedWhy:

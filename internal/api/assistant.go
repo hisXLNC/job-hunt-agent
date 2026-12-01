@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"jobhunt/internal/brain"
+	"jobhunt/internal/engine"
 	"jobhunt/internal/llm"
 	"jobhunt/internal/office"
 	"jobhunt/internal/store"
@@ -133,7 +134,7 @@ var tools = []tool{
 	{Method: "POST", Pattern: "/api/companies", Class: canDo, Label: "Watch an employer", Help: `Body: {"name": "...", "site": "its careers page, if the person gave one"}.`, Show: []string{"name"}},
 	{Method: "POST", Pattern: "/api/companies/{id}/reviews", Class: canDo, Kind: "company", Label: "Look up what employees say", Help: "Reads public employee reviews of the employer. Background."},
 	{Method: "POST", Pattern: "/api/companies/more", Class: canDo, Label: "Find more employers", Help: "Finds more employers that hire people like this one. Background."},
-	{Method: "PUT", Pattern: "/api/companies/{id}", Class: canDo, Kind: "company", Label: "Change how an employer is watched", Help: `Body: {"state": "following|suggested|muted"} and/or {"board": "the address of its job board"} and/or {"about": "what the employer does, in one or two sentences, when the person tells you or corrects it"}. Muted employers are no longer searched.`, Show: []string{"state", "about"}},
+	{Method: "PUT", Pattern: "/api/companies/{id}", Class: canDo, Kind: "company", Label: "Change how an employer is watched", Help: `Body: {"state": "following|suggested|muted"} and/or {"board": "the address of its job board"} and/or {"about": "what the employer does, in one or two sentences, when the person tells you or corrects it"}. Muting sets aside its roles the person has not prepared or applied to, and it is no longer searched; taking the mute off brings those back. Muting, or taking a mute off, waits for the person's button.`, Show: []string{"state", "about"}},
 	{Method: "POST", Pattern: "/api/places/switch", Class: canDo, Label: "Switch a job source on or off", Help: `Body: {"id": "the place's id from /api/places", "on": true|false}. Switching on also ends a rest.`, Show: []string{"id", "on"}, Only: true},
 	{Method: "POST", Pattern: "/api/places", Class: canDo, Label: "Watch a job site or recruiter", Help: `Body: {"id": "a suggested site's id"} or {"name": "...", "url": "the address of the page that lists the jobs, given by the person; {title} and {place} may stand where the site's own search takes a job title and a town"}. The page is tried once; "found" says how many postings it showed and "note" why there were none.`, Show: []string{"id", "name", "url"}, Only: true},
 	{Method: "POST", Pattern: "/api/search", Class: canDo, Label: "Search now", Help: `Body: {"kind": "fast"} for the watched employers only, {"kind": "full"} for everything. Background.`},
@@ -395,10 +396,13 @@ type held struct {
 	Path   string `json:"path"`
 	Body   string `json:"body,omitempty"`
 	File   int64  `json:"file,omitempty"`
-	Label  string `json:"label"`          // from the program: what this does, and to what
-	Why    string `json:"why,omitempty"`  // from Claude: why it wants to
-	Note   string `json:"note,omitempty"` // from the program: why it was held, when that is unusual
-	State  string `json:"state"`          // waiting, done, declined, failed
+	Label  string `json:"label"`           // from the program: what this does, and to what
+	Why    string `json:"why,omitempty"`   // from Claude: why it wants to
+	Note   string `json:"note,omitempty"`  // from the program: why it was held, when that is unusual
+	To     string `json:"to,omitempty"`    // an e-mail waiting to be sent: the one address it goes to,
+	About  string `json:"about,omitempty"` // its subject
+	Text   string `json:"text,omitempty"`  // and the whole message, as it will go
+	State  string `json:"state"`           // waiting, done, declined, failed
 	Result string `json:"result,omitempty"`
 }
 
@@ -912,8 +916,38 @@ func (s *Server) assistCall(ctx context.Context, c brain.AssistCall, run *assist
 			class, why = mustAsk, "It uses a web address that is not in your messages or in the app: "+clipTo(bad, 120)
 		}
 	}
+	if class == canDo && t.Pattern == "/api/companies/{id}" {
+		// Muting sets an employer's roles aside and taking a mute off brings
+		// them back: closing and reopening roles waits for the button.
+		var m map[string]any
+		json.Unmarshal(body, &m)
+		if st, ok := m["state"].(string); ok {
+			if c, err := s.S.Company(id); st == "muted" || (err == nil && c.State == "muted") {
+				class = mustAsk
+			}
+		}
+	}
 	if class == mustAsk {
-		run.held = append(run.held, held{Method: method, Path: c.Path, Body: string(body), File: file, Label: s.describe(t, id, body), Why: clipTo(c.Why, 160), Note: why, State: "waiting"})
+		h := held{Method: method, Path: c.Path, File: file, Why: clipTo(c.Why, 160), Note: why, State: "waiting"}
+		if t.Pattern == "/api/mail/send" {
+			// The person presses Send on what they can read: the bare address,
+			// the subject and the whole message. What is shown is what goes.
+			var m map[string]any
+			json.Unmarshal(body, &m)
+			raw, _ := m["to"].(string)
+			to, err := engine.OneAddress(raw)
+			if err != nil || to == "" {
+				note.Result = "Not made: \"to\" must be one e-mail address, the one the app holds for this person."
+				return note
+			}
+			h.To = to
+			h.About, _ = m["subject"].(string)
+			h.Text, _ = m["body"].(string)
+			// Nothing rides along beside what the card shows.
+			body, _ = json.Marshal(map[string]any{"kind": m["kind"], "id": m["id"], "to": to, "subject": h.About, "body": h.Text})
+		}
+		h.Body, h.Label = string(body), s.describe(t, id, body)
+		run.held = append(run.held, h)
 		note.Result = "Not done. It is waiting for the person's OK: Job Hunt is showing them a button for it under your reply."
 		return note
 	}

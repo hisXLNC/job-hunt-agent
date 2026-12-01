@@ -69,7 +69,9 @@ func (e *Engine) ApplyLimits() (aside, back int, err error) {
 				aside++
 			}
 		case r.Closed == "screened" && byLimit(r.ClosedWhy) && why == "":
-			if e.S.Reopen(id) == nil {
+			if e.mutedEmployer(r.CompanyID) { // a lifted limit never shows a muted employer again
+				e.S.CloseRole(id, "screened", store.MutedWhy)
+			} else if e.S.Reopen(id) == nil {
 				back++
 			}
 		case r.Closed == "screened" && byLimit(r.ClosedWhy) && why != r.ClosedWhy:

@@ -131,6 +131,7 @@ func (e *Engine) Run() {
 	if e.S.Profile().SetupDone {
 		// Limits changed before this version only applied to new postings.
 		e.ApplyLimits()
+		e.keepMutedAside()
 	}
 	e.tick()
 	for {

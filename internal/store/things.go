@@ -668,8 +668,10 @@ func (s *Store) DropText(id int64) {
 	s.db.Exec(`UPDATE roles SET description = '' WHERE id = ? AND closed = 'screened'`, id)
 }
 
+// Unscreen brings back a role the program set aside. One set aside because
+// its employer is muted stays: only taking the mute off brings it back.
 func (s *Store) Unscreen(id int64) (bool, error) {
-	res, err := s.db.Exec(`UPDATE roles SET closed = '', closed_why = '', stage_at = ? WHERE id = ? AND closed = 'screened'`, s.now(), id)
+	res, err := s.db.Exec(`UPDATE roles SET closed = '', closed_why = '', stage_at = ? WHERE id = ? AND closed = 'screened' AND closed_why != ?`, s.now(), id, MutedWhy)
 	if err != nil {
 		return false, err
 	}

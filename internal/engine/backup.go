@@ -319,7 +319,16 @@ type RestoreOutcome struct {
 	Staged StagedRestore `json:"staged"`
 	Saved  string        `json:"saved"` // where the data that was replaced was saved first
 	Error  string        `json:"error"` // why the copy was not put back; the data is as it was
+	// The phones and the side panel paired with this computer, as they were
+	// just before the copy took the data's place.
+	here map[string]json.RawMessage
 }
+
+// ofThisComputer are the settings that say who may reach this computer. They
+// belong to the computer, not to the data: a saved copy never brings back a
+// phone or a side panel that was taken off, and another computer's copy
+// never brings its own.
+var ofThisComputer = []string{"phoneaccess", "ext"}
 
 // ApplyStagedRestore puts back the saved copy the person chose, if one is
 // waiting. It runs when the program starts, before the data is opened by
@@ -351,6 +360,13 @@ func ApplyStagedRestore(dir, dbPath string, now time.Time) *RestoreOutcome {
 		}
 		var set BackupSet
 		cur.Get("backup", &set)
+		out.here = map[string]json.RawMessage{}
+		for _, k := range ofThisComputer {
+			var v json.RawMessage
+			if ok, _ := cur.Get(k, &v); ok {
+				out.here[k] = v
+			}
+		}
 		name := "jobhunt-before-restore-" + now.Format("20060102-150405") + ".db"
 		var saveErr error
 		for _, d := range []string{set.Dir, filepath.Join(dir, "backups")} {
@@ -405,6 +421,15 @@ func (e *Engine) Restored(out *RestoreOutcome) {
 	// data that was put back.
 	if validKeep(out.Staged.Keep.Keep) {
 		e.S.Set("backup", out.Staged.Keep)
+	}
+	// Who may reach this computer stays as it was here; what the copy says
+	// about that is dropped.
+	for _, k := range ofThisComputer {
+		if v, ok := out.here[k]; ok {
+			e.S.Set(k, v)
+		} else {
+			e.S.Set(k, struct{}{})
+		}
 	}
 	text := fmt.Sprintf("Your data is now the copy from %s.", when)
 	if out.Saved != "" {

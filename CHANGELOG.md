@@ -2,6 +2,22 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.6
+
+From the review of the older code:
+
+- Muting an employer now sets aside its roles you have done nothing with. Roles you prepared,
+  bookmarked, saved for later, applied to or added yourself stay. Taking the mute off brings
+  back the roles the mute set aside and no others. Employers already muted are tidied the same
+  way, and a lifted limit or rating floor no longer brings a muted employer's roles back.
+  When you ask Claude to mute an employer or take a mute off, it now waits for your button.
+- When Claude asks to send an e-mail, the card under its reply now shows the address it goes
+  to, the subject and the whole message. Before it showed a clipped line, and a long name
+  written around the address could hide where the message was going. What the card shows is
+  exactly what is sent.
+- Putting a saved copy back, or carrying on from another computer, no longer brings back a
+  phone or side panel you had taken off: who may reach this computer stays as it was here.
+
 ## 26.12.5
 
 - Bringing over the old Job Hunt again never closes a role you have since prepared or applied to

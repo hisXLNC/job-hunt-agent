@@ -1050,8 +1050,7 @@ func (s *Server) Handler() http.Handler {
 		if in.State != nil {
 			switch *in.State {
 			case "following", "suggested", "muted":
-				c.State = *in.State
-				if err := st.SaveCompany(c); err != nil {
+				if err := e.SetEmployerState(c.ID, *in.State); err != nil {
 					return nil, err
 				}
 			default:

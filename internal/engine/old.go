@@ -441,8 +441,7 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 			continue
 		}
 		if !fresh && c.State != "muted" {
-			c.State = "muted"
-			e.S.SaveCompany(c)
+			e.SetEmployerState(c.ID, "muted")
 		}
 		res.Muted++
 	}
@@ -669,6 +668,7 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 	e.S.Set(oldDoneKey, res)
 	e.S.Log(store.Activity{Kind: "import", Text: fmt.Sprintf("Brought over from the old Job Hunt: %s, %s, %s", countWord(res.Roles, "role"), countWord(res.CVs, "CV"), countWord(res.People, "person"))})
 	e.S.Changed("roles", "today", "people", "you", "profile", "companies", "progress", "connections")
+	e.keepMutedAside() // jobs brought over at employers the old app never showed
 	return res, nil
 }
 

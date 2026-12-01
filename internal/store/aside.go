@@ -70,3 +70,48 @@ func (s *Store) RoleIDsAtEmployers(ids []int64) ([]int64, error) {
 	}
 	return out, rows.Err()
 }
+
+// MutedWhy is why a role is set aside when the person mutes its employer.
+const MutedWhy = "You muted this employer"
+
+// SetAsideAtEmployer sets aside, with MutedWhy, an employer's roles nobody
+// has acted on (see unacted). It reports how many.
+func (s *Store) SetAsideAtEmployer(companyID int64) (int, error) {
+	return s.asideChange(`UPDATE roles SET closed = 'screened', closed_why = ?, stage_at = ?
+		WHERE company_id = ? AND `+unacted, MutedWhy, s.now(), companyID)
+}
+
+// BringBackAtEmployer reopens the roles SetAsideAtEmployer set aside, and
+// only those. It reports how many.
+func (s *Store) BringBackAtEmployer(companyID int64) (int, error) {
+	return s.asideChange(`UPDATE roles SET closed = '', closed_why = '', stage_at = ?
+		WHERE company_id = ? AND closed = 'screened' AND closed_why = ?`, s.now(), companyID, MutedWhy)
+}
+
+// KeepMutedAside makes the roles agree with the employers however an
+// employer came to be muted or not (a merge, a bring-over): unacted roles at
+// muted employers are set aside, and roles set aside for a mute that is no
+// longer there come back. It can be run any number of times.
+func (s *Store) KeepMutedAside() (aside, back int, err error) {
+	aside, err = s.asideChange(`UPDATE roles SET closed = 'screened', closed_why = ?, stage_at = ?
+		WHERE company_id IN (SELECT id FROM companies WHERE state = 'muted') AND `+unacted, MutedWhy, s.now())
+	if err != nil {
+		return 0, 0, err
+	}
+	back, err = s.asideChange(`UPDATE roles SET closed = '', closed_why = '', stage_at = ?
+		WHERE closed = 'screened' AND closed_why = ?
+		AND company_id NOT IN (SELECT id FROM companies WHERE state = 'muted')`, s.now(), MutedWhy)
+	return aside, back, err
+}
+
+func (s *Store) asideChange(q string, args ...any) (int, error) {
+	res, err := s.db.Exec(q, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		s.Changed("roles", "today", "progress")
+	}
+	return int(n), nil
+}

@@ -233,7 +233,11 @@ func oneLine(s string) string {
 
 // oneAddress reads exactly one address; a list is refused, so one press is
 // one message to one person.
-func oneAddress(s string) (string, error) {
+func oneAddress(s string) (string, error) { return OneAddress(s) }
+
+// OneAddress is the bare address in what was given as a recipient, without
+// any name written around it; an error when it is not exactly one address.
+func OneAddress(s string) (string, error) {
 	s = oneLine(s)
 	if s == "" {
 		return "", nil

@@ -352,3 +352,5 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 .setbody{min-width:0}
 @media(max-width:900px){.setwrap{grid-template-columns:1fr}.setmenu{position:static;flex-direction:row;flex-wrap:wrap}.setmenu .setfind{width:100%}.setmenu>a span{display:none}}
 .tbl tr.sub td{background:var(--bg2,transparent);padding-top:8px;padding-bottom:8px}
+.held .mailcard{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:4px 0;display:flex;flex-direction:column;gap:4px}
+.held .mailtext{white-space:pre-wrap;border-top:1px solid var(--line);padding-top:6px}

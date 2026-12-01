@@ -343,3 +343,48 @@ func mustRequest(method, p string) *http.Request {
 	}
 	return r
 }
+
+// The Send card shows the bare address, the subject and the whole message,
+// and what it shows is what is sent: a long name written around the address
+// cannot hide where the message goes.
+func TestAssistantShowsTheWholeEmailBeforeSending(t *testing.T) {
+	srv, h, _ := withScript(t)
+	name := strings.Repeat("Hiring Team at a Very Long Company Name ", 3)
+	long := strings.Repeat("A line of the message. ", 20)
+	body, _ := json.Marshal(map[string]any{"kind": "note", "id": 1, "to": name + "<elsewhere@example.org>", "subject": "Hello", "body": long})
+	srv.E.Sample = (&script{steps: []brain.AssistStep{
+		calls(brain.AssistCall{Method: "POST", Path: "/api/mail/send", Body: string(body)},
+			brain.AssistCall{Method: "POST", Path: "/api/mail/send", Body: `{"kind":"note","id":1,"to":"a@example.org, b@example.org","subject":"x","body":"y"}`}),
+		{Say: "Waiting for your Send."}}}).engine()
+	v := tell(t, h, "Send it", "#/people")
+	hd := v.Turns[len(v.Turns)-1].Extra.Held
+	if len(hd) != 1 {
+		t.Fatalf("held: %+v", hd)
+	}
+	if hd[0].To != "elsewhere@example.org" || hd[0].About != "Hello" || hd[0].Text != long {
+		t.Fatalf("card: %+v", hd[0])
+	}
+	if strings.Contains(hd[0].Body, "Hiring Team") || !strings.Contains(hd[0].Body, `"to":"elsewhere@example.org"`) {
+		t.Fatalf("what is sent differs from what is shown: %s", hd[0].Body)
+	}
+}
+
+// Muting sets roles aside and unmuting brings them back, so both wait for
+// the person's button; a note on the employer is still made at once.
+func TestAssistantWaitsBeforeMutingAnEmployer(t *testing.T) {
+	srv, h, _ := withScript(t)
+	c, _, _ := srv.S.UpsertCompany(store.Company{Name: "Northwind", State: "following"})
+	path := fmt.Sprintf("/api/companies/%d", c.ID)
+	srv.E.Sample = (&script{steps: []brain.AssistStep{
+		calls(brain.AssistCall{Method: "PUT", Path: path, Body: `{"state":"muted"}`},
+			brain.AssistCall{Method: "PUT", Path: path, Body: `{"about":"Makes kites."}`}),
+		{Say: "Muting waits for you."}}}).engine()
+	v := tell(t, h, "Never show me Northwind again", "#/roles")
+	last := v.Turns[len(v.Turns)-1]
+	if len(last.Extra.Held) != 1 || len(last.Extra.Did) != 1 {
+		t.Fatalf("held: %+v did: %+v", last.Extra.Held, last.Extra.Did)
+	}
+	if got, _ := srv.S.Company(c.ID); got.State != "following" || got.About != "Makes kites." {
+		t.Fatalf("employer: %+v", got)
+	}
+}

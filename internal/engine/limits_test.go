@@ -70,3 +70,77 @@ func TestLimitsSetAsideARolePreparedOnItsOwn(t *testing.T) {
 		t.Fatal("the letter was lost")
 	}
 }
+
+// Muting an employer sets aside its open roles the person has not acted on;
+// taking the mute off brings back those and no others.
+func TestMutingAnEmployerSetsItsOpenRolesAside(t *testing.T) {
+	e, _ := newEngine(t)
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Quiet Corp", State: "following"})
+	add := func(key string) int64 {
+		id, err := e.S.AddRole(store.Role{CompanyID: c.ID, Key: key, Source: "greenhouse", Title: "Tax Manager " + key, Applicants: -1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	unread, found, applied, no, other := add("q:1"), add("q:2"), add("q:3"), add("q:4"), add("q:5")
+	e.S.Advance(found, "found")
+	e.S.Advance(applied, "applied")
+	e.S.CloseRole(no, "no", "not for me")
+	e.S.CloseRole(other, "screened", "Title isn't in your field")
+	if err := e.MuteEmployer(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{unread, found} {
+		if r, _ := e.S.Role(id); r.Closed != "screened" || r.ClosedWhy != store.MutedWhy {
+			t.Errorf("role %d still shown: %q %q", id, r.Closed, r.ClosedWhy)
+		}
+	}
+	if r, _ := e.S.Role(applied); r.Closed != "" {
+		t.Error("an application was closed")
+	}
+	if err := e.SetEmployerState(c.ID, "following"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{unread, found} {
+		if r, _ := e.S.Role(id); r.Closed != "" {
+			t.Errorf("role %d not back", id)
+		}
+	}
+	if r, _ := e.S.Role(no); r.Closed != "no" {
+		t.Error("a role said no to came back")
+	}
+	if r, _ := e.S.Role(other); r.Closed != "screened" {
+		t.Error("a role set aside for another reason came back")
+	}
+}
+
+// However an employer came to be muted, its untouched roles are set aside at
+// the next tidy; a bookmarked one stays; and roles set aside for a mute that
+// is no longer there come back.
+func TestRolesFollowAMuteMadeAnotherWay(t *testing.T) {
+	e, _ := newEngine(t)
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Merged Corp", State: "following"})
+	plain, _ := e.S.AddRole(store.Role{CompanyID: c.ID, Key: "m:1", Source: "greenhouse", Title: "Analyst", Applicants: -1})
+	marked, _ := e.S.AddRole(store.Role{CompanyID: c.ID, Key: "m:2", Source: "greenhouse", Title: "Manager", Applicants: -1})
+	e.S.SetSaved(marked, true)
+	c.State = "muted" // as a merge or the bring-over would
+	e.S.SaveCompany(c)
+	e.keepMutedAside()
+	if r, _ := e.S.Role(plain); r.ClosedWhy != store.MutedWhy {
+		t.Errorf("still shown: %q %q", r.Closed, r.ClosedWhy)
+	}
+	if r, _ := e.S.Role(marked); r.Closed != "" {
+		t.Error("a bookmarked role was set aside")
+	}
+	// A limit lifted meanwhile does not bring it back.
+	if ok, _ := e.S.Unscreen(plain); ok {
+		t.Error("brought back while the employer is muted")
+	}
+	c.State = "following"
+	e.S.SaveCompany(c)
+	e.keepMutedAside()
+	if r, _ := e.S.Role(plain); r.Closed != "" {
+		t.Error("not back after the mute went")
+	}
+}

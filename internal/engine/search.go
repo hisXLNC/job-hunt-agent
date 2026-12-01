@@ -248,6 +248,7 @@ func slowDown(err error) bool {
 // and the rests of Adzuna and Indeed, whose reasons were misjudged.
 func (e *Engine) AfterUpdate() {
 	var done bool
+	e.keepMutedAside()
 	if e.S.Get("fixed_72", &done); !done {
 		if n := e.S.MergeSameEmployers(); n > 0 {
 			e.S.Log(store.Activity{Kind: "company", Text: fmt.Sprintf("Put together %s saved under two names, like BMO and Bank of Montreal", countWord(n, "employer"))})
@@ -1859,13 +1860,55 @@ func (e *Engine) MuteEmployer(companyID int64) error {
 	if err != nil {
 		return err
 	}
-	c.State = "muted"
+	return e.SetEmployerState(c.ID, "muted")
+}
+
+// SetEmployerState follows, suggests or mutes an employer. Muting sets aside
+// its open roles the person has not acted on; taking the mute off brings back
+// those, and only those.
+func (e *Engine) SetEmployerState(companyID int64, state string) error {
+	c, err := e.S.Company(companyID)
+	if err != nil {
+		return err
+	}
+	was := c.State
+	c.State = state
 	if err := e.S.SaveCompany(c); err != nil {
 		return err
 	}
-	e.S.Log(store.Activity{Kind: "no", CompanyID: c.ID, Text: "You asked never to be shown " + c.Name + " again"})
+	switch {
+	case state == "muted" && was != "muted":
+		n, _ := e.S.SetAsideAtEmployer(c.ID)
+		text := "You asked never to be shown " + c.Name + " again"
+		if n > 0 {
+			text += ": " + countWord(n, "role") + " set aside"
+		}
+		e.S.Log(store.Activity{Kind: "no", CompanyID: c.ID, Text: text})
+	case was == "muted" && state != "muted":
+		if n, _ := e.S.BringBackAtEmployer(c.ID); n > 0 {
+			e.S.Log(store.Activity{Kind: "tidied", CompanyID: c.ID, Text: fmt.Sprintf("%s is shown again: %s back", c.Name, countWord(n, "role"))})
+		}
+	}
 	e.S.Changed("companies", "roles", "today")
 	return nil
+}
+
+// mutedEmployer reports whether the person muted this employer.
+func (e *Engine) mutedEmployer(companyID int64) bool {
+	c, err := e.S.Company(companyID)
+	return err == nil && c.State == "muted"
+}
+
+// keepMutedAside keeps roles in step with muted employers, however an
+// employer came to be muted (a merge, the bring-over) or not.
+func (e *Engine) keepMutedAside() {
+	aside, back, _ := e.S.KeepMutedAside()
+	if aside > 0 {
+		e.S.Log(store.Activity{Kind: "tidied", Text: fmt.Sprintf("Set aside %s at employers you muted", countWord(aside, "role"))})
+	}
+	if back > 0 {
+		e.S.Log(store.Activity{Kind: "tidied", Text: fmt.Sprintf("Brought back %s at an employer that is no longer muted", countWord(back, "role"))})
+	}
 }
 
 // TurnedDown is what the person said no to lately and why, in a few lines:

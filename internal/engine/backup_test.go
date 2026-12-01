@@ -293,3 +293,49 @@ func TestPruneKeepsTheNewestByDate(t *testing.T) {
 		t.Error("the oldest copy was kept")
 	}
 }
+
+// A phone or side panel taken off after a copy was saved stays off when the
+// copy is put back, and one paired since stays paired: who may reach this
+// computer is not part of the data.
+func TestRestoreKeepsWhoMayReachThisComputer(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "jobhunt.db")
+	e := fileEngine(t, dir)
+	type dev struct {
+		ID string `json:"id"`
+	}
+	type access struct {
+		On      bool  `json:"on"`
+		Devices []dev `json:"devices"`
+	}
+	e.S.Set("phoneaccess", access{On: true, Devices: []dev{{ID: "lost-phone"}}})
+	e.S.Set("ext", map[string]string{"id": "old-panel", "key_hash": "abc"})
+	saved, err := e.Backup()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The phone is lost and taken off; the side panel is unpaired.
+	e.S.Set("phoneaccess", access{On: true, Devices: []dev{{ID: "new-phone"}}})
+	e.S.Set("ext", struct{}{})
+	if _, err := e.StageRestore(filepath.Base(saved)); err != nil {
+		t.Fatal(err)
+	}
+	e.Stop()
+	e.S.Close()
+	out := ApplyStagedRestore(dir, db, time.Now())
+	if out == nil || out.Error != "" {
+		t.Fatalf("restore: %+v", out)
+	}
+	e2 := fileEngine(t, dir)
+	e2.Restored(out)
+	var p access
+	e2.S.Get("phoneaccess", &p)
+	if len(p.Devices) != 1 || p.Devices[0].ID != "new-phone" {
+		t.Fatalf("phones after the restore: %+v", p)
+	}
+	var x map[string]string
+	e2.S.Get("ext", &x)
+	if x["id"] != "" || x["key_hash"] != "" {
+		t.Fatalf("the side panel came back: %+v", x)
+	}
+}
