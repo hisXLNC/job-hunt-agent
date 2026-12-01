@@ -2,6 +2,11 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.5
+
+- Bringing over the old Job Hunt again never closes a role you have since prepared or applied to
+  in this app, even if the old app has it as not interested.
+
 ## 26.12.4
 
 From a review of the older code:

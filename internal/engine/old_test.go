@@ -514,3 +514,21 @@ func TestBringOverKeepsANoOnARoleAlreadyHere(t *testing.T) {
 		t.Fatalf("still shown: closed = %q", r.Closed)
 	}
 }
+
+// But one the person has applied to in this app is theirs: it is left alone.
+func TestBringOverLeavesARoleAppliedToHere(t *testing.T) {
+	e, _ := newEngine(t)
+	dir := oldData(t, true, false, nil)
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Borealis Ltd.", State: "suggested"})
+	id, err := e.S.AddRole(store.Role{CompanyID: c.ID, Key: "old:indeed:abc", Title: "Tax Analyst", Applicants: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.S.Advance(id, "applied")
+	if _, err := e.ImportOld(context.Background(), dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := e.S.Role(id); r.Closed != "" || r.Stage != "applied" {
+		t.Fatalf("an application made here was closed: %q %q", r.Stage, r.Closed)
+	}
+}

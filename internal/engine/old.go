@@ -472,8 +472,9 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 		key := oldKey(j)
 		if id, closed, seen := e.S.SeenRole(key); seen {
 			ids[j.ID] = id
-			// Said no to in the old app: it stays said no to here.
-			if m.closed == "no" && closed != "no" {
+			// Said no to in the old app: it stays said no to here, unless
+			// the person has since prepared or applied to it in this app.
+			if here, err := e.S.Role(id); err == nil && m.closed == "no" && closed != "no" && (here.Stage == "new" || here.Stage == "found") {
 				e.S.CloseRole(id, "no", m.why)
 				res.NotInterested++
 			}
