@@ -332,6 +332,12 @@ CREATE TABLE role_seen (
 	`
 ALTER TABLE people ADD COLUMN phone TEXT NOT NULL DEFAULT '';
 `,
+	// 8: when a hiring post went up and how many reactions it had when it was
+	// read; 0 and -1 mean the page did not say.
+	`
+ALTER TABLE leads ADD COLUMN posted_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE leads ADD COLUMN likes INTEGER NOT NULL DEFAULT -1;
+`,
 }
 
 // Open opens (creating and upgrading if needed) the database at path.

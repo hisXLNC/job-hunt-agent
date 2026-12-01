@@ -94,6 +94,13 @@ func StandIn() llm.Engine {
 			out = standLead(req.Input.(leadInput))
 		case "lead_note":
 			out = standLeadNote(req.Input.(leadNoteInput))
+		case "lead_email":
+			in := req.Input.(LeadEmailInput)
+			f := strings.Fields(strings.ToLower(in.Name))
+			out = LeadEmail{}
+			if len(f) > 0 {
+				out = LeadEmail{Address: strings.Join(f, ".") + "@example.com", Sure: "guess", How: "Sample answer: first.last at a made-up address. Real answers come from the employer's own pages."}
+			}
 		case "find_news":
 			out = map[string]any{"news": standNews(req.Input.(NewsInput))}
 		case "results":

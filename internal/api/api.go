@@ -736,6 +736,12 @@ func (s *Server) Handler() http.Handler {
 			}
 			return rewrite(func(ctx context.Context) error { return e.AnswerQuestions(ctx, id, in.Text) })
 		case "reopen":
+			// A role set aside by a mute would be set aside again at the next start.
+			if role, err := st.Role(id); err == nil && role.Closed == "screened" && role.ClosedWhy == store.MutedWhy {
+				if c, err := st.Company(role.CompanyID); err == nil && c.State == "muted" {
+					return nil, bad("You muted " + c.Name + ". Take the mute off the employer first, and its roles come back.")
+				}
+			}
 			return nil, st.Reopen(id)
 		case "close":
 			if in.Stage != "rejected" && in.Stage != "withdrawn" && in.Stage != "expired" {
@@ -1598,6 +1604,11 @@ func (s *Server) Handler() http.Handler {
 			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 			defer cancel()
 			return e.WriteLeadNote(ctx, id, in.Which)
+		case "email":
+			// Looked for only because the person pressed the button: one request.
+			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+			defer cancel()
+			return e.FindLeadEmail(ctx, id)
 		case "role":
 			rid, err := e.LeadToRole(id)
 			return map[string]int64{"id": rid}, err

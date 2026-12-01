@@ -2,6 +2,27 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.8
+
+Leads, from the tips you sent:
+
+- **Fresh hiring posts.** When the side panel sends posts to Leads it now also reads how long
+  each has been up and how many reactions it has. A post up for under a day with under 100
+  reactions is marked "Fresh", comes first in the list, and you are told about it. A post whose
+  age or reactions the page did not show is never called fresh.
+- **Find their e-mail.** On a lead with a named person, "Find their e-mail" has Claude search
+  for a work address. It runs only when you press it, and the answer says how sure it is: read
+  on a public page, the employer's pattern, or a guess.
+- **News every day, funding first.** Looking for news by itself now runs once a day instead of
+  a few times a week, looks at the last seven days first, and puts funding rounds (seed and
+  Series A included) ahead of other news. At a small or newly funded company the founder comes
+  first under "Who to write to", and up to three people are named.
+- **Five-line notes, or your own.** A note Job Hunt writes for a lead is now five short lines.
+  "Write it myself" gives you an empty box with the five points to make, taken from what Job
+  Hunt already read, without asking Claude.
+- "Bring back" on a role set aside because you muted its employer now says to take the mute
+  off first, instead of bringing it back only until the next start.
+
 ## 26.12.7
 
 The screen changes from the ideas page:

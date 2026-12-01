@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,13 +22,14 @@ import (
 // ---- leads ---------------------------------------------------------------------------
 //
 // Ways in that are not postings: hiring posts the side panel reads on
-// LinkedIn, funding and growth news from a web search a few times a week, and
+// LinkedIn, funding and growth news from a web search once a day, and
 // leads the person pastes in. Claude sizes each one up. A first note and one
 // follow-up are written only when the person asks for each; they send them.
 
 // newsEvery is how often the web is searched for news, when that is on:
-// a little over twice a week.
-const newsEvery = 56 * time.Hour
+// once a day, because a funding round is worth writing about in its first
+// days, not its third week.
+const newsEvery = 22 * time.Hour
 
 // followAfter is when a note with no answer is worth one follow-up.
 const followAfter = 7 * 24 * time.Hour
@@ -94,6 +96,66 @@ type LeadPost struct {
 	Headline  string `json:"headline"` // the author's own headline
 	Text      string `json:"text"`
 	URL       string `json:"url"`
+	// As the page shows them, read here and never trusted: "2h", "1d • Edited",
+	// "1,204". Anything that does not read as an age or a count is "not known".
+	Age   string `json:"age"`
+	Likes string `json:"likes"`
+}
+
+var postAgeRe = regexp.MustCompile(`(?i)^\s*(\d{1,3})\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|week|weeks|mo|month|months|y|yr|year|years)\b`)
+
+// postAge reads how long ago a post went up from the short text beside its
+// author ("2h •", "3 days ago", "now"). ok is false when it says nothing clear.
+func postAge(s string) (age time.Duration, ok bool) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if strings.HasPrefix(s, "now") || strings.HasPrefix(s, "just now") {
+		return 0, true
+	}
+	m := postAgeRe.FindStringSubmatch(s)
+	if m == nil {
+		return 0, false
+	}
+	n, _ := strconv.Atoi(m[1])
+	unit := time.Minute
+	switch m[2][0] {
+	case 'h':
+		unit = time.Hour
+	case 'd':
+		unit = 24 * time.Hour
+	case 'w':
+		unit = 7 * 24 * time.Hour
+	case 'y':
+		unit = 365 * 24 * time.Hour
+	case 'm':
+		if strings.HasPrefix(m[2], "mo") {
+			unit = 30 * 24 * time.Hour
+		}
+	}
+	return time.Duration(n) * unit, true
+}
+
+var likesRe = regexp.MustCompile(`^\s*(\d{1,3}(?:[,. \x{00a0}]\d{3})*|\d+)(\s*[kK])?\s*(reactions?|likes?)?\s*$`)
+
+// postLikes reads a count of reactions ("87", "1,204", "2K"); -1 when the
+// text is not a count.
+func postLikes(s string) int {
+	m := likesRe.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return -1
+	}
+	n, err := strconv.Atoi(strings.NewReplacer(",", "", ".", "", " ", "", "\u00a0", "").Replace(m[1]))
+	if err != nil {
+		return -1
+	}
+	if m[2] != "" {
+		n *= 1000
+	}
+	return n
+}
+
+// freshPost: up for less than a day with under 100 reactions, both known.
+func (e *Engine) freshPost(l store.Lead) bool {
+	return l.Kind == "post" && l.PostedAt > 0 && l.Likes >= 0 && l.Likes < store.FreshLikes && e.Now().Unix()-l.PostedAt < store.FreshFor
 }
 
 // LeadTake says what happened to posts sent from the side panel.
@@ -101,6 +163,7 @@ type LeadTake struct {
 	Seen   int `json:"seen"`
 	Hiring int `json:"hiring"`
 	Added  int `json:"added"`
+	Fresh  int `json:"fresh"` // new ones up for under a day with under 100 reactions
 }
 
 // AddLeadPosts takes in posts the side panel read. Only those that read like
@@ -118,12 +181,19 @@ func (e *Engine) AddLeadPosts(posts []LeadPost, chosen bool) (LeadTake, error) {
 		}
 		t.Hiring++
 		link := onlyWeb(p.URL)
-		_, isNew, err := e.S.AddLead(store.Lead{Key: leadKey(link, text), Kind: "post", Source: "linkedin", Author: clipRunes(p.Author, 120), AuthorURL: onlyWeb(p.AuthorURL), AuthorTitle: clipRunes(p.Headline, 200), Text: text, URL: link})
+		l := store.Lead{Key: leadKey(link, text), Kind: "post", Source: "linkedin", Author: clipRunes(p.Author, 120), AuthorURL: onlyWeb(p.AuthorURL), AuthorTitle: clipRunes(p.Headline, 200), Text: text, URL: link, Likes: -1}
+		if age, ok := postAge(p.Age); ok {
+			l.PostedAt, l.Likes = e.Now().Add(-age).Unix(), postLikes(p.Likes)
+		}
+		_, isNew, err := e.S.AddLead(l)
 		if err != nil {
 			return t, err
 		}
 		if isNew {
 			t.Added++
+			if e.freshPost(l) {
+				t.Fresh++
+			}
 		}
 		if t.Seen >= 50 {
 			break
@@ -177,6 +247,14 @@ func (e *Engine) ReadLeads(ctx context.Context) error {
 	if e.LLM().Engine == "" {
 		return llm.ErrNotConnected
 	}
+	// A fresh post is worth an interruption only once it is read as someone
+	// really hiring, for work near the person's.
+	fresh := 0
+	defer func() {
+		if fresh > 0 {
+			e.Tell("A hiring post still early enough to be first", fmt.Sprintf("%d post%s up for under a day with under 100 reactions", fresh, plural(fresh)), "#/leads")
+		}
+	}()
 	for round := 0; round < 5; round++ {
 		todo, err := e.S.LeadsToRead(10)
 		if err != nil || len(todo) == 0 {
@@ -200,7 +278,7 @@ func (e *Engine) ReadLeads(ctx context.Context) error {
 			if now, err := e.S.Lead(l.ID); err == nil {
 				json.Unmarshal(now.Reading, &was)
 			}
-			rd.Note, rd.FollowUp, rd.Edited = was.Note, was.FollowUp, was.Edited
+			rd.Note, rd.FollowUp, rd.Edited, rd.Email = was.Note, was.FollowUp, was.Edited, was.Email
 			state := "open"
 			if !rd.Hiring && l.Source != "you" {
 				state = "not_hiring"
@@ -212,6 +290,9 @@ func (e *Engine) ReadLeads(ctx context.Context) error {
 			}
 			err = e.S.SetLeadReading(l.ID, rd.Fit, rd.Company, state, rd)
 			leadMu.Unlock()
+			if err == nil && state == "open" && rd.Hiring && rd.Fit >= 60 && l.SentAt == 0 && e.freshPost(l) {
+				fresh++
+			}
 			if err != nil {
 				return err
 			}
@@ -247,7 +328,7 @@ func tidyLead(r brain.LeadReading) brain.LeadReading {
 
 // ---- news from the web ------------------------------------------------------------------
 
-// LeadsAuto: whether news is looked for by itself a few times a week.
+// LeadsAuto: whether news is looked for by itself, once a day.
 func (e *Engine) LeadsAuto() bool {
 	off := false
 	e.S.Get("leads:off", &off)
@@ -362,7 +443,8 @@ func (e *Engine) newsDue(now time.Time) bool {
 type LeadView struct {
 	store.Lead
 	Read     brain.LeadReading `json:"read"`
-	Due      bool              `json:"due"` // a follow-up is due
+	Due      bool              `json:"due"`   // a follow-up is due
+	Fresh    bool              `json:"fresh"` // a post up for under a day with under 100 reactions
 	RoleName string            `json:"role_name,omitempty"`
 }
 
@@ -390,6 +472,8 @@ func (e *Engine) leadView(l store.Lead) LeadView {
 	json.Unmarshal(l.Reading, &v.Read)
 	v.Reading = nil
 	v.Read = tidyLead(v.Read)
+	v.Read.Email = emailFor(v.Read)
+	v.Fresh = e.freshPost(l) && l.SentAt == 0
 	v.Due = l.SentAt > 0 && l.FollowedAt == 0 && l.RepliedAt == 0 && e.Now().Unix()-l.SentAt >= int64(followAfter/time.Second)
 	return v
 }
@@ -662,10 +746,78 @@ func (e *Engine) LeadToPerson(id int64, who int) (int64, error) {
 	if who == 0 && l.Kind == "post" && strings.EqualFold(strings.TrimSpace(w.Name), strings.TrimSpace(l.Author)) {
 		link = l.AuthorURL
 	}
-	pid, err := e.AddPerson(store.Person{Name: clipRunes(w.Name, 120), Title: clipRunes(w.Title, 160), Kind: "manager", Why: clipRunes(w.Why, 300), URL: link, Source: "lead"}, company)
+	np := store.Person{Name: clipRunes(w.Name, 120), Title: clipRunes(w.Title, 160), Kind: "manager", Why: clipRunes(w.Why, 300), URL: link, Source: "lead"}
+	if m := emailFor(rd); who == 0 && m.Address != "" {
+		np.Email, np.EmailSure = m.Address, m.Sure // the address found for them goes with them
+	}
+	pid, err := e.AddPerson(np, company)
 	if err != nil {
 		return 0, err
 	}
 	e.S.LinkLead(id, "person", pid)
 	return pid, nil
+}
+
+// emailFor is the found address while it still belongs to the first person
+// to write to; after a new reading names someone else first, it is not shown.
+func emailFor(rd brain.LeadReading) brain.LeadEmail {
+	if rd.Email.Looked == 0 || len(rd.Who) == 0 || !strings.EqualFold(strings.TrimSpace(rd.Who[0].Name), rd.Email.For) {
+		return brain.LeadEmail{}
+	}
+	return rd.Email
+}
+
+// FindLeadEmail looks for a work e-mail address for the first person to
+// write to: one Claude request with a web search, only because the person
+// pressed the button. What comes back is kept on the lead with how sure it
+// is; a guess is always marked as one.
+func (e *Engine) FindLeadEmail(ctx context.Context, id int64) (brain.LeadEmail, error) {
+	if e.LLM().Engine == "" {
+		return brain.LeadEmail{}, llm.ErrNotConnected
+	}
+	if !e.canLookForNews() {
+		return brain.LeadEmail{}, errors.New("Searching the web needs your Claude sign-in or an API key.")
+	}
+	l, err := e.S.Lead(id)
+	if err != nil {
+		return brain.LeadEmail{}, err
+	}
+	company, rd := e.leadCompany(l)
+	if len(rd.Who) == 0 || strings.TrimSpace(rd.Who[0].Name) == "" {
+		return brain.LeadEmail{}, errors.New("There is no named person to look for yet. Find them with the search first.")
+	}
+	if strings.TrimSpace(company) == "" {
+		return brain.LeadEmail{}, errors.New("Job Hunt does not know the employer, so it cannot look for an address there.")
+	}
+	got, err := e.brain.FindLeadEmail(ctx, brain.LeadEmailInput{Name: rd.Who[0].Name, Title: rd.Who[0].Title, Company: company})
+	if err != nil {
+		return brain.LeadEmail{}, err
+	}
+	out := brain.LeadEmail{Looked: e.Now().Unix(), How: clipRunes(oneLine(got.How), 240), For: strings.TrimSpace(rd.Who[0].Name)}
+	// Only a plain address is kept, and "sure" only when Claude read it on a page.
+	if addr, err := OneAddress(got.Address); err == nil && addr != "" && strings.EqualFold(addr, strings.TrimSpace(got.Address)) {
+		out.Address = strings.ToLower(addr)
+		out.Sure = map[string]string{"sure": "sure", "likely": "likely"}[got.Sure]
+		if out.Sure == "" {
+			out.Sure = "guess"
+		}
+		out.Page = onlyWeb(got.Page)
+		if out.Page == "" && out.Sure == "sure" {
+			out.Sure = "likely"
+		}
+	}
+	leadMu.Lock()
+	defer leadMu.Unlock()
+	if l, err = e.S.Lead(id); err != nil {
+		return brain.LeadEmail{}, err
+	}
+	json.Unmarshal(l.Reading, &rd)
+	if len(rd.Who) == 0 || !strings.EqualFold(strings.TrimSpace(rd.Who[0].Name), out.For) {
+		return brain.LeadEmail{}, errors.New("The lead was read again meanwhile and names someone else first. Look again.")
+	}
+	rd.Email = out
+	if err := e.S.SaveLeadReading(id, rd); err != nil {
+		return brain.LeadEmail{}, err
+	}
+	return out, nil
 }

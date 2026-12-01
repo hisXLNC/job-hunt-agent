@@ -39,14 +39,26 @@ type Lead struct {
 	CompanyID   int64           `json:"company_id"`
 	PersonID    int64           `json:"person_id"`
 	FoundAt     int64           `json:"found_at"`
+	PostedAt    int64           `json:"posted_at"` // when the post went up; 0 when the page did not say
+	Likes       int             `json:"likes"`     // reactions when it was read; -1 when the page did not say
 }
 
-const leadCols = `id, key, kind, source, company, author, author_title, author_url, headline, text, url, fit, reading, read_at, state, sent_at, followed_at, replied_at, role_id, company_id, person_id, found_at`
+// FreshFor and FreshLikes say when a hiring post is still early enough to be
+// one of the first to write: up for less than a day, with under 100 reactions.
+// A post whose age or reactions are not known is never called fresh.
+const (
+	FreshFor   = 24 * 60 * 60
+	FreshLikes = 100
+)
+
+const freshSQL = `(kind = 'post' AND posted_at > 0 AND likes >= 0 AND likes < 100 AND posted_at >= ?)`
+
+const leadCols = `id, key, kind, source, company, author, author_title, author_url, headline, text, url, fit, reading, read_at, state, sent_at, followed_at, replied_at, role_id, company_id, person_id, found_at, posted_at, likes`
 
 func scanLead(sc interface{ Scan(...any) error }) (Lead, error) {
 	var l Lead
 	var reading string
-	err := sc.Scan(&l.ID, &l.Key, &l.Kind, &l.Source, &l.Company, &l.Author, &l.AuthorTitle, &l.AuthorURL, &l.Headline, &l.Text, &l.URL, &l.Fit, &reading, &l.ReadAt, &l.State, &l.SentAt, &l.FollowedAt, &l.RepliedAt, &l.RoleID, &l.CompanyID, &l.PersonID, &l.FoundAt)
+	err := sc.Scan(&l.ID, &l.Key, &l.Kind, &l.Source, &l.Company, &l.Author, &l.AuthorTitle, &l.AuthorURL, &l.Headline, &l.Text, &l.URL, &l.Fit, &reading, &l.ReadAt, &l.State, &l.SentAt, &l.FollowedAt, &l.RepliedAt, &l.RoleID, &l.CompanyID, &l.PersonID, &l.FoundAt, &l.PostedAt, &l.Likes)
 	l.Reading = raw(reading)
 	return l, err
 }
@@ -59,6 +71,10 @@ func (s *Store) AddLead(l Lead) (int64, bool, error) {
 	}
 	var id int64
 	if err := s.db.QueryRow(`SELECT id FROM leads WHERE key = ?`, l.Key).Scan(&id); err == nil {
+		// Seen again: what the page now says about its age and reactions is kept.
+		if l.PostedAt > 0 {
+			s.db.Exec(`UPDATE leads SET posted_at = CASE WHEN posted_at = 0 THEN ? ELSE posted_at END, likes = CASE WHEN ? >= 0 THEN ? ELSE likes END WHERE id = ?`, l.PostedAt, l.Likes, l.Likes, id)
+		}
 		return id, false, nil
 	}
 	if l.Kind == "" {
@@ -73,8 +89,11 @@ func (s *Store) AddLead(l Lead) (int64, bool, error) {
 	if l.FoundAt == 0 {
 		l.FoundAt = s.now()
 	}
-	res, err := s.db.Exec(`INSERT INTO leads(key, kind, source, company, author, author_title, author_url, headline, text, url, fit, state, found_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		l.Key, l.Kind, l.Source, strings.TrimSpace(l.Company), strings.TrimSpace(l.Author), strings.TrimSpace(l.AuthorTitle), l.AuthorURL, strings.TrimSpace(l.Headline), l.Text, l.URL, -1, l.State, l.FoundAt)
+	if l.PostedAt == 0 {
+		l.Likes = -1 // reactions are kept only with an age: a lead made without either says "not known"
+	}
+	res, err := s.db.Exec(`INSERT INTO leads(key, kind, source, company, author, author_title, author_url, headline, text, url, fit, state, found_at, posted_at, likes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		l.Key, l.Kind, l.Source, strings.TrimSpace(l.Company), strings.TrimSpace(l.Author), strings.TrimSpace(l.AuthorTitle), l.AuthorURL, strings.TrimSpace(l.Headline), l.Text, l.URL, -1, l.State, l.FoundAt, max(l.PostedAt, 0), l.Likes)
 	if err != nil {
 		return 0, false, err
 	}
@@ -185,13 +204,15 @@ func (s *Store) Leads(f LeadFilter) ([]Lead, int, error) {
 	if f.Limit <= 0 {
 		f.Limit = 60
 	}
-	order := `(sent_at > 0), CASE WHEN read_at = 0 THEN 1 ELSE 0 END, fit DESC, found_at DESC`
+	// Fresh posts first: being early matters more than a few points of fit.
+	order := `(sent_at > 0), ` + freshSQL + ` DESC, CASE WHEN read_at = 0 THEN 1 ELSE 0 END, fit DESC, found_at DESC`
+	args := []any{s.now() - FreshFor, f.Limit, f.Offset}
 	if f.Show == "written" {
-		order = `replied_at > 0, sent_at DESC`
+		order, args = `replied_at > 0, sent_at DESC`, args[1:]
 	} else if f.Show == "dismissed" {
-		order = `found_at DESC`
+		order, args = `found_at DESC`, args[1:]
 	}
-	rows, err := s.db.Query(`SELECT `+leadCols+` FROM leads WHERE `+w+` ORDER BY `+order+` LIMIT ? OFFSET ?`, f.Limit, f.Offset)
+	rows, err := s.db.Query(`SELECT `+leadCols+` FROM leads WHERE `+w+` ORDER BY `+order+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return nil, 0, err
 	}

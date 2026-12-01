@@ -288,3 +288,84 @@ func TestLeadNotesOnlyWhenAsked(t *testing.T) {
 		t.Fatal("reading again wrote a note")
 	}
 }
+
+func TestPostAgeAndLikesAreReadCarefully(t *testing.T) {
+	ages := map[string]time.Duration{"2h •": 2 * time.Hour, "45m": 45 * time.Minute, "1d • Edited •": 24 * time.Hour, "3 days ago": 72 * time.Hour, "2w": 14 * 24 * time.Hour, "1mo": 30 * 24 * time.Hour, "1yr": 365 * 24 * time.Hour, "now": 0, "5 hours ago": 5 * time.Hour}
+	for in, want := range ages {
+		if got, ok := postAge(in); !ok || got != want {
+			t.Errorf("postAge(%q) = %v %v, want %v", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "Promoted", "Edited", "Senior Manager", "h", "2 followers", "1234567h"} {
+		if _, ok := postAge(in); ok {
+			t.Errorf("postAge(%q) read an age", in)
+		}
+	}
+	likes := map[string]int{"87": 87, "1,204": 1204, "0": 0, "2K": 2000, "45 reactions": 45, "": -1, "Be the first to react": -1, "Hannah and 12 others": -1, "12 comments": -1}
+	for in, want := range likes {
+		if got := postLikes(in); got != want {
+			t.Errorf("postLikes(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+// A post up for under a day with under 100 reactions is marked and comes
+// first; one whose age or reactions the page did not give is never fresh.
+func TestFreshPostsComeFirstAndUnknownIsNotFresh(t *testing.T) {
+	e, _ := newEngine(t)
+	post := func(n int, age, likes string) LeadPost {
+		return LeadPost{Author: fmt.Sprintf("Person %d", n), Text: fmt.Sprintf("We're hiring a tax manager, number %d, to join our team in Toronto.", n), URL: fmt.Sprintf("https://www.linkedin.com/feed/update/urn:li:activity:%d/", n), Age: age, Likes: likes}
+	}
+	take, err := e.AddLeadPosts([]LeadPost{post(1, "3d", "12"), post(2, "", ""), post(3, "2h", "40"), post(4, "2h", "400"), post(5, "2h", "")}, false)
+	if err != nil || take.Added != 5 || take.Fresh != 1 {
+		t.Fatalf("take: %+v %v", take, err)
+	}
+	pg := e.Leads("open", 10)
+	if len(pg.Leads) != 5 || !pg.Leads[0].Fresh || pg.Leads[0].Author != "Person 3" {
+		t.Fatalf("first: %+v", pg.Leads[0].Lead)
+	}
+	for _, l := range pg.Leads[1:] {
+		if l.Fresh {
+			t.Errorf("%s is called fresh", l.Author)
+		}
+	}
+	for _, l := range pg.Leads {
+		if l.Author == "Person 2" && (l.PostedAt != 0 || l.Likes != -1) {
+			t.Errorf("unknown became known: %+v", l.Lead)
+		}
+	}
+}
+
+// An address is looked for only when asked, kept as a plain address, and a
+// guess stays marked as a guess.
+func TestFindLeadEmailKeepsAGuessAGuess(t *testing.T) {
+	e, _ := newEngine(t)
+	id, _, _ := e.S.AddLead(store.Lead{Key: "k1", Kind: "post", Source: "linkedin", Company: "Northwind", Author: "Hannah Lee", Text: "We're hiring."})
+	e.S.SetLeadReading(id, 80, "Northwind", "open", brain.LeadReading{Hiring: true, Company: "Northwind", Who: []brain.LeadWho{{Name: "Hannah Lee", Title: "Head of Tax"}}, Note: brain.Message{Body: "kept"}})
+	got, err := e.FindLeadEmail(context.Background(), id)
+	if err != nil || got.Address != "hannah.lee@example.com" || got.Sure != "guess" {
+		t.Fatalf("email: %+v %v", got, err)
+	}
+	v, _ := e.Lead(id)
+	if v.Read.Email.Address != got.Address || v.Read.Note.Body != "kept" {
+		t.Fatalf("stored: %+v", v.Read)
+	}
+	// Read again with someone else first: the address is no longer shown, and
+	// it does not follow the new person into People.
+	rd := v.Read
+	rd.Email = got
+	rd.Who = []brain.LeadWho{{Name: "Omar Founder", Title: "Founder"}, {Name: "Hannah Lee", Title: "Head of Tax"}}
+	e.S.SaveLeadReading(id, rd)
+	if v, _ := e.Lead(id); v.Read.Email.Address != "" {
+		t.Fatalf("an address found for one person is shown under another: %+v", v.Read.Email)
+	}
+	if pid, err := e.LeadToPerson(id, 0); err != nil {
+		t.Fatal(err)
+	} else if p, _ := e.S.Person(pid); p.Email != "" {
+		t.Fatalf("the wrong person got the address: %+v", p)
+	}
+	e.S.SetLeadReading(id, 80, "Northwind", "open", brain.LeadReading{Hiring: true, Who: []brain.LeadWho{{Title: "Head of Tax"}}})
+	if _, err := e.FindLeadEmail(context.Background(), id); err == nil {
+		t.Fatal("looked for someone with no name")
+	}
+}

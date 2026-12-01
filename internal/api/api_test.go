@@ -441,3 +441,21 @@ func TestTheSidePanelSendsTheApplicantCount(t *testing.T) {
 		t.Fatalf("no count: got %d", w.Code)
 	}
 }
+
+// "Bring back" on a role set aside by a mute says to take the mute off,
+// instead of bringing it back only until the next start.
+func TestBringBackAtAMutedEmployerSaysWhy(t *testing.T) {
+	srv, h := newServer(t)
+	c, _, _ := srv.S.UpsertCompany(store.Company{Name: "Quiet Corp", State: "following"})
+	id, _ := srv.S.AddRole(store.Role{CompanyID: c.ID, Key: "q:1", Source: "greenhouse", Title: "Tax Manager", Applicants: -1})
+	if err := srv.E.MuteEmployer(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	w := do(h, call{method: "POST", path: fmt.Sprintf("/api/roles/%d/reopen", id), marker: true, body: `{}`})
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "mute") {
+		t.Fatalf("reopen: %d %s", w.Code, w.Body.String())
+	}
+	if r, _ := srv.S.Role(id); r.Closed != "screened" {
+		t.Fatal("it came back")
+	}
+}

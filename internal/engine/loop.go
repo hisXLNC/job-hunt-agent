@@ -269,7 +269,7 @@ func (e *Engine) chores(now time.Time) {
 	if every("clearold", 6*time.Hour) {
 		e.clearUnacted(now)
 	}
-	// Leads: news from the web a little over twice a week, when that is on;
+	// Leads: news from the web once a day, when that is on;
 	// leads that came in while Claude was away are sized up when it is back.
 	if e.LLM().Engine != "" && e.newsDue(now) && every("leads", 6*time.Hour) {
 		e.Go("leads", "Looking for employers about to hire", func(ctx context.Context) error { return e.findNews(ctx) })

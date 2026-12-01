@@ -84,7 +84,12 @@ function pageGrabPosts() {
     const actor = b.querySelector('.update-components-actor__title, .update-components-actor__name, .feed-shared-actor__name');
     const desc = b.querySelector('.update-components-actor__description, .feed-shared-actor__description');
     const link = b.querySelector('a.update-components-actor__meta-link, a.update-components-actor__image, a[href*="/in/"]');
+    // How long it has been up ("2h •") and how many reacted, as the page shows them. Job Hunt
+    // reads them itself and treats anything unclear as not known.
+    const age = shown(b.querySelector('.update-components-actor__sub-description, .feed-shared-actor__sub-description'));
+    const likes = shown(b.querySelector('.social-details-social-counts__reactions-count, .social-details-social-counts__social-proof-fallback-number'));
     out.push({
+      age: age.slice(0, 40), likes: likes.slice(0, 20),
       author: shown(actor).slice(0, 120), headline: shown(desc).slice(0, 200), text: t.slice(0, 6000),
       url: urn ? `https://www.linkedin.com/feed/update/${urn}/` : '',
       author_url: link && /^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/in\//.test(link.href) ? link.href.split('?')[0] : '',

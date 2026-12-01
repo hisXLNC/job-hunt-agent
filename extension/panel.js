@@ -552,7 +552,8 @@ const actions = {
     const posts = (got[0] && got[0].result) || [];
     if (!posts.length) { say('warn', 'No posts found on this page yet. Scroll a little so they load, then try again.'); return; }
     const r = await call('leads', { method: 'POST', body: { posts, chosen: ONE_POST.test(page.url) && posts.length === 1 } });
-    if (r.added) say('good', `${plural(r.added, 'new lead', 'new leads')} from ${plural(r.seen, 'post', 'posts')} read. Job Hunt sizes them up; open Leads to ask for a note.`);
+    if (r.added && r.fresh) say('good', `${plural(r.added, 'new lead', 'new leads')}, ${r.fresh} of them up for under a day with under 100 reactions. Open Leads: those are worth writing to today.`);
+    else if (r.added) say('good', `${plural(r.added, 'new lead', 'new leads')} from ${plural(r.seen, 'post', 'posts')} read. Job Hunt sizes them up; open Leads to ask for a note.`);
     else if (r.hiring) say('good', `Read ${plural(r.seen, 'post', 'posts')}. The hiring ones are already in Leads.`);
     else say('warn', `Read ${plural(r.seen, 'post', 'posts')}. None read like someone hiring.`);
   },

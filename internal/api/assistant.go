@@ -190,6 +190,7 @@ var tools = []tool{
 	{Method: "PUT", Pattern: "/api/leads/auto", Class: canDo, Label: "Look for leads by itself, or stop", Help: `Body: {"on": true|false}.`, Show: []string{"on"}},
 	{Method: "PUT", Pattern: "/api/leads/{id}", Class: canDo, Kind: "lead", Label: "Reword a lead's note", Help: `Body: {"which": "the note's name from the lead", "subject": "...", "body": "..."}.`},
 	{Method: "POST", Pattern: "/api/leads/{id}/write", Class: canDo, Kind: "lead", Label: "Write a note for a lead", Help: `Body: {"which": "the note's name from the lead"}. A draft; the person sends it. Only when they ask.`},
+	{Method: "POST", Pattern: "/api/leads/{id}/email", Class: canDo, Kind: "lead", Label: "Look for a lead's e-mail address", Help: "Searches the web for a work address for the first named person to write to. One request, about a minute. The answer says how sure it is; a guess is a guess, say so. Only when the person asks."},
 	{Method: "POST", Pattern: "/api/leads/{id}/again", Class: canDo, Kind: "lead", Label: "Read a lead again"},
 	{Method: "POST", Pattern: "/api/leads/{id}/dismiss", Class: canDo, Kind: "lead", Label: "Dismiss a lead", Help: `"restore" brings it back.`},
 	{Method: "POST", Pattern: "/api/leads/{id}/restore", Class: canDo, Kind: "lead", Label: "Bring a lead back"},
