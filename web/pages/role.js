@@ -275,7 +275,7 @@ export default {
   view(d) {
     const r = d.role, url = safeUrl(r.apply_url || r.url), later = !r.closed && r.later_until > d.now;
     return html`<div class="body">
-      <div class="card row" style="gap:16px;padding:20px">${tile(r.company, false, r.company_id)}
+      <div class="card row rolehead" style="gap:16px;padding:14px 20px">${tile(r.company, false, r.company_id)}
         <div class="grow col" style="gap:6px"><div class="row wrap" style="gap:8px">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/you?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
           <h2 style="font-size:21px">${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
@@ -285,7 +285,7 @@ export default {
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : html`<div class="row" style="justify-content:flex-end"><select class="mini" aria-label="Save for later" data-on="change" data-act="later" title="Leaves Today until then, and comes back by itself."><option value="">Save for later</option>${LATER.map(([n, label]) => html`<option value="${n}">${label}</option>`)}</select></div>`}`}
         </div></div>
-      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${who(d)}${why(d.reading)}${sent(d)}${before(d)}${kit(d)}
+      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading)}${who(d)}` : html`${who(d)}${why(d.reading)}${sent(d)}${before(d)}`}${kit(d)}
         <div class="card"><details ${d.cv || d.reading?.summary ? '' : 'open'}><summary>The posting</summary><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></details></div></div>
         ${side(d)}</div></div>`;
   },

@@ -15,7 +15,7 @@ const employerLink = c => employer(c.company, c.company_id);
 // Which columns the window has room for. The list keeps its shape; the less important columns step aside.
 function fits() {
   const w = document.getElementById('page')?.clientWidth || window.innerWidth - 212;
-  return { w, where: w >= 1000, type: w >= 1120, seen: w >= 880, tags: w >= 1180, pay: w >= 760 };
+  return { w, where: w >= 1340, type: w >= 1480, seen: w >= 880, tags: w >= 1180, pay: w >= 760 };
 }
 
 function mainButton(c) {
@@ -74,7 +74,7 @@ function row(c, f) {
   const tail = f.seen + f.tags;
   if (!isRole) return html`<tr>${tick}${first}<td class="rc" colspan="${2 + f.where + f.type + f.pay}">${who}</td><td title="${c.kind === 'mail' ? exact(c.at) : ''}">${c.kind === 'mail' ? short(c.at) : ''}</td>${tail ? html`<td colspan="${tail}" class="xs m" title="${c.why || ''}">${c.why || ''}</td>` : ''}${last}</tr>`;
   return html`<tr class="${picked.has(String(c.role_id)) ? 'sel' : ''}">${tick}${first}<td class="rc">${who}</td>
-    ${f.where ? html`<td>${WHERE[c.workplace] || ''}</td>` : ''}${f.type ? html`<td>${c.job_type || ''}</td>` : ''}${f.pay ? html`<td title="${c.pay || ''}">${shortPay(c.pay) || html`<span class="m">Not named</span>`}</td>` : ''}
+    ${f.where ? html`<td>${WHERE[c.workplace] || ''}</td>` : ''}${f.type ? html`<td>${c.job_type || ''}</td>` : ''}${f.pay ? html`<td title="${c.pay || ''}">${shortPay(c.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>` : ''}
     <td>${c.fit >= 0 ? fitPair(c.fit, c.kind === 'apply' ? c.tailored : -1, c.reach) : ''}</td>
     <td title="${exact(c.at)}"><span style="${age < 86400 ? 'color:var(--hot);font-weight:600' : ''}">${short(c.at)}</span></td>
     ${f.seen ? html`<td>${c.seen >= 0 ? html`<span style="${c.seen < 10 ? 'color:var(--hot);font-weight:600' : ''}">${applicantsText(c.seen)}</span>` : html`<span class="m" title="The posting doesn't say how many have applied.">—</span>`}</td>` : ''}
