@@ -2,6 +2,27 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.7
+
+The screen changes from the ideas page:
+
+- Roles in a narrow window, or with Claude's panel open: titles no longer wrap over five lines,
+  the filter row wraps instead of shrinking, and the table stays inside its card. Every column
+  and sort header is still there.
+- Today on a wide window shows the role's whole name; Where and Type appear only when there is
+  room for them.
+- Where a posting names no pay, the Pay column shows a quiet dash instead of "Not named" on
+  every row. "Posted" stays on one line.
+- On a role, its name, fit and buttons stay in view while you scroll, in a slimmer bar. For a
+  role that is ready to send, what gets sent and the check come first.
+- Radar while paused: "Resume searching" is the main button. "Search now, ignore the schedule"
+  is now "Look back a week", on Radar and on Roles.
+- Progress shows plain counts until a line has five or more, then the share. Weeks before your
+  first application or note are folded into one column.
+- People and Leads keep their explanation to one line once you have started.
+- "Top 5" on Today is now "Tick top 5", and the "Look again" buttons on Career path say beside
+  them what they cost, instead of only in hover text.
+
 ## 26.12.6
 
 From the review of the older code:

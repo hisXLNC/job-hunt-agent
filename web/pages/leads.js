@@ -29,11 +29,13 @@ function list(d, route) {
   const look = d.looking ? html`<span class="btn" disabled><span class="spin"></span>Looking…</span>`
     : d.can_search ? html`<button class="btn" data-act="find" data-busy="Starting…" title="Claude searches the news for employers in your field and city that raised money or are growing. About two minutes.">Look for news now</button>`
     : html`<a class="btn" href="#/settings/connections?open=claude" title="Searching the web needs your Claude sign-in or an API key.">Connect Claude</a>`;
+  // The explanation is for a first visit; once there is a lead it is one line.
+  const begun = (c.open || 0) + (c.written || 0) + (c.dismissed || 0) > 0;
   return html`<div class="body">
-    <div class="card row wrap" style="gap:20px;padding:20px">
-      <div class="grow" style="min-width:260px"><h2 style="font-size:20px">Write before the posting goes up.</h2>
-        <p class="m" style="margin-top:4px;max-width:660px">Someone saying “we're hiring”, a company that just raised money or opened an office: a short note now reaches a person before a hundred applications do. Job Hunt sizes each lead up and says who to write to. Ask, and it writes the note; you read it, change what you like, and send it yourself.</p></div>
-      <div class="col" style="gap:8px;align-items:flex-end">${look}
+    <div class="card row wrap" style="gap:${begun ? 14 : 20}px;padding:${begun ? '12px 16px' : '20px'}">
+      ${begun ? html`<span class="s grow" style="min-width:240px"><b>Write before the posting goes up.</b> <span class="m">Job Hunt sizes each lead up and says who to write to; you send the note.</span></span>` : html`<div class="grow" style="min-width:260px"><h2 style="font-size:20px">Write before the posting goes up.</h2>
+        <p class="m" style="margin-top:4px;max-width:660px">Someone saying “we're hiring”, a company that just raised money or opened an office: a short note now reaches a person before a hundred applications do. Job Hunt sizes each lead up and says who to write to. Ask, and it writes the note; you read it, change what you like, and send it yourself.</p></div>`}
+      <div class="${begun ? 'row wrap' : 'col'}" style="gap:${begun ? 12 : 8}px;align-items:${begun ? 'center' : 'flex-end'}">${look}
         <label class="row s" style="gap:8px"><button class="switch ${d.auto ? 'on' : ''}" role="switch" aria-checked="${d.auto ? 'true' : 'false'}" aria-label="Look for news by itself" data-act="auto" data-to="${d.auto ? '' : '1'}"></button>Look by itself a few times a week</label>
         ${d.looked ? html`<span class="xs m">Last looked ${rel(d.looked)}</span>` : ''}</div></div>
     <div class="cols wide"><div class="col" style="gap:14px">

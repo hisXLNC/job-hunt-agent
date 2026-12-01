@@ -20,11 +20,15 @@ function status(p) {
 function list(d, route) {
   const q = route.q;
   const count = k => (d.kinds || []).find(x => x.label === k)?.n || 0;
+  // The explanation is for a first visit; once someone has been written to it is one line.
+  const begun = d.know > 0 || (d.people || []).some(x => x.state && x.state !== 'new');
+  const find = html`<button class="btn ${begun ? '' : 'p'}" data-act="find">${d.finding ? html`<span class="spin"></span>Looking…` : 'Find people for me'}</button>`;
   return html`<div class="body">
-    <div class="card row" style="gap:24px;padding:20px">
+    ${begun ? html`<div class="card row wrap" style="gap:14px;padding:12px 16px"><b style="font-size:22px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</b><span class="s grow">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'} ${d.know === 1 ? 'knows' : 'know'} who you are. <span class="m">Job Hunt finds people and writes the note; you send it.</span></span>${find}</div>`
+    : html`<div class="card row" style="gap:24px;padding:20px">
       <div style="text-align:center"><div class="big" style="font-size:40px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</div><div class="xs" style="font-weight:600">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'}<br>${d.know === 1 ? 'knows' : 'know'} who you are</div></div>
       <div class="grow"><h2 style="font-size:20px">Newcomers get hired through conversations.</h2><p class="m" style="margin-top:4px;max-width:640px">Five kinds of people answer a short, specific note from someone new. Job Hunt finds them and writes the note; you read it, change what you like, and send it yourself.</p></div>
-      <button class="btn p" data-act="find">${d.finding ? html`<span class="spin"></span>Looking…` : 'Find people for me'}</button></div>
+      ${find}</div>`}
     <div class="cols wide"><div class="col" style="gap:14px">
       <div class="stick"><div class="card col" style="gap:10px;padding:12px 14px"><div class="row wrap" style="gap:6px">
         <a class="chip ${!q.kind && !q.know ? 'on' : ''}" href="#/people">Everyone</a>

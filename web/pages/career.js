@@ -47,7 +47,7 @@ function plan(r, d) {
 function heldBack(g) {
   if (!g) return '';
   const btn = g.busy ? html`<span class="btn sm" disabled><span class="spin"></span>Looking</span>`
-    : g.can_look && g.enough ? html`<button class="btn sm" data-act="gaps" data-busy title="Claude groups what the readings of the last 60 days' roles found missing. One request, about a minute.">${g.has ? 'Look again' : 'Find what holds my fit back'}</button>` : '';
+    : g.can_look && g.enough ? html`<button class="btn sm" data-act="gaps" data-busy title="Claude groups what the readings of the last 60 days' roles found missing. One request, about a minute.">${g.has ? 'Look again' : 'Find what holds my fit back'}</button><span class="xs m" style="align-self:center">One request to Claude, about a minute</span>` : '';
   const head = html`<div class="row wrap" style="gap:8px;padding:14px 16px 6px"><div class="grow"><h3>What holds your fit back</h3><p class="s m" style="margin-top:3px">${g.has
     ? `From ${g.roles} roles Job Hunt read in the last 60 days, ${rel(g.at)}. The count is how many of them ask for it.`
     : g.enough ? 'What the roles Job Hunt read for you keep asking for that your CV doesn\'t show, and whether it is a matter of words or a real gap.' : 'Once Job Hunt has read a few more roles for you, this shows what they keep asking for that your CV doesn\'t show.'}</p></div>${btn}</div>`;
@@ -78,7 +78,7 @@ export default {
   load: () => Promise.all([api('career'), api('profile').catch(() => ({})), api('fitgaps').catch(() => null)]).then(([c, p, g]) => ({ ...c, path: p.career_path || '', gaps: g })),
   view(d, route) {
     const lookBtn = d.looking ? html`<span class="btn" disabled><span class="spin"></span>Reading</span>`
-      : d.can_look ? html`<button class="btn" data-act="look" data-busy title="Claude reads your CV against what employers post. About two minutes.">${d.has ? 'Look again now' : 'Look now'}</button>`
+      : d.can_look ? html`<button class="btn" data-act="look" data-busy title="Claude reads your CV against what employers post. About two minutes.">${d.has ? 'Look again now' : 'Look now'}</button><span class="xs m" style="align-self:center">About two minutes</span>`
       : html`<a class="btn" href="#/settings/connections?open=claude">Connect Claude</a>`;
     if (!d.has) {
       return html`<div class="body col" style="gap:14px"><div class="card row wrap" style="gap:20px;align-items:center">
