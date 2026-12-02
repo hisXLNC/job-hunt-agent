@@ -373,3 +373,12 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 details.fold>summary.card{display:list-item;list-style-position:inside}
 /* Radar's fresh roles use Today's columns; the list is short, so its head does not stick. */
 .tbl.today.fresh{border-top:1px solid var(--line2)}
+/* Nothing in a list is cut short where there is room to show it: a long title or note takes a second line, tags wrap. */
+.tbl.today .two>.t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tbl.today td.tags,.tbl.today td.why{white-space:normal}.tbl.today td.tags .chip{margin:1px 4px 1px 0}
+.tbl.today td.why{display:table-cell;line-height:1.35}
+.cal .ev{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tbl.today .two>span{white-space:normal}.tbl.today td>a.t{white-space:normal}
+.tbl.roles td.payc{white-space:nowrap}
+@media(max-width:1180px){.tbl.roles td.payc{white-space:normal}}
+@media(max-width:1800px){.chat-open .tbl.roles td.payc{white-space:normal}}

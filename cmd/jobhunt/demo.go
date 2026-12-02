@@ -152,7 +152,7 @@ func seedDemo(e *engine.Engine) error {
 		}
 		id, err := s.AddRole(store.Role{CompanyID: c.ID, Key: "demo:" + string(rune('a'+i)), Source: firstBoard(c), Title: r.title, Location: r.location, Workplace: r.workplace,
 			URL: "https://example.com/jobs/" + string(rune('a'+i)), Description: ad, PostedAt: now.Add(-time.Duration(r.minsAgo) * time.Minute).Unix(),
-			Applicants: r.applicants, Closed: closed, ClosedWhy: why})
+			Applicants: r.applicants, Closed: closed, ClosedWhy: why, Pay: demoPay[i%len(demoPay)]})
 		if err != nil {
 			return err
 		}
@@ -262,3 +262,6 @@ func firstBoard(c store.Company) string {
 	}
 	return "linkedin"
 }
+
+// Pay as postings write it: some name none, the rest in the forms job boards use.
+var demoPay = []string{"", "CA$121,400–CA$167,500 a year", "C$191,360–212,000", "$143,000—$174,800 per year", "$123,500 - $167,500", "", "CAD 110000 to 150000", "$62.50–$71.00 an hour"}

@@ -2,6 +2,22 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.15
+
+Nothing cut short in the lists:
+
+- **Pay shows whole.** The Pay column on Radar, Today and an employer's page is now as wide as
+  the longest pay in the list, and pay is said shorter: "CA$121,400–CA$167,500 a year" is
+  "C$121.4k–167.5k". On a narrow Roles list a long pay takes two lines instead of pushing the
+  table past its card.
+- **Fit shows whole** ("59 → ≈65" was losing its last figure).
+- **A long title or employer line takes a second line** instead of ending in "…", and the
+  "worth knowing" tags wrap when there are three.
+- **Radar's fresh list drops columns a narrow window has no room for**, as Today does; pay and
+  fit always stay.
+- A calendar entry takes two lines in a narrow month.
+- The demo's postings now name pay, in the forms job boards use.
+
 ## 26.12.14
 
 - **Radar's "Fresh now" shows the same details as Today.** Each fresh role is a row with where

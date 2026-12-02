@@ -1,4 +1,4 @@
-import { html, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, fitPair, exact, applicantsText } from '../app.js';
+import { html, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText } from '../app.js';
 
 const BOARD = { greenhouse: 'Its own board (Greenhouse)', lever: 'Its own board (Lever)', ashby: 'Its own board (Ashby)', smartrecruiters: 'Its own board (SmartRecruiters)', workday: 'Its own board (Workday)', workable: 'Its own board (Workable)', bamboohr: 'Its own board (BambooHR)', recruitee: 'Its own board (Recruitee)', page: 'Its own careers page' };
 
@@ -88,8 +88,10 @@ const WHERE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
 const short = t => ago(t).replace(/ ago$/, '');
 function freshTable(list) {
   const any = k => list.some(r => (k === 'applicants' ? r.applicants >= 0 : k === 'tags' ? r.tags?.length : r[k]));
-  const f = { where: any('workplace'), pay: true, seen: any('applicants'), tags: any('tags') };
-  return html`<table class="tbl today fresh"><thead><tr><th>Role · Employer</th>${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.pay ? html`<th style="width:120px">Pay</th>` : ''}<th style="width:76px">Fit</th><th style="width:68px">Posted</th>${f.seen ? html`<th style="width:92px">Applicants</th>` : ''}${f.tags ? html`<th style="width:22%">Worth knowing</th>` : ''}<th style="width:150px"></th></tr></thead>
+  const w = document.getElementById('page')?.clientWidth || window.innerWidth - 212;
+  // As on Today, a narrow window drops the columns it has no room for; pay and fit always stay.
+  const f = { where: any('workplace') && w >= 1100, pay: true, seen: any('applicants') && w >= 760, tags: any('tags') && w >= 980 };
+  return html`<table class="tbl today fresh"><thead><tr><th>Role · Employer</th>${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.pay ? html`<th style="width:${payWidth(list.map(r => r.pay))}px">Pay</th>` : ''}<th style="width:94px">Fit</th><th style="width:68px">Posted</th>${f.seen ? html`<th style="width:92px">Applicants</th>` : ''}${f.tags ? html`<th style="width:22%">Worth knowing</th>` : ''}<th style="width:150px"></th></tr></thead>
     <tbody>${list.map(r => { const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at; return html`<tr><td class="rc"><div class="row" style="gap:9px">${tile(r.company, true, r.company_id)}<div class="two"><a class="t" href="#/roles/${r.id}">${r.title}</a><span class="xs ink2">${employer(r.company, r.company_id)}${r.location ? html` <span class="m">· ${r.location}</span>` : ''}</span></div></div></td>
       ${f.where ? html`<td>${WHERE[r.workplace] || ''}</td>` : ''}${f.pay ? html`<td title="${r.pay || ''}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>` : ''}
       <td>${fitPair(r.fit, r.stage === 'ready' ? r.fit_tailored : -1, r.fit_reach)}</td>

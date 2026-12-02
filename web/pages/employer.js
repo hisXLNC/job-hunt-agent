@@ -1,4 +1,4 @@
-import { html, api, post, put, tile, toast, day, ago, safeUrl, href, with_, fitColor, fitPair, stageChip, shortPay, listSize, endless, KIND, exact, applicantsText } from '../app.js';
+import { html, api, post, put, tile, toast, day, ago, safeUrl, href, with_, fitColor, fitPair, stageChip, shortPay, payWidth, listSize, endless, KIND, exact, applicantsText } from '../app.js';
 
 // One employer: its postings, what you sent there, who you know, what working there is like.
 const WHERE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
@@ -24,7 +24,7 @@ function postings(d, route) {
   return html`<div class="card span" style="padding:0">
     <div class="row wrap" style="padding:8px 14px;gap:6px"><h4 class="grow">Postings</h4>${chip('', 'All', all.length)}${chip('open', 'Open', open.length)}${chip('applied', 'Applied', applied.length)}${chip('earlier', 'Earlier', earlier.length)}
       ${sel('where', 'Where', Object.entries(WHERE))}${types.length ? sel('type', 'Type', types.map(t => [t, t])) : ''}</div>
-    <table class="tbl today long"><thead><tr>${th('role', 'Role')}${wide ? html`<th style="width:15%">Part of the company</th>` : ''}<th style="width:68px">Where</th><th style="width:104px">Type</th>${th('pay', 'Pay', '118px')}${th('fit', 'Fit', '76px')}${th('posted', 'Posted', '70px')}${th('applicants', 'Applicants', '90px')}<th style="width:158px">Where it stands</th></tr></thead>
+    <table class="tbl today long"><thead><tr>${th('role', 'Role')}${wide ? html`<th style="width:15%">Part of the company</th>` : ''}<th style="width:68px">Where</th><th style="width:104px">Type</th>${th('pay', 'Pay', payWidth(all.map(r => r.pay)) + 'px')}${th('fit', 'Fit', '94px')}${th('posted', 'Posted', '70px')}${th('applicants', 'Applicants', '90px')}<th style="width:158px">Where it stands</th></tr></thead>
       <tbody>${shown.length ? shown.map(r => html`<tr><td><a class="t" href="#/roles/${r.id}" title="${r.title}">${r.title}</a></td>${wide ? html`<td class="ink2" title="${r.division}">${r.division || ''}</td>` : ''}
         <td>${WHERE[r.workplace] || ''}</td><td>${r.job_type || ''}</td><td title="${r.pay}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td><td>${pair(r)}</td>
         <td title="${exact(r.posted_at || r.first_seen_at)}">${short(r.posted_at || r.first_seen_at)}</td><td>${r.applicants >= 0 ? html`<span style="${r.applicants < 10 ? 'color:var(--hot);font-weight:600' : ''}">${applicantsText(r.applicants)}</span>` : html`<span class="m">—</span>`}</td>
