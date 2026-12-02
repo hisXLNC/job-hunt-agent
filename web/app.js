@@ -352,10 +352,10 @@ function pilot() {
     ? html`<button class="upd" data-update title="Downloads version ${st.update.version}, checks it and installs it. Job Hunt comes back by itself in about a minute; your data stays.">Version ${st.update.version} is ready · Install now</button>`
     : html`<a class="upd" href="${st.update.url}" title="Downloads the installer. Run it and Job Hunt restarts on the new version; your data stays.">Version ${st.update.version} is ready · Download</a>`;
   const ver = html`<a class="ver" href="#/settings/app" title="The version you are running. Opens Settings, The app: updates, your data folder and copies.">Job Hunt ${st.version}</a>`;
-  if (!cl.engine) return html`${up}<h6><span class="dot off"></span>Not connected</h6><a href="#/settings/connections" style="color:#9DB0FF">Connect Claude</a> and Job Hunt starts searching.${ver}`;
+  if (!cl.engine) return html`${up}<h6><span class="dot off"></span>Not connected</h6><a href="#/settings/connections" class="pl">Connect Claude</a> and Job Hunt starts searching.${ver}`;
   const jobs = s.jobs || [];
   const foot = html`<div class="foot">Watching ${s.sources} sources · ${cl.calls} Claude calls today via ${how}${cl.engine === 'api' ? html` · $${cl.today.toFixed(2)}` : ''}</div>${ver}`;
-  if (!cl.ok) return html`${up}<h6><span class="dot off"></span>Claude is resting</h6><a href="#/settings/connections" style="color:#9DB0FF" title="${cl.note}">${cl.until ? html`Until ${clock(cl.until)}. ` : ''}See why</a>${foot}`;
+  if (!cl.ok) return html`${up}<h6><span class="dot off"></span>Claude is resting</h6><a href="#/settings/connections" class="pl" title="${cl.note}">${cl.until ? html`Until ${clock(cl.until)}. ` : ''}See why</a>${foot}`;
   if (jobs.length) {
     const many = jobs.length > 1;
     return html`${up}<h6><span class="dot busy"></span><span class="grow">Working now</span>${many ? html`<button class="stop" data-stop="" title="Stops everything Job Hunt is doing right now. It will not start again by itself for half an hour.">Stop all</button>` : ''}</h6>
@@ -363,7 +363,7 @@ function pilot() {
         ${j.step ? html`<div class="step">${j.step}</div>` : ''}<div class="bar" role="progressbar" aria-label="${j.doing}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${j.percent}"><i style="width:${j.percent}%"></i></div></div>`)}
       ${jobs.length > 3 ? html`<div class="step">and ${jobs.length - 3} more</div>` : ''}${foot}`;
   }
-  if (s.paused) return html`${up}<h6><span class="dot off"></span>Searching is paused${s.paused_until ? html` until ${dayName(s.paused_until)}` : ''}</h6><a href="#/radar" style="color:#9DB0FF">Turn it back on in Radar</a>${foot}`;
+  if (s.paused) return html`${up}<h6><span class="dot off"></span>Searching is paused${s.paused_until ? html` until ${dayName(s.paused_until)}` : ''}</h6><a href="#/radar" class="pl">Turn it back on in Radar</a>${foot}`;
   if (s.held) return html`${up}<h6><span class="dot off"></span>Stopped by you</h6>Job Hunt starts by itself again at ${clock(s.held)}. <button class="stop go" data-resume title="Lets Job Hunt carry on now instead of waiting.">Carry on now</button>${foot}`;
   const next = Math.min(s.next_fast || Infinity, s.next_full || Infinity);
   return html`${up}<h6><span class="dot"></span>Watching for you</h6>${s.doing || html`Next check ${isFinite(next) ? soon(next) : 'soon'}.`}${foot}`;
@@ -422,8 +422,10 @@ document.addEventListener('click', async ev => {
 
 // Light, dark, or whatever Windows is set to. The choice is kept by the
 // program; theme.js applies it before the first paint, this keeps it right.
-export function applyTheme(t) {
-  if (t && document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
+export function applyTheme(t, look) {
+  const ds = document.documentElement.dataset;
+  if (t && ds.theme !== t) ds.theme = t;
+  for (const k of ['menu', 'rows', 'page']) if (look?.[k] && ds[k] !== look[k]) ds[k] = look[k];
 }
 
 // The version these pages were loaded from. When the program comes back as another one, the pages load again.
@@ -524,7 +526,7 @@ async function refreshState() {
   try { app.state = await api('state'); } catch { return; }
   if (loadedVersion && app.state.version !== loadedVersion) { location.reload(); return; }
   loadedVersion = app.state.version;
-  applyTheme(app.state.theme);
+  applyTheme(app.state.theme, app.state.look);
   bellCount();
   whatsNew();
   carryBox();
@@ -645,7 +647,7 @@ function watchSize() {
 
 async function navigate() {
   const route = parseHash();
-  if (!app.state) { try { app.state = await api('state'); loadedVersion = app.state.version; applyTheme(app.state.theme); whatsNew(); carryBox(); lookedAt = Date.now(); } catch (e) { $app.innerHTML = html`<div class="setup"><div class="card empty"><h3>Job Hunt is not running</h3><p>${e.message}</p></div></div>`.s; return; } }
+  if (!app.state) { try { app.state = await api('state'); loadedVersion = app.state.version; applyTheme(app.state.theme, app.state.look); whatsNew(); carryBox(); lookedAt = Date.now(); } catch (e) { $app.innerHTML = html`<div class="setup"><div class="card empty"><h3>Job Hunt is not running</h3><p>${e.message}</p></div></div>`.s; return; } }
   let key = route.parts[0] || 'today';
   // Connections, the side panel, the app and debugging moved to Settings; old links still land there.
   if (key === 'you' && ['connections', 'panel', 'app', 'debug'].includes(route.parts[1])) { location.replace(location.hash.replace('#/you/', '#/settings/')); return; }

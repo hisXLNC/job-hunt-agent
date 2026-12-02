@@ -2330,6 +2330,7 @@ type State struct {
 	Checked    int64              `json:"update_checked"`
 	WhatsNew   *whatsNew          `json:"whats_new,omitempty"`
 	Theme      string             `json:"theme"`    // light, dark, or system (match Windows)
+	Look       engine.Look        `json:"look"`     // the menu's colour, row height, boxes or not
 	Notices    int                `json:"notices"`  // unread, for the bell
 	MailCan    map[string]bool    `json:"mail_can"` // which of the inbox's own switches are on
 	// A newer copy another computer left in the copies folder, to carry on from.
@@ -2348,7 +2349,7 @@ func (s *Server) state() State {
 	qs, _ := st.OpenQuestions()
 	return State{
 		SetupDone: p.SetupDone, Name: p.Name, City: p.City, Moving: moving, Days: days, Claude: e.Claude(), Status: e.Status(), ExtPending: pending, Version: Version, Update: e.NewerVersion(), CanInstall: e.CanInstall(), AutoUpdate: e.AutoUpdate(), Checked: e.UpdateChecked(), WhatsNew: s.whatsNew(), Theme: e.Theme(), Notices: e.UnreadNotices(), Other: e.OtherComputer(),
-		MailCan: mailCan(e.MailSet()),
+		MailCan: mailCan(e.MailSet()), Look: e.Look(),
 		Counts: map[string]int{
 			"ready":     counts["ready"],
 			"fresh":     st.Count(`SELECT COUNT(*) FROM roles WHERE closed = '' AND stage IN ('found','ready') AND CASE WHEN posted_at > 0 THEN posted_at ELSE first_seen_at END > ?`, now.Add(-24*time.Hour).Unix()),

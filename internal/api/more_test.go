@@ -23,6 +23,28 @@ func TestThemeIsSetBeforeThePageDraws(t *testing.T) {
 	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"theme":"dark"}`, marker: true}).Code; got != 200 {
 		t.Fatalf("choosing dark: %d", got)
 	}
+	// The looks: the menu is light unless the person says otherwise; each is changed alone and strictly.
+	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.menu = "light"`) || !strings.Contains(body, `dataset.rows = "roomy"`) || !strings.Contains(body, `dataset.page = "boxes"`) {
+		t.Errorf("the looks to begin with: %s", body)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"rows":"compact"}`, marker: true}); got.Code != 200 || !strings.Contains(got.Body.String(), `"rows":"compact"`) || !strings.Contains(got.Body.String(), `"theme":"dark"`) {
+		t.Errorf("compact alone, the theme left as it was: %d %s", got.Code, got.Body)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"page":"\";alert(1);//"}`, marker: true}).Code; got != 400 {
+		t.Errorf("a made-up look: %d", got)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"menu":"dark","rows":"bogus"}`, marker: true}).Code; got != 400 {
+		t.Errorf("one good part and one made-up: %d", got)
+	}
+	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.menu = "light"`) {
+		t.Errorf("a refused change still changed the menu: %s", body)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{}`, marker: true}).Code; got != 400 {
+		t.Errorf("nothing to change: %d", got)
+	}
+	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.rows = "compact"`) || !strings.Contains(body, `dataset.page = "boxes"`) {
+		t.Errorf("theme.js after choosing compact: %s", body)
+	}
 	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.theme = "dark"`) {
 		t.Errorf("theme.js after choosing dark: %s", body)
 	}

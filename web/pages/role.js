@@ -423,9 +423,9 @@ function steps(d) {
     ['', 'I applied', applied && r.applied_at ? rel(r.applied_at) : '', applied],
   ];
   const next = applied ? -1 : list.findIndex(s => !s[3]);
-  return html`<div class="steps" role="list" aria-label="Where this application stands">${list.map(([to, name, sub, done], i) => {
+  return html`<div class="steps" role="group" aria-label="Where this application stands">${list.map(([to, name, sub, done], i) => {
     const inner = html`<i class="${done ? 'done' : i === next ? 'now' : ''}">${done ? '✓' : i + 1}</i><span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span>`;
-    return html`${i ? html`<span class="gap" aria-hidden="true"></span>` : ''}${to ? html`<button role="listitem" class="${i === next ? 'now' : ''}" data-act="step" data-to="${to}" title="Shows this part of the page.">${inner}</button>` : html`<span role="listitem" class="st ${i === next ? 'now' : ''}">${inner}</span>`}`;
+    return html`${i ? html`<span class="gap" aria-hidden="true"></span>` : ''}${to ? html`<button class="${i === next ? 'now' : ''}" data-act="step" data-to="${to}" title="Shows this part of the page.">${inner}</button>` : html`<span class="st ${i === next ? 'now' : ''}">${inner}</span>`}`;
   })}</div>`;
 }
 

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"jobhunt/internal/engine"
 )
 
 // The look of the pages, the bell, the month calendar, and putting a saved
@@ -19,19 +21,33 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 	mux.HandleFunc("GET /theme.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprintf(w, "document.documentElement.dataset.theme = %q;\n", e.Theme())
+		l := e.Look()
+		fmt.Fprintf(w, "document.documentElement.dataset.theme = %q;\ndocument.documentElement.dataset.menu = %q;\ndocument.documentElement.dataset.rows = %q;\ndocument.documentElement.dataset.page = %q;\n", e.Theme(), l.Menu, l.Rows, l.Page)
 	})
 	h("PUT /api/theme", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		// Any of the four can be sent alone; what is left out stays as it is.
 		var in struct {
 			Theme string `json:"theme"`
+			engine.Look
 		}
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		if in.Theme != "light" && in.Theme != "dark" && in.Theme != "system" {
+		if in.Theme == "" && in.Look == (engine.Look{}) {
+			return nil, bad("Say what to change: theme, menu, rows or page.")
+		}
+		if in.Theme != "" && in.Theme != "light" && in.Theme != "dark" && in.Theme != "system" {
 			return nil, bad("Choose light, dark or match Windows.")
 		}
-		return map[string]string{"theme": in.Theme}, e.SetTheme(in.Theme)
+		if err := e.SetLook(in.Look); err != nil {
+			return nil, bad("That look is not one Job Hunt has: menu is light or dark, rows roomy or compact, page boxes or open.")
+		}
+		if in.Theme != "" {
+			if err := e.SetTheme(in.Theme); err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"theme": e.Theme(), "look": e.Look()}, nil
 	})
 
 	// ---- the bell ------------------------------------------------------------------

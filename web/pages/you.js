@@ -55,6 +55,9 @@ const SETTINGS = [
   ['connections', 'schedule', '', 'When Job Hunt searches', 'schedule search times when how often quick check full search hours frequency'],
   ['panel', 'panel', '', 'Browser side panel', 'side panel extension browser chrome edge fill forms pair connect'],
   ['app', 'theme', '', 'Light or dark', 'dark light theme colour color night mode appearance look match windows'],
+  ['app', 'theme', '', 'Menu: light or dark', 'menu sidebar side bar light dark colour look'],
+  ['app', 'theme', '', 'Lists: roomy or compact', 'compact dense density rows tight roomy spacing more rows list'],
+  ['app', 'theme', '', 'Blocks: boxes or an open page', 'boxes cards open page white flat lines look'],
   ['app', 'copies', '', 'Saved copies: restore one', 'backup backups copy copies restore put back recover undo lost'],
   ['app', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
   ['app', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
@@ -568,10 +571,18 @@ function noPanel(d) {
 }
 
 const THEMES = [['light', 'Light', 'Light pages, as Job Hunt has always looked.'], ['dark', 'Dark', 'Dark pages, easier on the eyes at night.'], ['system', 'Match Windows', 'Follows the light or dark setting of this computer, and changes with it.']];
+// The three looks beside light or dark. Each is its own switch; they combine.
+const LOOKS = [
+  ['menu', 'Menu', 'The menu on the left: in the page\'s own colours, or dark as it used to be.', [['light', 'Light', 'The menu takes the page\'s colours, so the work in the middle stands out.'], ['dark', 'Dark', 'The dark menu Job Hunt had before.']]],
+  ['rows', 'Lists', 'How much room each row takes. Compact shows more rows without scrolling.', [['roomy', 'Roomy', 'Rows as they have always been.'], ['compact', 'Compact', 'Tighter rows, smaller buttons and a narrower menu.']]],
+  ['page', 'Blocks', 'Each block in its own box, or one open page with a thin line between blocks.', [['boxes', 'Boxes', 'Every block in its own rounded box.'], ['open', 'Open page', 'One open page; blocks are separated by a line.']]],
+];
 function looks() {
   const cur = app.state.theme || 'light';
   return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4>How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer. Fit colours mean the same in both: green from 80, amber from 60, red below.</p></div>
-    <div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div></div>`;
+    <div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>
+    ${LOOKS.map(([key, name, about, opts]) => html`<div class="row wrap" style="gap:12px;flex-basis:100%;border-top:1px solid var(--line2);padding-top:10px"><div class="grow" style="min-width:200px"><b class="s">${name}</b><p class="xs m" style="margin-top:2px">${about}</p></div>
+      <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
 }
 
 let handed = null; // the hand-over just made, said until the page is left
@@ -701,6 +712,7 @@ export default {
   actions: {
     ...oldActions,
     async theme({ d }) { await put('theme', { theme: d.theme }); app.state.theme = d.theme; applyTheme(d.theme); },
+    async look({ d }) { const r = await put('theme', { [d.key]: d.to }); app.state.look = r.look; applyTheme(app.state.theme, r.look); },
     savebackups: ({ f }) => put('backups', { dir: f.dir.trim(), keep: +f.keep }).then(b => toast(`Saved. Copies go to ${b.dir}; the newest ${b.keep} are kept.`)),
     restore: ({ d }) => post('backups/restore', { name: d.name }).then(b => toast(b.can_restart ? 'Ready. It is put back when Job Hunt restarts: press Restart Job Hunt now.' : 'Ready. Stop Job Hunt and start it again to put it back.')),
     cancelrestore: () => del('backups/restore').then(() => toast('Nothing will be put back. Your data stays as it is.')),

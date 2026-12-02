@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.17
+
+Three looks, each its own switch under Settings, The app, How it looks. They combine, and work
+in light and in dark:
+
+- **Menu: Light or Dark.** Light is now what you get: the menu takes the page's own colours, so
+  the work in the middle is what stands out. Dark is the menu as it was.
+- **Lists: Roomy or Compact.** Compact tightens rows, buttons, the top bar and the menu, so more
+  rows show without scrolling. Roomy, as before, unless you choose.
+- **Blocks: Boxes or Open page.** Open page drops the grey ground and the boxes; a thin line
+  separates blocks. Boxes, as before, unless you choose. A block with a colour of its own (a
+  question, a warning), a role's heading and forms keep their box.
+
+Ask Claude to switch any of them, or use "Find a setting".
+
 ## 26.12.16
 
 Five changes to the screens, from the proposals:

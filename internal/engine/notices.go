@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 )
@@ -120,6 +121,49 @@ func (e *Engine) Theme() string {
 		return t
 	}
 	return "light"
+}
+
+// Look is how the screens are laid out, apart from light or dark: the menu's
+// colour, how tall rows are, and whether blocks sit in boxes.
+type Look struct {
+	Menu string `json:"menu"` // light (the menu takes the page's own colours) or dark
+	Rows string `json:"rows"` // roomy or compact
+	Page string `json:"page"` // boxes or open
+}
+
+func (e *Engine) Look() Look {
+	l := Look{Menu: "light", Rows: "roomy", Page: "boxes"}
+	if e.S.GetString("look_menu") == "dark" {
+		l.Menu = "dark"
+	}
+	if e.S.GetString("look_rows") == "compact" {
+		l.Rows = "compact"
+	}
+	if e.S.GetString("look_page") == "open" {
+		l.Page = "open"
+	}
+	return l
+}
+
+// SetLook changes the parts named; an empty part stays as it is. A value it
+// does not know is refused.
+func (e *Engine) SetLook(in Look) error {
+	parts := []struct{ key, v, a, b string }{{"look_menu", in.Menu, "light", "dark"}, {"look_rows", in.Rows, "roomy", "compact"}, {"look_page", in.Page, "boxes", "open"}}
+	for _, x := range parts {
+		if x.v != "" && x.v != x.a && x.v != x.b {
+			return fmt.Errorf("choose %s or %s", x.a, x.b)
+		}
+	}
+	for _, x := range parts {
+		if x.v == "" {
+			continue
+		}
+		if err := e.S.Set(x.key, x.v); err != nil {
+			return err
+		}
+	}
+	e.S.Changed("status")
+	return nil
 }
 
 func (e *Engine) SetTheme(t string) error {

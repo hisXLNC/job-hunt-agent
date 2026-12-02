@@ -386,9 +386,9 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 /* The menu in groups: a small heading over each. In the icon rail, and in a short window, a gap stands in for the heading. */
 .navh{font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--navh,#7C87A6);padding:12px 10px 3px}
 .nav{padding-top:8px;padding-bottom:8px}
-@media(max-width:1180px){.navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:#232B42}}
-@media(max-width:1800px){.chat-open .navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:#232B42}}
-@media(max-height:760px){.navh{font-size:0;padding:0;height:1px;margin:5px 10px;background:#232B42}.nav{padding-top:6px;padding-bottom:6px}}
+@media(max-width:1180px){.navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:var(--navline,#232B42)}}
+.app.chat-open .navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:var(--navline,#232B42)}
+@media(max-height:760px){.navh{font-size:0;padding:0;height:1px;margin:5px 10px;background:var(--navline,#232B42)}.nav{padding-top:6px;padding-bottom:6px}}
 
 /* A button for something that can wait: outlined, so the rows ready to act on stand out. */
 .btn.q{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
@@ -407,7 +407,47 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 .steps i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:11px;background:var(--s2);color:var(--muted)}
 .steps i.done{background:var(--good-soft);color:var(--good)}.steps i.now{background:var(--accent-solid);color:#fff}
 .steps .gap{width:14px;height:1px;background:var(--line);flex:none}
+@media(max-width:1180px){.steps .gap{display:none}}.chat-open .steps .gap{display:none}
 [id^="s-"]{scroll-margin-top:118px}
 
 /* What sits under a full-width list: the smaller cards, side by side while there is room. */
 .under{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+
+/* ---- The three looks (Settings, The app). Each is its own switch on <html>; they combine, in light and in dark. ---- */
+.pilot a.pl{color:#9DB0FF}
+/* Menu: light. The menu and its status box take the page's own colours. */
+:root[data-menu=light]{--navline:var(--line);--navh:var(--muted)}
+:root[data-menu=light] .side{background:var(--surface);border-right-color:var(--line);color:var(--ink2)}
+:root[data-menu=light] .logo{color:var(--ink)}
+:root[data-menu=light] .nav:hover{background:var(--s2);color:var(--ink)}
+:root[data-menu=light] .nav.on{background:var(--accent-soft);color:var(--accent)}
+:root[data-menu=light] .nav b{background:var(--s2);color:var(--ink2)}
+:root[data-menu=light] .nav b.hot{background:var(--hot-solid);color:#fff}
+:root[data-menu=light] .pilot{background:var(--s2);color:var(--ink2)}
+:root[data-menu=light] .pilot h6,:root[data-menu=light] .pilot .job b{color:var(--ink)}
+:root[data-menu=light] .pilot .bar{background:var(--line)}:root[data-menu=light] .pilot .bar i{background:var(--accent)}
+:root[data-menu=light] .pilot .step,:root[data-menu=light] .pilot .foot,:root[data-menu=light] .pilot .ver{color:var(--muted)}
+:root[data-menu=light] .pilot .ver{border-top-color:var(--line)}:root[data-menu=light] .pilot .ver:hover{color:var(--ink)}
+:root[data-menu=light] .pilot .stop{color:var(--crit)}:root[data-menu=light] .pilot .stop.go,:root[data-menu=light] .pilot a.pl{color:var(--accent)}
+:root[data-menu=light] .pilot .upd{background:var(--accent-soft);color:var(--accent)}:root[data-menu=light] .pilot .upd:hover{background:var(--line)}
+
+/* Lists: compact. Less air around the same words, so more rows show. */
+:root[data-rows=compact] .top{height:48px;padding:0 20px}:root[data-rows=compact] .top h1{font-size:17px}
+:root[data-rows=compact] .body{padding:14px 20px 20px;gap:12px}
+:root[data-rows=compact] .nav{padding-top:6px;padding-bottom:6px}
+:root[data-rows=compact] .tbl td{padding-top:5px;padding-bottom:5px;line-height:1.3}:root[data-rows=compact] .tbl th{padding-top:6px;padding-bottom:6px}
+:root[data-rows=compact] .tbl tr.sec td{padding-top:8px;padding-bottom:3px}
+:root[data-rows=compact] .tbl .two>.t,:root[data-rows=compact] .tbl .two>span{line-height:1.25}
+:root[data-rows=compact] .lg.sm{width:24px;height:24px;border-radius:6px;font-size:10px}
+:root[data-rows=compact] .btn{height:32px;padding:0 12px}:root[data-rows=compact] .btn.sm{height:26px;padding:0 9px;font-size:12px}
+:root[data-rows=compact] .chip{padding:1px 8px;font-size:11px}
+:root[data-rows=compact] .pilot{padding:9px 10px}
+@media(min-width:1181px) and (min-height:761px){:root[data-rows=compact] .app:not(.chat-open) .navh{padding-top:9px}}
+@media(min-width:1181px){:root[data-rows=compact] .app:not(.chat-open){grid-template-columns:188px 1fr}:root[data-rows=compact] .app:not(.chat-open) .side{padding:14px 9px}}
+
+/* Blocks: an open page. No grey ground and no boxes; a line between blocks. What carries a colour of its own, floats, or is a form to fill keeps its box. */
+:root[data-page=open]{--bg:var(--surface)}
+:root[data-page=open] .page .card:not([style*="border-color"]):not(.rolehead):not(form):not(.empty):not(summary):not([id^="add"]){border-color:transparent;border-top-color:var(--line);border-radius:0;background:transparent}
+:root[data-page=open] .page .body>.card:first-child:not([style*="border-color"]):not(.rolehead){border-top-color:transparent}
+:root[data-page=open] .tbl th{background:var(--bg);border-bottom:1.5px solid var(--ink2);border-radius:0}
+:root[data-page=open] .top{border-bottom-color:var(--line2)}
