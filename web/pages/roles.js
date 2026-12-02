@@ -1,4 +1,4 @@
-import { html, api, post, rings, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app } from '../app.js';
+import { html, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app } from '../app.js';
 
 // On a wide screen a role opened from the list shows beside it, and the list
 // stays where it was. Narrower, a title opens the role's own page.
@@ -100,17 +100,23 @@ function bulk(d) {
       <span class="grow"></span><button class="btn sm ghost" data-act="unpick">Clear ticks</button></div>`;
 }
 
+// How long ago, as Today says it: "3 h", hot inside the first day. A role never given a posting date says when it was first seen.
+function age(r) {
+  const at = r.posted_at || r.first_seen_at, hot = Date.now() / 1000 - at < 86400;
+  return html`${r.posted_at ? '' : html`<span class="m">seen </span>`}<b style="${hot ? 'color:var(--hot)' : 'font-weight:500'}">${ago(at).replace(/ ago$/, '')}</b>`;
+}
+
 function table(d, route) {
   if (!d.roles.length) return html`<div class="card empty"><h3>No roles here</h3><p>${route.q.later ? 'Nothing is saved for later.' : route.q.q || route.q.band || route.q.minfit || route.q.minpay ? 'Nothing matches these filters.' : 'Roles appear as Job Hunt finds them. The freshest come first.'}</p></div>`;
   const open = d.roles.filter(r => !r.closed);
   return html`    <div class="card" style="padding:0"><table class="tbl long roles">
-    <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${open.length && open.every(r => picked.has(String(r.id))) ? 'checked' : ''} ${open.length ? '' : 'disabled'} aria-label="Tick every open role in this list" title="Tick every open role in this list"></th><th>${sortHead('Role', 'title', route, 'age')} · ${sortHead('Employer', 'company', route, 'age')}</th><th>${sortHead('Fit now', 'fit', route, 'age')} · Tailored</th><th title="Highest first; roles that name no pay come last. Hourly pay is counted over a year.">${sortHead('Pay', 'pay', route, 'age')}</th><th>${sortHead('Posted', 'age', route, 'age')}</th><th>${sortHead('Applicants', 'applicants', route, 'age')}</th><th>${sortHead('Stage', 'stage', route, 'age')}</th><th></th></tr></thead>
+    <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${open.length && open.every(r => picked.has(String(r.id))) ? 'checked' : ''} ${open.length ? '' : 'disabled'} aria-label="Tick every open role in this list" title="Tick every open role in this list"></th><th>${sortHead('Role', 'title', route, 'age')} · ${sortHead('Employer', 'company', route, 'age')}</th><th style="width:94px" title="Your CV as it is, then with your tailored CV. ≈ is an estimate before tailoring.">${sortHead('Fit', 'fit', route, 'age')}</th><th title="Highest first; roles that name no pay come last. Hourly pay is counted over a year.">${sortHead('Pay', 'pay', route, 'age')}</th><th>${sortHead('Posted', 'age', route, 'age')}</th><th>${sortHead('Applicants', 'applicants', route, 'age')}</th><th>${sortHead('Stage', 'stage', route, 'age')}</th><th></th></tr></thead>
     <tbody>${d.roles.map(r => html`<tr class="${picked.has(String(r.id)) || String(r.id) === String(d.seeing?.role?.id) ? 'sel' : ''}"><td class="pick">${r.closed ? '' : html`<input type="checkbox" data-on="change" data-act="pick" data-id="${r.id}" ${picked.has(String(r.id)) ? 'checked' : ''} aria-label="Tick ${r.title}">`}</td>
       <td><div class="row">${tile(r.company, true, r.company_id)}<div class="grow"><a class="t" href="#/roles/${r.id}" data-see="${r.id}">${r.title}</a><span class="s m">${employer(r.company, r.company_id)}${r.rating ? html` <span class="xs" title="What employees rate ${r.company}, out of 5">★ ${r.rating.toFixed(1)}</span>` : ''}${r.location ? html` · ${r.location}` : ''}${r.workplace ? html` · ${r.workplace}` : ''}${BAND[r.band] && r.band !== 'level' ? html` · <b>${BAND[r.band]}</b>` : ''}${r.path ? html` <span class="chip ${r.path === 'on' ? 'good' : ''}" style="padding:0 7px" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</span>` : ''}</span></div></div></td>
-      <td>${rings(r.fit, r.fit_tailored, true, r.fit_reach)}</td>
+      <td>${fitPair(r.fit, r.fit_tailored, r.fit_reach)}</td>
       <td class="s payc" title="${r.pay || ''}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>
-      <td>${freshness(r, true)}</td>
-      <td class="s">${r.applicants >= 0 ? html`<b style="${r.applicants < 10 ? 'color:var(--hot)' : 'font-weight:500'}">${applicantsText(r.applicants)}</b>${r.applicants < 10 ? html` <span class="xs" style="color:var(--hot)">be early</span>` : ''}` : html`<span class="m">–</span>`}</td>
+      <td class="s" title="${r.posted_at ? 'Posted' : 'First seen'} ${exact(r.posted_at || r.first_seen_at)}">${age(r)}</td>
+      <td class="s" title="${r.applicants >= 0 && r.applicants < 10 ? 'Few have applied so far: be early.' : ''}">${r.applicants >= 0 ? html`<b style="${r.applicants < 10 ? 'color:var(--hot)' : 'font-weight:500'}">${applicantsText(r.applicants)}</b>` : html`<span class="m">–</span>`}</td>
       <td>${stageChip(r)}${r.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}${r.closed === 'screened' ? html`<div class="xs m" style="margin-top:3px">${r.closed_why}</div>` : ''}${!r.closed && r.later_until > d.now ? html`<div class="xs m" style="margin-top:3px" title="Saved for later. It comes back to Today by itself.">Later · back ${dayName(r.later_until)}</div>` : ''}</td>
       <td style="text-align:right;white-space:nowrap">${r.closed ? (r.closed !== 'no' ? html`<button class="btn sm" data-act="reopen" data-id="${r.id}">Bring back</button>` : html`<button class="btn sm ghost" data-act="reopen" data-id="${r.id}" data-confirm="Bring this role back? You said you weren't interested.">Bring back</button>`) : r.stage === 'ready' ? html`<a class="btn sm p" href="#/roles/${r.id}">Review and apply</a>` : html`<a class="btn sm" href="#/roles/${r.id}">Open</a>`}${r.closed ? '' : rowMenu(r, d.now)}</td>
     </tr>`)}</tbody></table>${endless('roles', d.roles.length, d.total)}</div>`;

@@ -1,4 +1,4 @@
-import { html, api, post, put, del, ago, tile, toast, copy, listSize, endless, with_, safeUrl, app, KIND, employer, rel } from '../app.js';
+import { html, Safe, api, post, put, del, ago, tile, toast, copy, listSize, endless, with_, safeUrl, app, KIND, employer, rel } from '../app.js';
 import { toField, outButtons, outActions } from '../outbox.js';
 
 const FIVE = ['knows_work', 'made_move', 'same_roots', 'same_craft', 'mentor'];
@@ -17,19 +17,33 @@ function status(p) {
   return html`<span class="chip good">Answered</span>`;
 }
 
+// Adding someone by hand: behind the button, so the list keeps the whole width.
+function addForm() {
+  return html`<div class="card" id="addperson" ${adding ? '' : new Safe('hidden')}><h4>Add someone</h4><form data-act="add" class="col" style="margin-top:8px;gap:8px">
+        <div class="grid3"><label class="field">Name<input type="text" name="name" required></label><label class="field">Employer<input type="text" name="company_name"></label><label class="field">Their role<input type="text" name="title"></label></div>
+        <div class="grid2"><label class="field">Profile link<input type="url" name="url" placeholder="https://www.linkedin.com/in/…"></label>
+<label class="field">What you share<select name="kind">${Object.entries(KIND).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label></div>
+        <label class="field">Why they might answer <span class="h">One line; it shapes the note.</span><input type="text" name="why"></label>
+        <div class="row" style="gap:6px"><button class="btn sm p">Add</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>`;
+}
+
+let adding = false; // the Add someone form is open; kept so a redraw doesn't shut it
+
 function list(d, route) {
   const q = route.q;
   const count = k => (d.kinds || []).find(x => x.label === k)?.n || 0;
   // The explanation is for a first visit; once someone has been written to it is one line.
   const begun = d.know > 0 || (d.people || []).some(x => x.state && x.state !== 'new');
   const find = html`<button class="btn ${begun ? '' : 'p'}" data-act="find">${d.finding ? html`<span class="spin"></span>Looking…` : 'Find people for me'}</button>`;
+  const add = html`<button class="btn" data-act="showadd" aria-expanded="${adding ? 'true' : 'false'}" title="Someone you came across yourself. Job Hunt writes the note when you ask; you send it.">Add someone</button>`;
   return html`<div class="body">
-    ${begun ? html`<div class="card row wrap" style="gap:14px;padding:12px 16px"><b style="font-size:22px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</b><span class="s grow">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'} ${d.know === 1 ? 'knows' : 'know'} who you are. <span class="m">Job Hunt finds people and writes the note; you send it.</span></span>${find}</div>`
+    ${begun ? html`<div class="card row wrap" style="gap:14px;padding:12px 16px"><b style="font-size:22px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</b><span class="s grow">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'} ${d.know === 1 ? 'knows' : 'know'} who you are. <span class="m">Job Hunt finds people and writes the note; you send it.</span></span>${add}${find}</div>`
     : html`<div class="card row" style="gap:24px;padding:20px">
       <div style="text-align:center"><div class="big" style="font-size:40px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</div><div class="xs" style="font-weight:600">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'}<br>${d.know === 1 ? 'knows' : 'know'} who you are</div></div>
       <div class="grow"><h2 style="font-size:20px">Newcomers get hired through conversations.</h2><p class="m" style="margin-top:4px;max-width:640px">Five kinds of people answer a short, specific note from someone new. Job Hunt finds them and writes the note; you read it, change what you like, and send it yourself.</p></div>
-      ${find}</div>`}
-    <div class="cols wide"><div class="col" style="gap:14px">
+      <div class="col" style="gap:8px">${find}${add}</div></div>`}
+    ${addForm()}
+    <div class="col" style="gap:14px"><div class="col" style="gap:14px">
       <div class="stick"><div class="card col" style="gap:10px;padding:12px 14px"><div class="row wrap" style="gap:6px">
         <a class="chip ${!q.kind && !q.know ? 'on' : ''}" href="#/people">Everyone</a>
         ${FIVE.map(k => html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { kind: k, know: ''})}" title="${HINT[k]}">${KIND[k]} <span style="opacity:.7">${count(k)}</span></a>`)}
@@ -43,17 +57,10 @@ function list(d, route) {
           <td style="text-align:right;white-space:nowrap">${p.note?.state === 'draft' ? html`<a class="btn sm p" href="#/people/${p.id}">Read and send</a>` : p.note ? html`<a class="btn sm" href="#/people/${p.id}">Open</a>` : html`<button class="btn sm" data-act="draft" data-id="${p.id}" data-busy="Writing…">Write a note</button>`}</td></tr>`)}</tbody></table></div>${endless('people', (d.people || []).length, d.total)}`
         : html`<div class="card empty"><h3>Nobody here yet</h3><p>Press “Find people for me”, or add someone you came across.</p></div>`}
     </div>
-    <div class="col" style="gap:14px">
+    <div class="under">
       ${d.doors?.doors?.length ? html`<div class="card"><h4>Who to look for</h4><p class="xs m" style="margin-top:3px">Kinds of people Job Hunt couldn't name. Each search opens on LinkedIn; add whoever looks right.</p>
         <div class="col" style="margin-top:10px;gap:10px">${d.doors.doors.slice(0, 5).map(x => html`<div class="s"><span class="chip">${KIND[x.kind] || ''}</span> <b>${x.title}</b>${x.company ? html` <span class="m">· ${x.company}</span>` : ''}<div class="ink2">${x.why}</div>
           <a href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(x.search || x.title)}" target="_blank" rel="noopener noreferrer">Search: ${x.search || x.title}</a></div>`)}</div></div>` : ''}
-      <div class="card"><h4>Add someone</h4><form data-act="add" class="col" style="margin-top:8px;gap:8px">
-        <div class="grid2"><label class="field">Name<input type="text" name="name" required></label><label class="field">Employer<input type="text" name="company_name"></label></div>
-        <label class="field">Their role<input type="text" name="title"></label>
-        <label class="field">Profile link<input type="url" name="url" placeholder="https://www.linkedin.com/in/…"></label>
-        <label class="field">What you share<select name="kind">${Object.entries(KIND).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
-        <label class="field">Why they might answer <span class="h">One line; it shapes the note.</span><input type="text" name="why"></label>
-        <button class="btn sm p" style="align-self:flex-start">Add</button></form></div>
       <div class="card"><h4>People you already know</h4><p class="s m" style="margin-top:3px">Upload LinkedIn's Connections.csv (Settings → Data privacy → Get a copy of your data). Job Hunt keeps only the people who work at employers on your list; the rest of the file is not stored.</p>
         <label class="btn sm" style="margin-top:8px">Choose Connections.csv<input type="file" accept=".csv" hidden data-on="change" data-act="import"></label></div>
       <div class="card col" style="gap:8px">${noteLength(d)}</div>
@@ -118,7 +125,8 @@ export default {
     notechars: ({ el }) => put('profile', { note_chars: +el.value }).then(() => toast(`Notes are written to fit ${el.value} characters from now on.`)),
     find: () => post('people/find').then(() => toast('Looking. This takes a minute or two.')),
     async draft({ d }) { await post(`people/${d.id}/note`, {}); location.hash = `#/people/${d.id}`; return false; },
-    async add({ f }) { const r = await post('people', f); location.hash = `#/people/${r.id}`; return false; },
+    showadd() { adding = !adding; const f = document.getElementById('addperson'); if (f) { f.hidden = !adding; if (adding) f.querySelector('input').focus(); } return false; },
+    async add({ f }) { adding = false; const r = await post('people', f); location.hash = `#/people/${r.id}`; return false; },
     async import({ el }) {
       const file = el.files[0];
       if (!file) return false;

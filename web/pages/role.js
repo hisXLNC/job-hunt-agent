@@ -66,7 +66,7 @@ function postingWords(d) {
 
 function why(rd, d) {
   if (!rd || (!rd.summary && !rd.asks?.length)) return '';
-  return html`<div class="card"><div class="eb">Why</div><p style="margin-top:6px;font-size:14.5px">${rd.summary}</p>
+  return html`<div class="card" id="s-why"><div class="eb">Why</div><p style="margin-top:6px;font-size:14.5px">${rd.summary}</p>
     ${rd.asks?.length ? html`<table class="tbl" style="margin-top:10px"><thead><tr><th>What they ask for</th><th>What you have</th><th></th></tr></thead><tbody>
       ${rd.asks.map(a => { const [l, c] = STRENGTH[a.strength] || ['', '']; return html`<tr><td class="s" style="width:38%"><b>${a.ask}</b></td><td class="s ink2">${a.evidence}</td><td><span class="chip ${c}">${l}</span></td></tr>`; })}</tbody></table>` : ''}
     ${rd.concerns?.length ? html`<div style="margin-top:10px"><div class="eb">Worth knowing</div><ul class="s ink2" style="margin:4px 0 0 18px">${rd.concerns.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}${d ? postingWords(d) : ''}</div>`;
@@ -89,8 +89,8 @@ const FROM = { posting: 'From its postings', claude: 'What Claude knows of it; c
 
 function sent(d) {
   const r = d.role;
-  if (d.preparing) return html`<div class="card row"><span class="spin"></span><div><h4>Writing your CV and letter</h4><p class="s m">Both at once. This takes about a minute and the page updates by itself.</p></div></div>`;
-  if (!d.cv && (d.old_cv || d.letter)) return html`<div class="card col" style="gap:12px">
+  if (d.preparing) return html`<div class="card row" id="s-cv"><span class="spin"></span><div><h4>Writing your CV and letter</h4><p class="s m">Both at once. This takes about a minute and the page updates by itself.</p></div></div>`;
+  if (!d.cv && (d.old_cv || d.letter)) return html`<div class="card col" id="s-cv" style="gap:12px">
     <div class="row"><div class="grow"><div class="eb">From Job Hunt Old</div><h3 style="margin-top:4px">What you ${stageOrder(r.stage) >= 3 ? 'sent' : 'prepared'} for this role</h3></div>
       ${d.old_cv ? html`<a class="btn sm" href="/api/roles/${r.id}/old-cv">Download the CV</a>` : ''}</div>
     ${d.old_cv ? '' : html`<p class="s m">The CV file written for this role was not in what was brought over.</p>`}
@@ -100,10 +100,10 @@ function sent(d) {
   </div>`;
   if (!d.cv) {
     if (r.fit < 0) return html`<div class="card row"><span class="spin"></span><div><h4>${d.reading_now ? 'Reading this role against your CV' : 'Not read yet'}</h4><p class="s m">Job Hunt reads each new role as soon as it finds it.</p></div>${d.reading_now ? '' : html`<span class="grow"></span><button class="btn sm" data-act="read">Read it now</button>`}</div>`;
-    return html`<div class="card row"><div class="grow"><h4>Nothing is prepared for this role yet</h4><p class="s m">Job Hunt prepares strong fits by itself. Ask and it writes a tailored CV and a letter for this one.</p></div><button class="btn p" data-act="prepare">Prepare CV and letter</button></div>`;
+    return html`<div class="card row" id="s-cv"><div class="grow"><h4>Nothing is prepared for this role yet</h4><p class="s m">Job Hunt prepares strong fits by itself. Ask and it writes a tailored CV and a letter for this one.</p></div><button class="btn p" data-act="prepare">Prepare CV and letter</button></div>`;
   }
   const doc = d.cv.doc, on = doc.changes.filter(c => !c.off).length;
-  return html`<div class="card col" style="gap:14px">
+  return html`<div class="card col" id="s-cv" style="gap:14px">
     <div class="row"><div class="grow"><div class="eb">What gets sent</div><h3 style="margin-top:4px">Your CV · ${on} of ${doc.changes.length} changes on, all from your own facts</h3></div>
       <select aria-label="CV to start from" data-on="change" data-act="switchcv" style="width:220px">${d.cvs.map(c => html`<option value="${c.id}" ${c.id === doc.cv_id ? 'selected' : ''}>From: ${c.name}</option>`)}</select>
       ${d.own_cv ? '' : files(r, 'cv', 'Your CV with the changes that are switched on.')}</div>
@@ -117,7 +117,7 @@ function sent(d) {
     <details><summary class="s">See the whole CV as it will be sent</summary><div style="margin-top:10px">${d.own_cv || d.pdf_gap ? '' : html`<div class="row" style="margin-bottom:8px"><span class="xs m grow">The words, as they read. The page itself, as it will look:</span><a class="btn sm" href="/api/roles/${r.id}/cv.pdf?view=1&v=${stamp(d)}" target="_blank" rel="noopener">Open the PDF</a></div>`}${cvSheet(d.cv.sent)}</div></details>
     ${ask('askcv', 'undocv', doc.prev, 'For example: make more of the team I managed', 'What to change in the CV')}
     <div class="hr"></div>
-    <div class="row wrap"><h3 class="grow">Your letter · ${words(d.letter)} words</h3>
+    <div class="row wrap" id="s-letter"><h3 class="grow">Your letter · ${words(d.letter)} words</h3>
       <select class="mini" aria-label="Letter style" data-on="change" data-act="letterstyle" title="Writes the letter again in this style. The one you have is kept, so you can put it back.">${(d.letter_styles || []).map(s => html`<option value="${s}" ${s === d.letter_style ? 'selected' : ''}>${STYLE[s] || s}</option>`)}</select>
       <button class="btn sm" data-act="copyletter">Copy</button>${d.own_letter ? '' : files(r, 'letter', 'The letter as it is saved here.')}</div>
     <form data-act="saveletter" class="col" style="gap:6px"><textarea name="text" rows="9" aria-label="Your letter">${d.letter || ''}</textarea><div class="row"><span class="xs m grow">Edit freely; what you save here is what the download contains.</span><button class="btn sm">Save letter</button></div></form>
@@ -182,7 +182,7 @@ function before(d) {
   const look = count('unclear') + count('missing') + rd.filter(x => x.bad).length;
   const have = kw.filter(k => k.in), lack = kw.filter(k => !k.in);
   const wl = d.words?.words, said = w => (wl || []).find(x => x.word.toLowerCase() === w.toLowerCase());
-  return html`<div class="card col" style="gap:14px">
+  return html`<div class="card col" id="s-check" style="gap:14px">
     <div class="row"><div class="grow"><div class="eb">Before you send</div><h3 style="margin-top:4px">${c ? (look ? `Checked against this posting: ${look} thing${look === 1 ? '' : 's'} to look at` : 'Checked against this posting: nothing to fix') : 'Check the CV that gets sent'}</h3>
       ${c && d.check_stale ? html`<div class="xs" style="color:var(--warn);margin-top:2px">The CV changed since it was checked ${ago(c.at)}.</div>` : ''}</div>
       <button class="btn sm ${c ? '' : 'p'}" data-act="check" data-busy="Checking…" title="Claude reads the CV exactly as it will be sent, requirement by requirement, the way a recruiter skims it.">${c ? 'Check again' : 'Check my CV'}</button></div>
@@ -295,11 +295,21 @@ export default {
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : ''}`}
         </div></div>
+      ${steps(d)}
       <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading, d)}${who(d)}` : html`${who(d)}${why(d.reading, d)}${folded(d)}`}${kit(d)}
         <div class="card"><details ${d.cv || d.reading?.summary ? '' : 'open'}><summary>The posting</summary><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></details></div></div>
         ${side(d)}</div></div>`;
   },
   actions: {
+    // A step moves the page to its part, opening the folded block first when it is inside one.
+    step({ d, data }) {
+      let el = document.getElementById(d.to) || document.getElementById('s-cv');
+      const fold = el ? el.closest('details.fold') : document.querySelector('details.fold');
+      if (fold && !fold.open) { fold.open = true; unfolded.add(String(data.role.id)); }
+      el = el || fold;
+      if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return false;
+    },
     showfiles: ({ data }) => post(`files/role/${data.role.id}`).then(() => false),
     prepare: ({ route }) => post(`roles/${route.parts[1]}/prepare`),
     read: ({ route }) => post(`roles/${route.parts[1]}/read`),
@@ -395,6 +405,28 @@ function folded(d) {
   const on = d.cv.doc.changes.filter(c => !c.off).length;
   const what = [d.own_cv ? 'your own CV file' : `your CV with ${on} change${on === 1 ? '' : 's'}`, d.own_letter ? 'your own letter file' : d.letter ? `a letter of ${words(d.letter)} words` : '', d.case ? 'your note to the hiring manager' : '', d.answers?.length ? 'the form answers' : '', 'the checks'].filter(Boolean).join(', ');
   return html`<details class="fold" data-fold="${r.id}" ${unfolded.has(String(r.id)) ? 'open' : ''}><summary class="card"><b>${stageOrder(r.stage) >= 3 ? 'What you sent' : 'What was prepared'}</b> <span class="s m">· ${what}</span></summary><div class="col" style="gap:14px;margin-top:14px">${sent(d)}${before(d)}</div></details>`;
+}
+
+// Where this application stands, as six steps under the heading. The first four move the page to
+// that part; the last two only say what is left for the person to do. It starts and sends nothing.
+function steps(d) {
+  const r = d.role;
+  if (r.closed) return '';
+  const applied = stageOrder(r.stage) >= 3, on = d.cv ? d.cv.doc.changes.filter(c => !c.off).length : 0;
+  const letter = d.own_letter || !!d.letter;
+  const list = [
+    ['s-why', 'Why it fits', r.fit >= 0 ? `fit ${r.fit}` : d.reading_now ? 'being read' : 'not read yet', r.fit >= 0],
+    ['s-cv', 'Your CV', d.preparing ? 'being written' : d.own_cv ? 'your own file' : d.cv ? `${on} change${on === 1 ? '' : 's'}` : d.old_cv ? 'from Job Hunt Old' : 'not prepared yet', !!d.cv || !!d.own_cv || !!d.old_cv],
+    [d.cv ? 's-letter' : 's-cv', 'Letter', d.preparing ? 'being written' : d.own_letter ? 'your own file' : d.letter ? `${words(d.letter)} words` : 'not written yet', letter],
+    ['s-check', 'Check', !d.cv ? 'after the CV' : !d.check ? (applied ? 'not run' : 'not run yet') : d.check_stale ? 'CV changed since' : 'done', !!d.check && !d.check_stale],
+    ['', 'Open and fill', applied ? '' : 'you press Submit', applied],
+    ['', 'I applied', applied && r.applied_at ? rel(r.applied_at) : '', applied],
+  ];
+  const next = applied ? -1 : list.findIndex(s => !s[3]);
+  return html`<div class="steps" role="list" aria-label="Where this application stands">${list.map(([to, name, sub, done], i) => {
+    const inner = html`<i class="${done ? 'done' : i === next ? 'now' : ''}">${done ? '✓' : i + 1}</i><span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span>`;
+    return html`${i ? html`<span class="gap" aria-hidden="true"></span>` : ''}${to ? html`<button role="listitem" class="${i === next ? 'now' : ''}" data-act="step" data-to="${to}" title="Shows this part of the page.">${inner}</button>` : html`<span role="listitem" class="st ${i === next ? 'now' : ''}">${inner}</span>`}`;
+  })}</div>`;
 }
 
 function stageOrder(s) { return Object.keys(STAGE).indexOf(s); }

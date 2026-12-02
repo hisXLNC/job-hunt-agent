@@ -9,6 +9,9 @@ const GROUPS = [['', 'Everything'], ['send', 'Send'], ['prepare', 'Prepare'], ['
 const WHERE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
 // "Best 10" shows only this many rows, the ones Job Hunt puts first; "Top 5" ticks this many roles.
 const BEST = 10, TOP = 5;
+// The sections of the list in Job Hunt's own order, and which rows are ready to act on now (those keep the solid button).
+const SECTION = { talk: 'They are waiting', mail: 'They are waiting', apply: 'Ready to send', decide: 'Worth preparing' };
+const sectionOf = c => SECTION[c.kind] || 'People and follow-ups';
 const roleRow = c => c.kind === 'apply' || c.kind === 'decide';
 const short = t => ago(t).replace(/ ago$/, '');
 const employerLink = c => employer(c.company, c.company_id);
@@ -22,14 +25,14 @@ function mainButton(c) {
   const url = safeUrl(c.url);
   switch (c.kind) {
     case 'apply': return url ? html`<a class="btn p sm" href="${url}" target="_blank" rel="noopener noreferrer" title="Opens the posting in your browser. Your CV and letter are ready; the side panel fills the form. You press Submit.">Open and fill</a>` : html`<a class="btn p sm" href="#/roles/${c.role_id}">Open</a>`;
-    case 'decide': return c.busy ? html`<span class="btn sm" disabled><span class="spin"></span>Writing</span>` : html`<button class="btn p sm" data-act="prepare" data-id="${c.role_id}" title="Tailors your CV and writes the letter for this role. About a minute.">Prepare</button>`;
+    case 'decide': return c.busy ? html`<span class="btn sm" disabled><span class="spin"></span>Writing</span>` : html`<button class="btn q sm" data-act="prepare" data-id="${c.role_id}" title="Tailors your CV and writes the letter for this role. About a minute.">Prepare</button>`;
     case 'mail': return html`<a class="btn p sm" href="#/replies/${c.mail_id}">Read the reply</a>`;
     case 'talk': return html`<a class="btn p sm" href="#/interviews/${c.talk_id}">Open prep</a>`;
-    case 'send': return html`<button class="btn p sm" data-act="copyopen" data-note="${c.note_id}" data-url="${url}" title="Copies your note${url ? ' and opens their profile' : ''}. You paste and send it.">Copy note</button>`;
-    case 'nudge': return html`<button class="btn p sm" data-act="nudge" data-id="${c.person_id}" data-busy="Writing…">Write follow-up</button>`;
-    case 'chase': return c.body ? html`<a class="btn p sm" href="#/roles/${c.role_id}" title="Your follow-up is written. Read it, then send it from your own mail.">Read and send</a>` : html`<button class="btn p sm" data-act="chase" data-id="${c.role_id}" data-busy="Writing…" title="Writes one short follow-up e-mail for you to read and send yourself.">Write follow-up</button>`;
-    case 'silent': return html`<button class="btn p sm" data-act="silent" data-id="${c.role_id}" title="Closes this application as no reply. Its documents and history stay, and it opens again by itself if they write.">Close as no reply</button>`;
-    case 'meet': return html`<button class="btn p sm" data-act="draft" data-id="${c.person_id}" data-busy="Writing…">Write a note</button>`;
+    case 'send': return html`<button class="btn q sm" data-act="copyopen" data-note="${c.note_id}" data-url="${url}" title="Copies your note${url ? ' and opens their profile' : ''}. You paste and send it.">Copy note</button>`;
+    case 'nudge': return html`<button class="btn q sm" data-act="nudge" data-id="${c.person_id}" data-busy="Writing…">Write follow-up</button>`;
+    case 'chase': return c.body ? html`<a class="btn p sm" href="#/roles/${c.role_id}" title="Your follow-up is written. Read it, then send it from your own mail.">Read and send</a>` : html`<button class="btn q sm" data-act="chase" data-id="${c.role_id}" data-busy="Writing…" title="Writes one short follow-up e-mail for you to read and send yourself.">Write follow-up</button>`;
+    case 'silent': return html`<button class="btn q sm" data-act="silent" data-id="${c.role_id}" title="Closes this application as no reply. Its documents and history stay, and it opens again by itself if they write.">Close as no reply</button>`;
+    case 'meet': return html`<button class="btn q sm" data-act="draft" data-id="${c.person_id}" data-busy="Writing…">Write a note</button>`;
   }
   return '';
 }
@@ -109,6 +112,8 @@ function list(d, route) {
   const types = [...new Set(all.map(c => (c.job_type || '').split(',')[0]).filter(Boolean))];
   const filtered = q.best || q.show || q.where || q.type || q.minfit || q.within || q.minpay;
   const unwritten = all.filter(c => c.kind === 'chase' && !c.body).length;
+  // Section lines only in Job Hunt's own order with every kind shown; sorting or one kind alone needs none.
+  const span = 6 + f.where + f.type + f.pay + f.seen + f.tags, sections = !q.sort && !q.show && rows.length > 3;
   return html`<div class="stick col" style="gap:8px"><div class="row wrap" style="gap:6px">${GROUPS.map(([k, v]) => { const n = k ? all.filter(c => group(c) === k).length : all.length; return n || !k ? html`<a class="chip ${(q.show || '') === k ? 'on' : ''}" style="padding:4px 11px;font-size:12px" href="${with_(route, { show: k})}">${v} ${n}</a>` : ''; })}
       ${all.length > BEST || q.best ? html`<a class="chip ${q.best ? 'on' : ''}" style="padding:4px 11px;font-size:12px" href="${with_(route, { best: q.best ? '' : 1})}" aria-pressed="${q.best ? 'true' : 'false'}" title="Only the ten rows most worth doing now, in Job Hunt's own order. The rest wait. Press again to see everything.">Best ${BEST}</a>` : ''}
       <span class="grow"></span>
@@ -118,7 +123,7 @@ function list(d, route) {
     ${bulkBar(all)}</div>
     <div class="card" style="padding:0"><table class="tbl today long">
       <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${ticks.length && ticks.every(c => picked.has(String(c.role_id))) ? 'checked' : ''} ${ticks.length ? '' : 'disabled'} aria-label="Tick every role in this list" title="Tick every role in this list"></th>${th('todo', 'To do', 'Sort by what the row asks of you', top5.length ? 138 : 96, top5.length ? html`<button type="button" class="chip top5" data-act="picktop" title="Tick the top ${TOP}: the ${top5.length === TOP ? TOP : top5.length} best roles in this list you haven't ticked yet, so you can prepare or clear them in one go.">Tick top ${TOP}</button>` : '')}${th('employer', 'Role · Employer', 'Sort by employer')}${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.type ? html`<th style="width:${f.w >= 1500 ? 124 : 100}px">Type</th>` : ''}${f.pay ? th('pay', 'Pay', 'Sort by pay, highest first', payWidth(shown.map(c => c.pay))) : ''}${th('fit', 'Fit', 'Sort by fit: as your CV stands, then tailored', 94)}${th('posted', 'Posted', 'Sort by when it was posted, newest first', 68)}${f.seen ? th('applicants', 'Applicants', 'Sort by how many have applied, fewest first', 92) : ''}${f.tags ? html`<th style="width:${f.w >= 1600 ? 26 : 18}%">Worth knowing</th>` : ''}<th style="width:146px"></th></tr></thead>
-      <tbody>${shown.length ? shown.map(c => row(c, f)) : html`<tr><td colspan="${6 + f.where + f.type + f.pay + f.seen + f.tags}"><div class="empty" style="padding:26px"><h3>${all.length ? 'Nothing matches these filters' : 'Your list is clear'}</h3><p>${all.length ? html`<a href="#/today">Show everything</a>` : 'New roles show up here within minutes of being posted, with your CV and letter already written.'}</p></div></td></tr>`}</tbody></table>
+      <tbody>${shown.length ? shown.map((c, i) => html`${sections && (!i || sectionOf(shown[i - 1]) !== sectionOf(c)) ? html`<tr class="sec"><td colspan="${span}">${sectionOf(c)}</td></tr>` : ''}${row(c, f)}`) : html`<tr><td colspan="${span}"><div class="empty" style="padding:26px"><h3>${all.length ? 'Nothing matches these filters' : 'Your list is clear'}</h3><p>${all.length ? html`<a href="#/today">Show everything</a>` : 'New roles show up here within minutes of being posted, with your CV and letter already written.'}</p></div></td></tr>`}</tbody></table>
       <div class="row xs m" style="padding:6px 12px;border-top:1px solid var(--line2)">${rows.length > shown.length ? '' : rows.length > 1 ? html`All ${rows.length} shown` : ''}${q.sort || rows.length < 2 || rows.length > shown.length ? '' : html` · in the order that gets you closest to an interview`}<span class="grow"></span>
         A title opens it · an employer's name opens the employer · tick rows to do several at once</div>${rows.length > shown.length ? endless('today', shown.length, rows.length, true) : ''}</div>`;
 }

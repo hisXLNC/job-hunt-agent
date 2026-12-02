@@ -2,6 +2,26 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.16
+
+Five changes to the screens, from the proposals:
+
+- **The menu is in groups**: Find, Reach out, Dates, You. Settings shares one entry with You
+  ("You and settings"); it was already a tab there. In a narrow or short window a thin line
+  stands in for each heading.
+- **Today is in sections**: They are waiting, Ready to send, Worth preparing, People and
+  follow-ups. Only rows that are ready to act on keep a solid button; "Prepare", "Write a note",
+  "Copy note" and "Write follow-up" are outlined. Sort by a column or pick one kind and the
+  section lines step aside. The order, the sort header and the filters are as they were.
+- **Roles reads like Today**: fit is "87 → 98" instead of two rings, the time is "3 h" and the
+  applicant count stands alone. Titles get the room back, and the list no longer sticks out of
+  its box in a narrow window. The rings stay on the role's own page.
+- **A role shows its steps** under the heading: Why it fits, Your CV, Letter, Check, Open and
+  fill, I applied. Done steps are ticked and the next one is marked. Pressing one of the first
+  four moves the page to that part; the strip starts and sends nothing.
+- **People and Leads use the whole width.** "Add someone" and "Add a lead" are buttons at the
+  top that open the same form; the smaller cards sit under the list.
+
 ## 26.12.15
 
 Nothing cut short in the lists:

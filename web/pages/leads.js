@@ -1,4 +1,4 @@
-import { html, api, post, put, toast, copy, listSize, endless, href, safeUrl, rel, employer } from '../app.js';
+import { html, Safe, api, post, put, toast, copy, listSize, endless, href, safeUrl, rel, employer } from '../app.js';
 import { toField, outButtons, outActions } from '../outbox.js';
 
 // Leads: ways in that are not postings. Hiring posts the side panel reads on
@@ -30,6 +30,16 @@ function title(l) {
   return l.read.role && l.read_at ? l.read.role : l.headline || (l.author ? `Post by ${l.author}` : 'A lead');
 }
 
+// Adding a lead by hand: behind the button, so the list keeps the whole width.
+let adding = false;
+function addForm() {
+  return html`<div class="card" id="addlead" ${adding ? '' : new Safe('hidden')}><h4>Add a lead</h4><p class="xs m" style="margin-top:3px">Paste a post or an article: someone hiring, a funding round, a new office. Job Hunt does not open LinkedIn pages itself.</p>
+        <form data-act="add" class="col" style="margin-top:8px;gap:8px">
+          <label class="field">What it says<textarea name="text" rows="5" required placeholder="Paste the post or the article"></textarea></label>
+          <div class="grid2"><label class="field">Employer <span class="h">If you know it</span><input type="text" name="company"></label><label class="field">Link<input type="url" name="url" placeholder="https://"></label></div>
+          <div class="row" style="gap:6px"><button class="btn sm p">Add and size it up</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>`;
+}
+
 function list(d, route) {
   const show = route.q.show || 'open', c = d.counts || {};
   const look = d.looking ? html`<span class="btn" disabled><span class="spin"></span>Looking…</span>`
@@ -41,11 +51,12 @@ function list(d, route) {
     <div class="card row wrap" style="gap:${begun ? 14 : 20}px;padding:${begun ? '12px 16px' : '20px'}">
       ${begun ? html`<span class="s grow" style="min-width:240px"><b>Write before the posting goes up.</b> <span class="m">Job Hunt sizes each lead up and says who to write to; you send the note.</span></span>` : html`<div class="grow" style="min-width:260px"><h2 style="font-size:20px">Write before the posting goes up.</h2>
         <p class="m" style="margin-top:4px;max-width:660px">Someone saying “we're hiring”, a company that just raised money or opened an office: a short note now reaches a person before a hundred applications do. Job Hunt sizes each lead up and says who to write to. Ask, and it writes the note; you read it, change what you like, and send it yourself.</p></div>`}
-      <div class="${begun ? 'row wrap' : 'col'}" style="gap:${begun ? 12 : 8}px;align-items:${begun ? 'center' : 'flex-end'}">${look}
+      <div class="${begun ? 'row wrap' : 'col'}" style="gap:${begun ? 12 : 8}px;align-items:${begun ? 'center' : 'flex-end'}">${look}<button class="btn" data-act="showadd" aria-expanded="${adding ? 'true' : 'false'}" title="Paste a post or an article you came across: someone hiring, a funding round, a new office.">Add a lead</button>
         <label class="row s" style="gap:8px"><button class="switch ${d.auto ? 'on' : ''}" role="switch" aria-checked="${d.auto ? 'true' : 'false'}" aria-label="Look for news by itself" data-act="auto" data-to="${d.auto ? '' : '1'}"></button>Look by itself every day</label>
         ${d.looked ? html`<span class="xs m">Last looked ${rel(d.looked)}</span>` : ''}</div></div>
     ${d.notes_goal || d.notes_today ? html`<div class="row wrap s" style="gap:10px;padding:0 4px"><b style="${d.notes_goal && d.notes_today >= d.notes_goal ? 'color:var(--good)' : ''}">${d.notes_today}${d.notes_goal ? ` of ${d.notes_goal}` : ''}</b><span class="m">note${d.notes_today === 1 && !d.notes_goal ? '' : 's'} sent today, to people and leads</span>${d.notes_goal ? html`<span class="bar goal ${d.notes_today >= d.notes_goal ? 'met' : ''}" style="width:120px"><i style="width:${Math.min(100, Math.round(d.notes_today * 100 / d.notes_goal))}%"></i></span>` : html`<a href="#/you?open=letters">Set a daily goal</a>`}</div>` : ''}
-    <div class="cols wide"><div class="col" style="gap:14px">
+    ${addForm()}
+    <div class="col" style="gap:14px"><div class="col" style="gap:14px">
       <div class="stick"><div class="tabs">${SHOW.map(([k, v]) => html`<a class="${k === show ? 'on' : ''}" href="${href('leads', k === 'open' ? {} : { show: k })}">${v} <span class="m">${c[k] || 0}</span>${k === 'written' && c.due ? html` <span class="chip warn" style="margin-left:4px;padding:1px 7px" title="Written to a week ago with no answer: one follow-up is worth sending.">${c.due} due</span>` : ''}</a>`)}</div></div>
       ${d.reading ? html`<p class="s m"><span class="spin"></span> Sizing up new leads…</p>` : ''}
       ${d.leads.length ? html`<div class="card" style="padding:0"><table class="tbl long"><thead><tr><th>Lead</th><th>Who to write to</th><th>Fit</th><th>Where it stands</th><th></th></tr></thead><tbody>
@@ -56,12 +67,7 @@ function list(d, route) {
           <td style="text-align:right;white-space:nowrap">${show === 'dismissed' ? html`<button class="btn sm" data-act="restore" data-id="${l.id}">Bring back</button>` : html`<a class="btn sm ${!l.sent_at && l.read_at ? 'p' : ''}" href="#/leads/${l.id}">${l.due ? 'Follow up' : 'Open'}</a>`}</td></tr>`)}</tbody></table></div>${endless('leads', d.leads.length, d.total)}`
         : html`<div class="card empty"><h3>${show === 'written' ? 'Nobody written to yet' : show === 'dismissed' ? 'Nothing set aside' : 'No leads yet'}</h3><p>${show === 'open' ? 'Look for news, paste a post you came across, or open a LinkedIn search beside the side panel.' : ''}</p></div>`}
     </div>
-    <div class="col" style="gap:14px">
-      <div class="card"><h4>Add a lead</h4><p class="xs m" style="margin-top:3px">Paste a post or an article: someone hiring, a funding round, a new office. Job Hunt does not open LinkedIn pages itself.</p>
-        <form data-act="add" class="col" style="margin-top:8px;gap:8px">
-          <label class="field">What it says<textarea name="text" rows="5" required placeholder="Paste the post or the article"></textarea></label>
-          <div class="grid2"><label class="field">Employer <span class="h">If you know it</span><input type="text" name="company"></label><label class="field">Link<input type="url" name="url" placeholder="https://"></label></div>
-          <button class="btn sm p" style="align-self:flex-start">Add and size it up</button></form></div>
+    <div class="under">
       <div class="card"><h4>Hiring posts on LinkedIn</h4><p class="xs m" style="margin-top:3px">Open a search, then press “Send hiring posts to Leads” in the side panel. It keeps the posts that read like someone hiring.</p>
         ${d.searches?.length ? html`<div class="col s" style="margin-top:10px;gap:6px">${d.searches.map(x => html`<a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer">“hiring” ${x.title}</a>`)}</div>` : html`<p class="s m" style="margin-top:8px">Add the titles you look for under Radar first.</p>`}</div>
     </div></div></div>`;
@@ -153,7 +159,8 @@ export default {
     ...outActions,
     find: () => post('leads/find').then(() => toast('Looking. This takes a minute or two.')),
     auto: ({ d }) => put('leads/auto', { on: !!d.to }),
-    async add({ f }) { const r = await post('leads', f); location.hash = `#/leads/${r.id}`; return false; },
+    showadd() { adding = !adding; const f = document.getElementById('addlead'); if (f) { f.hidden = !adding; if (adding) f.querySelector('textarea').focus(); } return false; },
+    async add({ f }) { adding = false; const r = await post('leads', f); location.hash = `#/leads/${r.id}`; return false; },
     restore: ({ d, route }) => post(`leads/${d.id || route.parts[1]}/restore`),
     dismiss: async ({ route }) => { await post(`leads/${route.parts[1]}/dismiss`); toast('Set aside'); location.hash = '#/leads'; return false; },
     save: ({ el, f, route }) => put(`leads/${route.parts[1]}`, { which: el.dataset.which, subject: f.subject || '', body: f.body }).then(() => toast('Saved')),

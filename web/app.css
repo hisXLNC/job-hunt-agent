@@ -356,7 +356,7 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 .held .mailtext{white-space:pre-wrap;border-top:1px solid var(--line);padding-top:6px}
 
 /* Roles: the title keeps its room; times stay on one line. */
-.tbl.roles td:nth-child(2){min-width:260px;width:38%}
+.tbl.roles td:nth-child(2){min-width:260px;width:40%}
 .tbl.roles td:nth-child(5),.tbl.roles td:nth-child(6){white-space:nowrap}
 @media(max-width:1180px){.tbl.roles td:nth-child(2){min-width:170px;width:auto}.tbl.roles td{padding-left:7px;padding-right:7px}.tbl.roles th{padding-left:7px;padding-right:7px}.tbl.roles .btn{padding-left:9px;padding-right:9px}}
 /* The same when Claude's panel takes its share of a wider window. */
@@ -382,3 +382,32 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 .tbl.roles td.payc{white-space:nowrap}
 @media(max-width:1180px){.tbl.roles td.payc{white-space:normal}}
 @media(max-width:1800px){.chat-open .tbl.roles td.payc{white-space:normal}}
+
+/* The menu in groups: a small heading over each. In the icon rail, and in a short window, a gap stands in for the heading. */
+.navh{font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--navh,#7C87A6);padding:12px 10px 3px}
+.nav{padding-top:8px;padding-bottom:8px}
+@media(max-width:1180px){.navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:#232B42}}
+@media(max-width:1800px){.chat-open .navh{font-size:0;padding:0;height:1px;margin:6px 10px;background:#232B42}}
+@media(max-height:760px){.navh{font-size:0;padding:0;height:1px;margin:5px 10px;background:#232B42}.nav{padding-top:6px;padding-bottom:6px}}
+
+/* A button for something that can wait: outlined, so the rows ready to act on stand out. */
+.btn.q{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+/* Today's section lines, in Job Hunt's own order. */
+.tbl tr.sec td{padding:12px 12px 4px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--s2);border-bottom:1px solid var(--line2)}
+.tbl tbody tr.sec:hover{background:none}
+
+/* Roles: fit as two numbers, as on Today. */
+.tbl.roles td:nth-child(3){white-space:nowrap}
+
+/* The steps under a role's heading. */
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:12.5px}
+.steps button,.steps .st{display:flex;align-items:center;gap:8px;padding:4px 9px;border-radius:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
+.steps button{cursor:pointer}.steps button:hover{background:var(--s2)}
+.steps .now{background:var(--accent-soft)}
+.steps i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:11px;background:var(--s2);color:var(--muted)}
+.steps i.done{background:var(--good-soft);color:var(--good)}.steps i.now{background:var(--accent-solid);color:#fff}
+.steps .gap{width:14px;height:1px;background:var(--line);flex:none}
+[id^="s-"]{scroll-margin-top:118px}
+
+/* What sits under a full-width list: the smaller cards, side by side while there is room. */
+.under{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
