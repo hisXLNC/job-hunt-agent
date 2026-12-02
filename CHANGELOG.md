@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.14
+
+- **Radar's "Fresh now" shows the same details as Today.** Each fresh role is a row with where
+  it is worked, pay, fit now and tailored, when it was posted, how many have applied and what
+  is worth knowing (a step up, a closing date, applied there before). The list now takes the
+  full width, with recent searches under it.
+
 ## 26.12.13
 
 - **The Calendar is back as a screen of its own**, in the menu under Interviews, laid out like

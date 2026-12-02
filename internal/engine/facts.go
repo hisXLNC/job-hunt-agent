@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -125,6 +126,29 @@ func Closes(desc string) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
+}
+
+// Glance is a role with the at-a-glance facts Today shows for it: the kind of
+// job and the "worth knowing" tags.
+type Glance struct {
+	store.Role
+	JobType string `json:"job_type"`
+	Tags    []Tag  `json:"tags,omitempty"`
+}
+
+// RoleGlance works those facts out for one role, as Today does.
+func (e *Engine) RoleGlance(r store.Role) Glance {
+	var c Card
+	desc, rd := "", (*brain.Reading)(nil)
+	if full, err := e.S.Role(r.ID); err == nil {
+		desc = full.Description
+		var got brain.Reading
+		if json.Unmarshal(full.Reading, &got) == nil {
+			rd = &got
+		}
+	}
+	e.roleFacts(&c, r, desc, rd, e.S.Profile(), e.Now())
+	return Glance{Role: r, JobType: c.JobType, Tags: c.Tags}
 }
 
 // roleFacts fills the at-a-glance columns and the "worth knowing" tags of a card.

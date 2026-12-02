@@ -929,11 +929,11 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/radar", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		now := e.Now()
 		fresh, _, _ := st.Roles(store.RoleFilter{Stages: []string{"found", "ready"}, Sort: "age", Limit: 60})
-		var recent []store.Role
+		var recent []engine.Glance
 		for _, x := range fresh {
 			// Only roles that have been read: an unscored row says nothing yet.
 			if now.Unix()-x.Age() < 48*3600 && len(recent) < 8 && x.Fit >= 0 {
-				recent = append(recent, x)
+				recent = append(recent, e.RoleGlance(x))
 			}
 		}
 		runs, _ := st.Runs("", 8)

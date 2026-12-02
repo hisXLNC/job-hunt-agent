@@ -371,3 +371,5 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 #hint{position:fixed;z-index:60;max-width:320px;background:var(--ink);color:var(--on-ink);border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 8px 24px var(--shadow);pointer-events:none;white-space:pre-line}
 /* A section already dealt with, folded to its one line. */
 details.fold>summary.card{display:list-item;list-style-position:inside}
+/* Radar's fresh roles use Today's columns; the list is short, so its head does not stick. */
+.tbl.today.fresh{border-top:1px solid var(--line2)}
