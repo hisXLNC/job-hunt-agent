@@ -283,16 +283,14 @@ function history(d) {
       <div class="row wrap" style="margin-top:8px;gap:6px">${r.closed ? html`<button class="btn sm" data-act="reopen">Bring back</button>` : html`<button class="btn sm" data-act="close" data-how="rejected">They said no</button><button class="btn sm" data-act="close" data-how="withdrawn">I withdrew</button>`}</div></div>`;
 }
 
-// The parts of a role, one shown at a time. Which one is open is remembered per
-// role while the pages are up, so a redraw does not move the person; a link
-// can name one with ?tab=.
+// The parts of a role, one shown at a time. Which one is open is kept on the
+// visit (the route), so a redraw does not move the person and coming back to
+// the role starts afresh; a link can name one with ?tab=.
 const TABS = ['fit', 'send', 'check', 'posting', 'history'];
-const tabOf = new Map();
 function tabFor(d, route) {
-  const id = String(d.role.id);
-  if (TABS.includes(route.q.tab) && !route.tabDone) { route.tabDone = true; tabOf.set(id, route.q.tab); }
   // A role that is ready opens on what gets sent; the others on why it fits.
-  return tabOf.get(id) || (d.preparing || (d.role.stage === 'ready' && !d.role.closed) ? 'send' : 'fit');
+  if (!route.tab) route.tab = TABS.includes(route.q.tab) ? route.q.tab : d.preparing || (d.role.stage === 'ready' && !d.role.closed) ? 'send' : 'fit';
+  return route.tab;
 }
 const nothing = (title, text) => html`<div class="card empty" style="padding:22px"><h3>${title}</h3><p>${text}</p></div>`;
 
@@ -326,8 +324,8 @@ export default {
   },
   actions: {
     // A tab shows its part and hides the others, here on the page: nothing is loaded again, so what is half typed stays.
-    tab({ d, data }) {
-      tabOf.set(String(data.role.id), d.tab);
+    tab({ d, route }) {
+      route.tab = d.tab;
       document.querySelectorAll('[data-pane]').forEach(x => { x.hidden = x.dataset.pane !== d.tab; });
       document.querySelectorAll('.steps [data-tab]').forEach(x => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
       return false;

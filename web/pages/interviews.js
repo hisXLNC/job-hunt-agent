@@ -77,7 +77,7 @@ function list(d, route) {
   const q = route.q;
   const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
   // Coming from a role, a person or a reply, the form is already open and tied to it.
-  const open = adding || !!(q.role || q.person);
+  const open = adding || !!(q.role || q.person || q.mail);
   return html`<div class="body">${tabs('list', route, open)}<div class="col" style="gap:14px">
     ${addForm(q, soon, open)}
     ${lookalikes(d.looks)}
