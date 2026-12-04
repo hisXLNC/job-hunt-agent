@@ -456,3 +456,10 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 .menu.look{flex:none}.menu.look summary{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--raised);color:var(--ink2)}
 .menu.look svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .menu.look>div{top:40px;min-width:190px}.menu.look>div button{display:flex;align-items:center;gap:9px}.menu.look .tick{margin-left:auto;color:var(--accent);font-weight:700}
+
+/* Career path: each step of a path on its own line, pay at the right and never broken. */
+.ladder>div{display:grid;grid-template-columns:74px 9px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line2)}
+.ladder>div:first-child{border-top:0}
+.ladder i{width:9px;height:9px;border-radius:50%;background:var(--accent)}.ladder i.now{background:var(--muted)}
+.ladder b{white-space:nowrap}.ladder .eb{white-space:nowrap}
+.tabs .tabbtn{align-self:center;margin-bottom:6px}

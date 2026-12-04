@@ -1,4 +1,4 @@
-import { html, api, post, put, del, when, clock, toast, copy, safeUrl, employer, rel, soon, with_ } from '../app.js';
+import { html, Safe, api, post, put, del, when, clock, toast, copy, safeUrl, employer, rel, soon, with_ } from '../app.js';
 import { toField, outButtons, outActions } from '../outbox.js';
 
 const KINDS = { chat: 'Informal conversation', screen: 'Recruiter call', interview: 'Interview', offer: 'Offer call' };
@@ -18,7 +18,8 @@ function row(t, past) {
 }
 
 const ICS_TIP = 'Downloads a calendar file for this one. Open it and your calendar program adds it, with a reminder half an hour before.';
-const tabs = (on, route) => html`<div class="tabs"><a class="on" href="${with_(route, { view: '', m: '' })}">List</a><a href="#/calendar">Calendar</a></div>`;
+let adding = false; // the Add a conversation form is open; kept so a redraw doesn't shut it
+const tabs = (on, route, open) => html`<div class="tabs"><a class="on" href="${with_(route, { view: '', m: '' })}">List</a><a href="#/calendar">Calendar</a><span class="grow"></span><button class="btn sm tabbtn" data-act="showadd" aria-expanded="${open ? 'true' : 'false'}" title="An interview, or a coffee with someone in your field. Job Hunt prepares you for it.">Add a conversation</button></div>`;
 
 // ---- the month ---------------------------------------------------------------------
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -61,22 +62,28 @@ function lookalikes(looks) {
       <button class="btn sm p" title="Makes this an interview for ${x.roles.length > 1 ? 'the role you choose' : x.roles[0]?.title}, and moves the role to Interview.">Link to application</button><button type="button" class="btn sm ghost" data-act="dismissgoogle" data-id="${x.id}">Not an interview</button></form>`)}</div></div>`;
 }
 
-function list(d, route) {
-  const q = route.q;
-  const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
-  return html`<div class="body">${tabs('list', route)}<div class="cols wide"><div class="col" style="gap:14px">
-    ${lookalikes(d.looks)}
-    <div class="card"><h3>Coming up</h3>${d.upcoming?.length ? html`<div class="col" style="margin-top:12px;gap:14px">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m" style="margin-top:8px">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
-    ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col" style="margin-top:12px;gap:14px">${d.past.map(t => row(t, true))}</div></div>` : ''}
-  </div>
-  <div class="col" style="gap:14px"><div class="card"><h4>Add a conversation</h4><form data-act="add" class="col" style="margin-top:8px;gap:8px">
+function addForm(q, soon, open) {
+  return html`<div class="card" id="addtalk" ${open ? '' : new Safe('hidden')}><h4>Add a conversation</h4><form data-act="add" class="col" style="margin-top:8px;gap:8px;max-width:760px">
     <label class="field">What is it<select name="kind">${Object.entries(KINDS).map(([k, v]) => html`<option value="${k}" ${(q.role && k === 'interview') || (!q.role && q.person && k === 'chat') ? 'selected' : ''}>${v}</option>`)}</select></label>
     <label class="field">Title<input type="text" name="title" placeholder="Coffee with Leila"></label>
     <div class="grid2"><label class="field">When<input type="datetime-local" name="at" value="${local(soon / 1000)}" required></label><label class="field">Minutes<input type="number" name="minutes" value="30" min="10" max="480"></label></div>
     <label class="field">Link or place<input type="url" name="link" placeholder="https://"></label>
     <input type="hidden" name="role_id" value="${q.role || ''}"><input type="hidden" name="person_id" value="${q.person || ''}">
     ${q.role || q.person ? html`<p class="xs m">This will be tied to the ${q.role ? 'role' : 'person'} you came from.</p>` : ''}
-    <button class="btn sm p" style="align-self:flex-start">Add and prepare me</button></form></div></div></div></div>`;
+    <div class="row" style="gap:6px"><button class="btn sm p">Add and prepare me</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>`;
+}
+
+function list(d, route) {
+  const q = route.q;
+  const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
+  // Coming from a role, a person or a reply, the form is already open and tied to it.
+  const open = adding || !!(q.role || q.person);
+  return html`<div class="body">${tabs('list', route, open)}<div class="col" style="gap:14px">
+    ${addForm(q, soon, open)}
+    ${lookalikes(d.looks)}
+    <div class="card"><h3>Coming up</h3>${d.upcoming?.length ? html`<div class="col" style="margin-top:12px;gap:14px">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m" style="margin-top:8px">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
+    ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col" style="margin-top:12px;gap:14px">${d.past.map(t => row(t, true))}</div></div>` : ''}
+  </div></div>`;
 }
 
 function one(d) {
@@ -145,9 +152,11 @@ export default {
       return false;
     },
     dismissgoogle: ({ d }) => post(`google/lookalikes/${encodeURIComponent(d.id)}/dismiss`),
+    showadd() { const f = document.getElementById('addtalk'); adding = f ? f.hidden : !adding; if (f) { f.hidden = !adding; if (adding) f.querySelector('select').focus(); } document.querySelectorAll('[data-act=showadd][aria-expanded]').forEach(b => b.setAttribute('aria-expanded', adding)); return false; },
     async add({ f }) {
       const at = ts(f.at);
       if (!at) throw new Error('Choose when it is.');
+      adding = false;
       const r = await post('talks', { kind: f.kind, title: f.title.trim(), at, minutes: +f.minutes || 30, link: f.link, role_id: +f.role_id || 0, person_id: +f.person_id || 0 });
       location.hash = `#/interviews/${r.id}`;
       return false;
