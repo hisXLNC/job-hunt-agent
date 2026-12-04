@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.18
+
+- **Light or dark from any page.** A button beside the bell in the top bar switches between
+  Light, Dark and Match Windows, and links to the other looks (menu, lists, blocks) under
+  Settings, The app.
+
 ## 26.12.17
 
 Three looks, each its own switch under Settings, The app, How it looks. They combine, and work

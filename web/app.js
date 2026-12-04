@@ -339,7 +339,7 @@ function frame() {
     <div class="pilot" id="pilot">${pilot()}</div></aside>
     <div class="main"><div class="top"><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
       <div class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg><input id="find" type="text" placeholder="Find a role, employer or person" aria-label="Find a role, employer or person" autocomplete="off" style="height:32px;padding:0;border:0;box-shadow:none"><kbd>Ctrl K</kbd><div class="found" id="found" hidden></div></div>
-      ${bellFrame()}${assistantButton()}</div>
+      ${lookFrame()}${bellFrame()}${assistantButton()}</div>
       <div class="page" id="page" tabindex="-1"></div></div>${assistantFrame()}</div>`;
   void cl;
 }
@@ -376,6 +376,17 @@ const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 01
 const bell = { open: false, page: 1, list: [] };
 // Ten to a page, fewer when the window is too short to show ten without scrolling inside the list.
 const bellSize = () => Math.max(3, Math.min(10, Math.floor((window.innerHeight - 160) / 54)));
+// Light or dark, one press away on every page. The other looks (menu, lists, blocks) are a link further.
+const LOOK_IC = {
+  light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>',
+  dark: '<svg viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg>',
+  system: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+};
+const LOOK_NAME = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match Windows']];
+const lookInner = t => html`<summary aria-label="Light or dark" title="Light or dark. Now: ${(LOOK_NAME.find(x => x[0] === t) || LOOK_NAME[0])[1]}.">${new Safe(LOOK_IC[t] || LOOK_IC.light)}</summary><div>
+  ${LOOK_NAME.map(([k, v]) => html`<button type="button" data-theme-to="${k}" aria-pressed="${k === t ? 'true' : 'false'}">${new Safe(LOOK_IC[k])}${v}${k === t ? html`<span class="tick">✓</span>` : ''}</button>`)}
+  <span class="mh">More looks</span><a href="#/settings/app" data-close-menu title="Settings, The app, How it looks: the menu's colour, compact lists and an open page.">Menu, lists and blocks</a></div>`;
+const lookFrame = () => html`<details class="menu look" id="lookmenu">${lookInner(app.state?.theme || 'light')}</details>`;
 const bellFrame = () => html`<div class="bell" id="bell"><button type="button" id="bell-btn" aria-label="Notices" aria-expanded="false" aria-controls="bell-list" title="What Job Hunt told you: fresh roles that fit, replies, new versions and problems. Kept here so nothing is missed.">${new Safe(BELL)}<b id="bell-n" hidden></b></button><div class="bell-list" id="bell-list" role="dialog" aria-label="Notices" hidden></div></div>`;
 function bellCount() {
   const b = document.getElementById('bell-n'), n = app.state?.notices || 0;
@@ -426,6 +437,8 @@ export function applyTheme(t, look) {
   const ds = document.documentElement.dataset;
   if (t && ds.theme !== t) ds.theme = t;
   for (const k of ['menu', 'rows', 'page']) if (look?.[k] && ds[k] !== look[k]) ds[k] = look[k];
+  const m = document.getElementById('lookmenu');
+  if (m && t && m.dataset.shows !== t) { m.dataset.shows = t; m.innerHTML = piece(lookInner(t)); }
 }
 
 // The version these pages were loaded from. When the program comes back as another one, the pages load again.
@@ -537,6 +550,14 @@ async function refreshState() {
 
 // Stop and Carry on, in the bottom left, work on every page.
 document.addEventListener('click', async ev => {
+  const th = ev.target.closest('[data-theme-to]');
+  if (th) {
+    ev.preventDefault();
+    try { await put('theme', { theme: th.dataset.themeTo }); app.state.theme = th.dataset.themeTo; applyTheme(app.state.theme, app.state.look); if (app.route?.parts[0] === 'settings') redraw(); } catch (e) { toast(e.message, true); }
+    const m = document.getElementById('lookmenu'); if (m) m.open = false;
+    return;
+  }
+  if (ev.target.closest('[data-close-menu]')) { const m = ev.target.closest('details'); if (m) m.open = false; }
   const go = ev.target.closest('[data-resume]');
   if (go) { ev.preventDefault(); try { await post('jobs/resume'); } catch (e) { toast(e.message, true); } refreshState(); return; }
   if (ev.target.closest('[data-seen]')) { document.getElementById('whatsnew')?.remove(); post('update/seen').catch(() => {}); carryBox(); return; }

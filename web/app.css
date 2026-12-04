@@ -451,3 +451,8 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 :root[data-page=open] .page .body>.card:first-child:not([style*="border-color"]):not(.rolehead){border-top-color:transparent}
 :root[data-page=open] .tbl th{background:var(--bg);border-bottom:1.5px solid var(--ink2);border-radius:0}
 :root[data-page=open] .top{border-bottom-color:var(--line2)}
+
+/* Light or dark, in the top bar beside the bell. */
+.menu.look{flex:none}.menu.look summary{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--raised);color:var(--ink2)}
+.menu.look svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.menu.look>div{top:40px;min-width:190px}.menu.look>div button{display:flex;align-items:center;gap:9px}.menu.look .tick{margin-left:auto;color:var(--accent);font-weight:700}
