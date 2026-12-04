@@ -1,4 +1,4 @@
-import { html, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName } from '../app.js';
+import { html, Safe, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName } from '../app.js';
 import { toField, outButtons, outForm, canOut, outActions } from '../outbox.js';
 
 const NO = ['No reason', 'Pay too low', 'Too junior', 'Too senior', 'Not my field', 'Wrong place or too far', 'Not this kind of contract', 'Not this employer'];
@@ -270,19 +270,39 @@ function side(d) {
     ${d.mail?.length ? html`<div class="card"><h4>Mail about this role</h4><div class="col" style="margin-top:10px;gap:8px">${d.mail.map(m => html`<a href="#/replies/${m.id}" class="s" style="color:inherit"><b>${m.subject || m.summary}</b><div class="xs m">${m.from_name} · ${rel(m.at)}</div></a>`)}</div></div>` : ''}
     ${d.talks?.length ? html`<div class="card"><h4>Conversations</h4><div class="col" style="margin-top:10px;gap:8px">${d.talks.map(t => html`<a href="#/interviews/${t.id}" class="s" style="color:inherit"><b>${t.title}</b><div class="xs m">${when(t.at)}</div></a>`)}</div></div>` : ''}
     <div class="card"><h4>Your notes</h4><form data-act="mynotes" class="col" style="margin-top:8px;gap:8px"><textarea name="text" rows="4" placeholder="Who referred you, what the recruiter said, the salary they named…" aria-label="Your notes on this role">${d.my_notes || ''}</textarea><button class="btn sm" style="align-self:flex-end">Save notes</button></form></div>
+  </div>`;
+}
+
+// What happened to this role, and setting its stage by hand.
+function history(d) {
+  const r = d.role;
+  return html`
     <div class="card"><h4>What happened</h4><div class="col s" style="margin-top:10px;gap:8px">${(d.activity || []).map(a => html`<div class="row top-al" style="gap:10px"><span class="xs m" style="width:62px;flex:none;padding-top:1px">${rel(a.at)}</span><span>${a.text}</span></div>`)}${!(d.activity || []).length ? html`<span class="m">Found ${rel(r.first_seen_at)}.</span>` : ''}</div></div>
     <div class="card"><h4>Keep the record straight</h4><p class="xs m" style="margin-top:3px">If something happened outside Job Hunt, set it here.</p>
       <div class="row" style="margin-top:8px"><select aria-label="Stage" data-on="change" data-act="stage">${Object.entries(STAGE).filter(([k]) => k !== 'new').map(([k, v]) => html`<option value="${k}" ${r.stage === k ? 'selected' : ''}>${v}</option>`)}</select></div>
-      <div class="row wrap" style="margin-top:8px;gap:6px">${r.closed ? html`<button class="btn sm" data-act="reopen">Bring back</button>` : html`<button class="btn sm" data-act="close" data-how="rejected">They said no</button><button class="btn sm" data-act="close" data-how="withdrawn">I withdrew</button>`}</div></div>
-  </div>`;
+      <div class="row wrap" style="margin-top:8px;gap:6px">${r.closed ? html`<button class="btn sm" data-act="reopen">Bring back</button>` : html`<button class="btn sm" data-act="close" data-how="rejected">They said no</button><button class="btn sm" data-act="close" data-how="withdrawn">I withdrew</button>`}</div></div>`;
 }
+
+// The parts of a role, one shown at a time. Which one is open is remembered per
+// role while the pages are up, so a redraw does not move the person; a link
+// can name one with ?tab=.
+const TABS = ['fit', 'send', 'check', 'posting', 'history'];
+const tabOf = new Map();
+function tabFor(d, route) {
+  const id = String(d.role.id);
+  if (TABS.includes(route.q.tab) && !route.tabDone) { route.tabDone = true; tabOf.set(id, route.q.tab); }
+  // A role that is ready opens on what gets sent; the others on why it fits.
+  return tabOf.get(id) || (d.preparing || (d.role.stage === 'ready' && !d.role.closed) ? 'send' : 'fit');
+}
+const nothing = (title, text) => html`<div class="card empty" style="padding:22px"><h3>${title}</h3><p>${text}</p></div>`;
 
 export default {
   title: d => d.role.title,
   sub: d => [d.role.company, d.role.location, d.role.workplace].filter(Boolean).join(' · '),
   topics: ['roles', 'docs', 'people', 'mail'],
   load: route => api('roles/' + route.parts[1]),
-  view(d) {
+  view(d, route) {
+    const tab = tabFor(d, route), pane = (k, inner) => html`<div class="col" style="gap:14px" data-pane="${k}" role="tabpanel" ${k === tab ? '' : new Safe('hidden')}>${inner}</div>`;
     const r = d.role, url = safeUrl(r.apply_url || r.url), later = !r.closed && r.later_until > d.now;
     return html`<div class="body">
       <div class="card row rolehead" style="gap:16px;padding:10px 18px">${tile(r.company, false, r.company_id)}
@@ -295,19 +315,21 @@ export default {
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : ''}`}
         </div></div>
-      ${steps(d)}
-      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}${r.stage === 'ready' && !r.closed ? html`${sent(d)}${before(d)}${why(d.reading, d)}${who(d)}` : html`${who(d)}${why(d.reading, d)}${folded(d)}`}${kit(d)}
-        <div class="card"><details ${d.cv || d.reading?.summary ? '' : 'open'}><summary>The posting</summary><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></details></div></div>
+      ${steps(d, tab)}
+      <div class="cols wide"><div class="col" style="gap:14px">${offer(d)}${afterNo(d)}${practise(d)}${chase(d)}${ownSite(d)}
+        ${pane('fit', html`${why(d.reading, d) || nothing(d.reading_now ? 'Being read now' : 'Not read yet', 'Once Job Hunt has read the posting against your CV, this says why it fits and what it asks for.')}${who(d)}`)}
+        ${pane('send', html`${sent(d)}${kit(d)}`)}
+        ${pane('check', before(d) || nothing('Nothing to check yet', 'The check runs on the CV written for this role. Prepare it under CV and letter first.'))}
+        ${pane('posting', html`<div class="card"><h4>The posting</h4><div class="s pre ink2" style="margin-top:10px">${r.description || 'Job Hunt has no text for this posting. Open it to read it.'}</div></div>`)}
+        ${pane('history', history(d))}</div>
         ${side(d)}</div></div>`;
   },
   actions: {
-    // A step moves the page to its part, opening the folded block first when it is inside one.
-    step({ d, data }) {
-      let el = document.getElementById(d.to) || document.getElementById('s-cv');
-      const fold = el ? el.closest('details.fold') : document.querySelector('details.fold');
-      if (fold && !fold.open) { fold.open = true; unfolded.add(String(data.role.id)); }
-      el = el || fold;
-      if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // A tab shows its part and hides the others, here on the page: nothing is loaded again, so what is half typed stays.
+    tab({ d, data }) {
+      tabOf.set(String(data.role.id), d.tab);
+      document.querySelectorAll('[data-pane]').forEach(x => { x.hidden = x.dataset.pane !== d.tab; });
+      document.querySelectorAll('.steps [data-tab]').forEach(x => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
       return false;
     },
     showfiles: ({ data }) => post(`files/role/${data.role.id}`).then(() => false),
@@ -391,42 +413,25 @@ export default {
   },
 };
 
-// Once a role is applied to or closed, what was sent and its checks are done
-// with: they fold to one line and open when asked. The page remembers which
-// roles the person opened them on while it is up.
-const unfolded = new Set();
-document.addEventListener('toggle', ev => {
-  const id = ev.target?.dataset?.fold;
-  if (id) ev.target.open ? unfolded.add(id) : unfolded.delete(id);
-}, true);
-function folded(d) {
+// The parts of a role as tabs under its heading, each with how far it is. While the role is open, two
+// more steps follow that only say what is left for the person to do. It starts and sends nothing.
+function steps(d, tab) {
   const r = d.role;
-  if (!d.cv || d.preparing || (!r.closed && stageOrder(r.stage) < 3)) return html`${sent(d)}${before(d)}`;
-  const on = d.cv.doc.changes.filter(c => !c.off).length;
-  const what = [d.own_cv ? 'your own CV file' : `your CV with ${on} change${on === 1 ? '' : 's'}`, d.own_letter ? 'your own letter file' : d.letter ? `a letter of ${words(d.letter)} words` : '', d.case ? 'your note to the hiring manager' : '', d.answers?.length ? 'the form answers' : '', 'the checks'].filter(Boolean).join(', ');
-  return html`<details class="fold" data-fold="${r.id}" ${unfolded.has(String(r.id)) ? 'open' : ''}><summary class="card"><b>${stageOrder(r.stage) >= 3 ? 'What you sent' : 'What was prepared'}</b> <span class="s m">· ${what}</span></summary><div class="col" style="gap:14px;margin-top:14px">${sent(d)}${before(d)}</div></details>`;
-}
-
-// Where this application stands, as six steps under the heading. The first four move the page to
-// that part; the last two only say what is left for the person to do. It starts and sends nothing.
-function steps(d) {
-  const r = d.role;
-  if (r.closed) return '';
   const applied = stageOrder(r.stage) >= 3, on = d.cv ? d.cv.doc.changes.filter(c => !c.off).length : 0;
-  const letter = d.own_letter || !!d.letter;
+  const cv = d.preparing ? 'being written' : d.own_cv ? 'your own file' : d.cv ? `${on} change${on === 1 ? '' : 's'}` : d.old_cv ? 'from Job Hunt Old' : 'not prepared yet';
+  const letter = d.preparing || !(d.cv || d.own_letter) ? '' : d.own_letter ? 'your own letter' : d.letter ? `${words(d.letter)} words` : 'no letter';
   const list = [
-    ['s-why', 'Why it fits', r.fit >= 0 ? `fit ${r.fit}` : d.reading_now ? 'being read' : 'not read yet', r.fit >= 0],
-    ['s-cv', 'Your CV', d.preparing ? 'being written' : d.own_cv ? 'your own file' : d.cv ? `${on} change${on === 1 ? '' : 's'}` : d.old_cv ? 'from Job Hunt Old' : 'not prepared yet', !!d.cv || !!d.own_cv || !!d.old_cv],
-    [d.cv ? 's-letter' : 's-cv', 'Letter', d.preparing ? 'being written' : d.own_letter ? 'your own file' : d.letter ? `${words(d.letter)} words` : 'not written yet', letter],
-    ['s-check', 'Check', !d.cv ? 'after the CV' : !d.check ? (applied ? 'not run' : 'not run yet') : d.check_stale ? 'CV changed since' : 'done', !!d.check && !d.check_stale],
-    ['', 'Open and fill', applied ? '' : 'you press Submit', applied],
-    ['', 'I applied', applied && r.applied_at ? rel(r.applied_at) : '', applied],
+    ['fit', 'Why it fits', r.fit >= 0 ? `fit ${r.fit}` : d.reading_now ? 'being read' : 'not read yet', r.fit >= 0],
+    ['send', 'CV and letter', [cv, letter].filter(Boolean).join(', '), (!!d.cv || !!d.own_cv || !!d.old_cv) && (d.own_letter || !!d.letter)],
+    ['check', 'Check', !d.cv ? 'after the CV' : !d.check ? (applied ? 'not run' : 'not run yet') : d.check_stale ? 'CV changed since' : 'done', !!d.check && !d.check_stale],
+    ['posting', 'Posting', '', null],
+    ['history', 'History', '', null],
   ];
-  const next = applied ? -1 : list.findIndex(s => !s[3]);
-  return html`<div class="steps" role="group" aria-label="Where this application stands">${list.map(([to, name, sub, done], i) => {
-    const inner = html`<i class="${done ? 'done' : i === next ? 'now' : ''}">${done ? '✓' : i + 1}</i><span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span>`;
-    return html`${i ? html`<span class="gap" aria-hidden="true"></span>` : ''}${to ? html`<button class="${i === next ? 'now' : ''}" data-act="step" data-to="${to}" title="Shows this part of the page.">${inner}</button>` : html`<span class="st ${i === next ? 'now' : ''}">${inner}</span>`}`;
-  })}</div>`;
+  const todo = r.closed ? [] : [['Open and fill', applied ? '' : 'you press Submit', applied], ['I applied', applied && r.applied_at ? rel(r.applied_at) : '', applied]];
+  const next = applied || r.closed ? -1 : list.findIndex(s => s[3] === false);
+  const mark = (done, now, n) => html`<i class="${done ? 'done' : now ? 'now' : ''}">${done ? '✓' : n}</i>`;
+  return html`<div class="steps" role="tablist" aria-label="The parts of this role">${list.map(([k, name, sub, done], i) => html`<button class="${k === tab ? 'on' : ''}" role="tab" aria-selected="${k === tab ? 'true' : 'false'}" data-act="tab" data-tab="${k}">${done === null ? '' : mark(done, i === next, i + 1)}<span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span></button>`)}
+    ${todo.length ? html`<span class="grow"></span>${todo.map(([name, sub, done], i) => html`<span class="st" title="Yours to do; Job Hunt submits nothing.">${mark(done, !applied && next < 0 && i === 0, i + 4)}<span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span></span>`)}` : ''}</div>`;
 }
 
 function stageOrder(s) { return Object.keys(STAGE).indexOf(s); }

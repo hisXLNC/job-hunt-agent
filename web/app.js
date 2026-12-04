@@ -728,7 +728,7 @@ async function act(el, ev, name, extra = {}) {
   } catch (e) {
     toast(e.message, true);
   } finally {
-    if (btn && btn.isConnected && btn.tagName === 'BUTTON') { btn.disabled = false; if (was) btn.textContent = was; }
+    if (btn && btn.isConnected && btn.tagName === 'BUTTON') { btn.disabled = false; if (was && btn.textContent !== was) btn.textContent = was; }
   }
 }
 document.addEventListener('click', ev => {
