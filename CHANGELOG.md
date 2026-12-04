@@ -2,6 +2,23 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.19
+
+- **Today names what is next.** A card above the list shows the nearest conversation of the
+  coming week (or, with none booked, the first reply waiting) with its one button. The list
+  below keeps every row.
+- **A role's page in tabs.** Why it fits, CV and letter, Check, Posting and History are shown
+  one at a time under the heading, each with how far it is. A role that is ready opens on what
+  gets sent. People, mail and your notes stay beside every tab.
+- **Radar is part of Roles.** One menu entry, with tabs: Fresh now, All roles, Board, Sources,
+  Employers, Titles. Old links to Radar open the same tabs.
+- **Replies and Interviews use the full width.** "Paste a message" and "Add a conversation"
+  open from a button, as on People and Leads.
+- **Career path as a ladder.** Each step of a path is on its own line with its pay at the
+  right, so pay is no longer broken across lines in a narrow card.
+- **A colour of your own.** Settings, The app, How it looks has a Colour row: Blue, Green,
+  Plum or Slate, in light and dark. Green, amber and red keep their meaning.
+
 ## 26.12.18
 
 - **Light or dark from any page.** A button beside the bell in the top bar switches between
