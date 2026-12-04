@@ -447,7 +447,7 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 
 /* Blocks: an open page. No grey ground and no boxes; a line between blocks. What carries a colour of its own, floats, or is a form to fill keeps its box. */
 :root[data-page=open]{--bg:var(--surface)}
-:root[data-page=open] .page .card:not([style*="border-color"]):not(.rolehead):not(form):not(.empty):not(summary):not([id^="add"]){border-color:transparent;border-top-color:var(--line);border-radius:0;background:transparent}
+:root[data-page=open] .page .card:not([style*="border-color"]):not(.rolehead):not(form):not(.empty):not(summary):not([id^="add"]):not(.nextup){border-color:transparent;border-top-color:var(--line);border-radius:0;background:transparent}
 :root[data-page=open] .page .body>.card:first-child:not([style*="border-color"]):not(.rolehead){border-top-color:transparent}
 :root[data-page=open] .tbl th{background:var(--bg);border-bottom:1.5px solid var(--ink2);border-radius:0}
 :root[data-page=open] .top{border-bottom-color:var(--line2)}
@@ -463,3 +463,17 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 .ladder i{width:9px;height:9px;border-radius:50%;background:var(--accent)}.ladder i.now{background:var(--muted)}
 .ladder b{white-space:nowrap}.ladder .eb{white-space:nowrap}
 .tabs .tabbtn{align-self:center;margin-bottom:6px}
+/* Today: the one thing to see first. */
+.card.nextup{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);padding:12px 16px}
+.daytile{flex:none;width:48px;padding:5px 0;border-radius:9px;background:var(--accent-soft);color:var(--accent);text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;line-height:1.25}
+.daytile b{display:block;font-size:19px;letter-spacing:0}
+
+/* The person's own colour for buttons, links and the entry they are on. Blue is what the first lines of this file say. */
+:root[data-accent=green],:root[data-accent=green] .sheet{--accent:#0F6B4F;--accent-soft:#DDF0E8;--accent-solid:#0F6B4F;--accent-solid-hover:#0B5740;--ask-hover:#C9E6DA;--row-sel:#EEF7F3;--row-cur:#F3F9F6}
+:root[data-accent=plum],:root[data-accent=plum] .sheet{--accent:#7A2E8E;--accent-soft:#F1E4F5;--accent-solid:#7A2E8E;--accent-solid-hover:#652377;--ask-hover:#E6D2EC;--row-sel:#F8F0FA;--row-cur:#FAF4FC}
+:root[data-accent=slate],:root[data-accent=slate] .sheet{--accent:#3B5378;--accent-soft:#E3E9F2;--accent-solid:#3B5378;--accent-solid-hover:#2F4463;--ask-hover:#D3DCE9;--row-sel:#F0F3F8;--row-cur:#F5F7FA}
+:root[data-theme=dark][data-accent=green]{--accent:#6FD3A8;--accent-soft:#16382D;--accent-solid:#0F7A58;--accent-solid-hover:#10805C;--ask-hover:#1E4A3B;--row-sel:#172F28;--row-cur:#152A24}
+:root[data-theme=dark][data-accent=plum]{--accent:#D9A3EA;--accent-soft:#3A2145;--accent-solid:#8A3BA0;--accent-solid-hover:#9A48B1;--ask-hover:#4A2B58;--row-sel:#2B1F36;--row-cur:#271C30}
+:root[data-theme=dark][data-accent=slate]{--accent:#A9BDD9;--accent-soft:#253246;--accent-solid:#48628C;--accent-solid-hover:#5470A0;--ask-hover:#2F3F58;--row-sel:#1F2838;--row-cur:#1C2432}
+@media(prefers-color-scheme:dark){:root[data-theme=system][data-accent=green]{--accent:#6FD3A8;--accent-soft:#16382D;--accent-solid:#0F7A58;--accent-solid-hover:#10805C;--ask-hover:#1E4A3B;--row-sel:#172F28;--row-cur:#152A24}:root[data-theme=system][data-accent=plum]{--accent:#D9A3EA;--accent-soft:#3A2145;--accent-solid:#8A3BA0;--accent-solid-hover:#9A48B1;--ask-hover:#4A2B58;--row-sel:#2B1F36;--row-cur:#271C30}:root[data-theme=system][data-accent=slate]{--accent:#A9BDD9;--accent-soft:#253246;--accent-solid:#48628C;--accent-solid-hover:#5470A0;--ask-hover:#2F3F58;--row-sel:#1F2838;--row-cur:#1C2432}}
+.pilot .stop.go,.pilot a.pl{color:color-mix(in srgb,var(--accent) 45%,#fff)}

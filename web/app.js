@@ -437,6 +437,7 @@ export function applyTheme(t, look) {
   const ds = document.documentElement.dataset;
   if (t && ds.theme !== t) ds.theme = t;
   for (const k of ['menu', 'rows', 'page']) if (look?.[k] && ds[k] !== look[k]) ds[k] = look[k];
+  if (look?.colour && ds.accent !== look.colour) ds.accent = look.colour;
   const m = document.getElementById('lookmenu');
   if (m && t && m.dataset.shows !== t) { m.dataset.shows = t; m.innerHTML = piece(lookInner(t)); }
 }

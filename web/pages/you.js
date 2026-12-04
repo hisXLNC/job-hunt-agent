@@ -58,6 +58,7 @@ const SETTINGS = [
   ['app', 'theme', '', 'Menu: light or dark', 'menu sidebar side bar light dark colour look'],
   ['app', 'theme', '', 'Lists: roomy or compact', 'compact dense density rows tight roomy spacing more rows list'],
   ['app', 'theme', '', 'Blocks: boxes or an open page', 'boxes cards open page white flat lines look'],
+  ['app', 'theme', '', 'Colour: blue, green, plum or slate', 'colour color accent blue green plum purple slate grey buttons links look'],
   ['app', 'copies', '', 'Saved copies: restore one', 'backup backups copy copies restore put back recover undo lost'],
   ['app', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
   ['app', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
@@ -575,6 +576,7 @@ const THEMES = [['light', 'Light', 'Light pages, as Job Hunt has always looked.'
 const LOOKS = [
   ['menu', 'Menu', 'The menu on the left: in the page\'s own colours, or dark as it used to be.', [['light', 'Light', 'The menu takes the page\'s colours, so the work in the middle stands out.'], ['dark', 'Dark', 'The dark menu Job Hunt had before.']]],
   ['rows', 'Lists', 'How much room each row takes. Compact shows more rows without scrolling.', [['roomy', 'Roomy', 'Rows as they have always been.'], ['compact', 'Compact', 'Tighter rows, smaller buttons and a narrower menu.']]],
+  ['colour', 'Colour', 'The colour of buttons, links and the entry you are on. Green, amber and red keep their meaning in every colour.', [['blue', 'Blue', 'The blue Job Hunt has always had.'], ['green', 'Green', 'Deep green buttons and links.'], ['plum', 'Plum', 'Plum buttons and links.'], ['slate', 'Slate', 'Quiet slate blue buttons and links.']]],
   ['page', 'Blocks', 'Each block in its own box, or one open page with a thin line between blocks.', [['boxes', 'Boxes', 'Every block in its own rounded box.'], ['open', 'Open page', 'One open page; blocks are separated by a line.']]],
 ];
 function looks() {

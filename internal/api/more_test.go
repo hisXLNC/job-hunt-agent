@@ -24,11 +24,20 @@ func TestThemeIsSetBeforeThePageDraws(t *testing.T) {
 		t.Fatalf("choosing dark: %d", got)
 	}
 	// The looks: the menu is light unless the person says otherwise; each is changed alone and strictly.
-	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.menu = "light"`) || !strings.Contains(body, `dataset.rows = "roomy"`) || !strings.Contains(body, `dataset.page = "boxes"`) {
+	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.menu = "light"`) || !strings.Contains(body, `dataset.rows = "roomy"`) || !strings.Contains(body, `dataset.page = "boxes"`) || !strings.Contains(body, `dataset.accent = "blue"`) {
 		t.Errorf("the looks to begin with: %s", body)
 	}
 	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"rows":"compact"}`, marker: true}); got.Code != 200 || !strings.Contains(got.Body.String(), `"rows":"compact"`) || !strings.Contains(got.Body.String(), `"theme":"dark"`) {
 		t.Errorf("compact alone, the theme left as it was: %d %s", got.Code, got.Body)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"colour":"plum"}`, marker: true}); got.Code != 200 || !strings.Contains(got.Body.String(), `"colour":"plum"`) || !strings.Contains(got.Body.String(), `"rows":"compact"`) {
+		t.Errorf("plum alone, the rest left as it was: %d %s", got.Code, got.Body)
+	}
+	if body := do(h, call{path: "/theme.js"}).Body.String(); !strings.Contains(body, `dataset.accent = "plum"`) {
+		t.Errorf("the colour is set before the page is drawn: %s", body)
+	}
+	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"menu":"dark","colour":"pink"}`, marker: true}); got.Code != 400 || strings.Contains(do(h, call{path: "/theme.js"}).Body.String(), `dataset.menu = "dark"`) {
+		t.Errorf("a made-up colour must change nothing: %d", got.Code)
 	}
 	if got := do(h, call{method: "PUT", path: "/api/theme", body: `{"page":"\";alert(1);//"}`, marker: true}).Code; got != 400 {
 		t.Errorf("a made-up look: %d", got)
