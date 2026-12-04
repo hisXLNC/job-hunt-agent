@@ -140,6 +140,27 @@ function bulkBar(all) {
     <span class="grow"></span><button class="btn sm ghost" data-act="unpick">Clear ticks</button></div>`;
 }
 
+// The one thing to see first: the next conversation of the coming week, or
+// else the first reply that waits. It repeats an item; the list below keeps it.
+function nextUp(n, cards) {
+  if (!n) return '';
+  const talk = n.kind === 'talk', at = new Date(n.at * 1000), today = new Date();
+  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / 86400000);
+  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const dayWord = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : at.toLocaleDateString('en-GB', { weekday: 'long' });
+  const count = (k, one, many) => { const c = cards.filter(x => x.kind === k).length; return c ? `${c} ${c === 1 ? one : many}` : ''; };
+  const then = [talk ? count('mail', 'reply to answer', 'replies to answer') : '', count('apply', 'ready to send', 'ready to send')].filter(Boolean).join(' · ');
+  const facts = talk ? [n.role, n.sub, n.minutes ? `${n.minutes} minutes` : ''].filter(Boolean).join(' · ') : n.sub;
+  const url = talk && days <= 0 ? safeUrl(n.url) : '';
+  return html`<div class="card nextup"><div class="row wrap" style="gap:14px">
+    ${talk ? html`<div class="daytile" aria-hidden="true">${at.toLocaleDateString('en-GB', { weekday: 'short' })}<b>${at.getDate()}</b></div>` : ''}
+    <div class="grow" style="min-width:240px"><div class="eb" style="color:var(--accent)">Next up · ${talk ? `${dayWord} at ${time}` : 'they are waiting'}</div>
+      <h3 style="margin-top:2px">${n.title}${talk && n.company ? `, ${n.company}` : ''}</h3>
+      <p class="s m" style="margin-top:2px">${facts}${facts && n.why ? ' · ' : ''}${n.why || ''}</p></div>
+    <div class="col" style="gap:5px;align-items:flex-end"><div class="row" style="gap:6px">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}<a class="btn p" href="${talk ? `#/interviews/${n.talk_id}` : `#/replies/${n.mail_id}`}">${talk ? 'Open prep' : 'Read the reply'}</a></div>
+      ${then ? html`<span class="xs m">then: ${then}</span>` : ''}</div></div></div>`;
+}
+
 function question(q, waiting) {
   return html`<div class="card" style="border-color:var(--warn);background:var(--warn-card);padding:9px 14px"><div class="row wrap" style="gap:8px">
     <span class="grow" style="min-width:260px" title="${q.why || ''}"><b>${q.text}</b>${q.why ? html` <span class="xs m">${q.why}</span>` : ''}</span>${waiting ? html`<span class="chip warn">${waiting} more after this</span>` : ''}</div>
@@ -174,6 +195,7 @@ export default {
       ${d.problems?.length ? html`<div class="card" style="border-color:var(--crit);background:var(--crit-card);padding:9px 14px">${d.problems.map(p => html`<p class="s"><b style="color:var(--crit)">Needs attention.</b> ${p.text} <span class="m">· ${rel(p.at)}</span></p>`)}</div>` : ''}
       ${d.question ? question(d.question, d.waiting) : ''}
       ${(d.cv_ideas || []).map(cvIdea)}
+      ${nextUp(d.next, d.cards || [])}
       ${list(d, route)}
       <div class="${d.landing ? 'grid2' : ''}" style="align-items:start">
         ${d.landing ? landing(d.landing) : ''}

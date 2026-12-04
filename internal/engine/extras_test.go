@@ -320,3 +320,23 @@ func TestPostingWordsBeforePreparing(t *testing.T) {
 		t.Fatal("words for a posting never read")
 	}
 }
+
+// Today names the next conversation of the coming week first, and nothing
+// when there is none.
+func TestTodayNamesWhatIsNext(t *testing.T) {
+	e, _ := newEngine(t)
+	if n := e.Today().Next; n != nil {
+		t.Fatalf("nothing is booked, yet Today names %+v", n)
+	}
+	now := e.Now()
+	e.S.AddTalk(store.Talk{Kind: "chat", Title: "Too far off", At: now.AddDate(0, 0, 9).Unix(), Minutes: 30})
+	if n := e.Today().Next; n != nil {
+		t.Fatalf("a conversation nine days off is not next: %+v", n)
+	}
+	e.S.AddTalk(store.Talk{Kind: "interview", Title: "Second", At: now.AddDate(0, 0, 5).Unix(), Minutes: 45})
+	id, _ := e.S.AddTalk(store.Talk{Kind: "interview", Title: "First", At: now.AddDate(0, 0, 4).Unix(), Minutes: 45})
+	n := e.Today().Next
+	if n == nil || n.TalkID != id || n.Kind != "talk" || n.Minutes != 45 {
+		t.Fatalf("the nearest conversation should be next: %+v", n)
+	}
+}

@@ -37,6 +37,8 @@ type Card struct {
 	URL      string `json:"url,omitempty"`
 	Channel  string `json:"channel,omitempty"`
 	Busy     bool   `json:"busy,omitempty"`
+	Minutes  int    `json:"minutes,omitempty"` // how long a conversation is booked for
+	Role     string `json:"role,omitempty"`    // the role a conversation is about
 
 	// At a glance, for the list.
 	Company   string `json:"company,omitempty"`
@@ -89,8 +91,9 @@ type Brief struct {
 	Waiting  int              `json:"waiting"`  // more questions behind this one
 	CVIdeas  []CVIdea         `json:"cv_ideas"` // answers that could go on a CV, waiting for the person
 	Cards    []Card           `json:"cards"`
-	More     int              `json:"more"` // cards not shown
-	Done     []store.Activity `json:"done"` // done while you were away
+	Next     *Card            `json:"next,omitempty"` // the one thing to see first
+	More     int              `json:"more"`           // cards not shown
+	Done     []store.Activity `json:"done"`           // done while you were away
 	Landing  *Landing         `json:"landing,omitempty"`
 	Problems []store.Activity `json:"problems"`
 }
@@ -216,6 +219,7 @@ func (e *Engine) Today() Brief {
 		b.More = len(cards) - show
 		cards = cards[:show]
 	}
+	b.Next = e.nextUp(now, cards)
 	b.Cards = cards
 
 	// Headline figures.
@@ -571,4 +575,28 @@ func mergeRates(in []Rate) []Rate {
 		out = append(out, r)
 	}
 	return out
+}
+
+// nextUp is the one thing shown above Today's list: the next conversation in
+// the coming week, or else the first reply that waits for an answer. It repeats
+// an item; nothing leaves the list for it. Only Job Hunt's own conversations
+// count, never entries of the person's own calendar.
+func (e *Engine) nextUp(now time.Time, cards []Card) *Card {
+	talks, _ := e.S.Talks(now.Add(-time.Hour).Unix(), now.AddDate(0, 0, 7).Unix())
+	if len(talks) > 0 {
+		t := talks[0]
+		why := "Your prep pack is ready."
+		if len(t.Prep) < 5 {
+			why = "No prep pack yet."
+		}
+		return &Card{Kind: "talk", Title: t.Title, Sub: strings.TrimSpace(t.Person), Why: why, TalkID: t.ID, RoleID: t.RoleID, At: t.At,
+			URL: safeURL(t.Link), Company: t.Company, Minutes: t.Minutes, Role: t.Role}
+	}
+	for _, c := range cards {
+		if c.Kind == "mail" {
+			c := c
+			return &c
+		}
+	}
+	return nil
 }
