@@ -306,8 +306,9 @@ const IC = {
   you: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.200 4-6 8-6s7 1.800 8 6"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg>',
 };
-// The menu, in the groups it is shown in. Settings is a tab of You, so the two share one entry.
-const MENU = [['', [['today', 'Today']]], ['Find', [['radar', 'Radar'], ['roles', 'Roles']]], ['Reach out', [['people', 'People'], ['leads', 'Leads'], ['replies', 'Replies']]],
+// The menu, in the groups it is shown in. Settings is a tab of You, so the two share one entry;
+// what used to be Radar (fresh roles, sources, employers, titles) is tabs of Roles.
+const MENU = [['', [['today', 'Today']]], ['Find', [['roles', 'Roles']]], ['Reach out', [['people', 'People'], ['leads', 'Leads'], ['replies', 'Replies']]],
   ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'You and settings']]]];
 const NAV = MENU.flatMap(g => g[1]);
 const PAGES = {
@@ -321,17 +322,27 @@ const PAGES = {
 export const app = { state: null, route: null, page: null, data: null };
 const $app = document.getElementById('app');
 
+// One strip of tabs for everything about finding roles: what is fresh, every
+// role, the board, and what Job Hunt watches. The first and the last three are
+// drawn by pages/radar.js, the two in the middle by pages/roles.js.
+const FIND = [['fresh', 'Fresh now', '#/radar'], ['all', 'All roles', '#/roles'], ['board', 'Board', '#/roles/board'], ['sources', 'Sources', '#/radar?tab=sources'], ['employers', 'Employers', '#/radar?tab=employers'], ['titles', 'Titles', '#/radar?tab=titles']];
+export function findTabs(on, n = {}) {
+  const c = app.state?.counts || {}, count = { fresh: n.fresh ?? c.fresh, all: c.roles, employers: n.employers };
+  return html`<div class="tabs">${FIND.map(([k, v, to]) => html`<a class="${k === on ? 'on' : ''}" href="${to}">${v}${count[k] ? html` <span class="m">${count[k]}</span>` : ''}${k === 'sources' && n.problems ? html` <span class="chip crit" style="margin-left:4px;padding:1px 7px">${n.problems}</span>` : ''}</a>`)}${app.state?.status?.paused && on !== 'fresh' ? html`<span class="grow"></span><a class="tabnote" href="#/radar" title="Turn searching back on under Fresh now">Searching is paused</a>` : ''}</div>`;
+}
+
 function badge(key) {
   const c = app.state?.counts || {};
   const n = { today: c.ready + c.questions, radar: c.fresh, roles: c.roles, people: c.people, replies: c.mail, interviews: c.talks }[key];
   if (!n) return '';
-  const hot = key === 'radar' || key === 'replies';
-  return html`<b class="${hot ? 'hot' : ''}">${n}</b>`;
+  // Roles turns hot while something fresh waits under its first tab.
+  const hot = key === 'replies' || (key === 'roles' && c.fresh > 0);
+  return html`<b class="${hot ? 'hot' : ''}" title="${key === 'roles' && c.fresh ? `${c.fresh} fresh now` : ''}">${n}</b>`;
 }
 
 function frame() {
   const st = app.state, on = app.route.parts[0] || 'today';
-  const active = on === 'roles' || on === 'role' || on === 'employer' ? 'roles' : on === 'settings' ? 'you' : on;
+  const active = on === 'roles' || on === 'role' || on === 'employer' || on === 'radar' ? 'roles' : on === 'settings' ? 'you' : on;
   const cl = st.claude;
   return html`<div class="app"><aside class="side"><a class="logo" href="#/today" style="text-decoration:none"><img src="/logo.svg" alt="" width="28" height="28">Job Hunt</a>
     <nav class="col" style="gap:2px" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => html`<a class="nav ${n[0] === active ? 'on' : ''}" href="#/${n[0]}" title="${n[1]}" ${n[0] === active ? new Safe('aria-current="page"') : ''}>${new Safe(IC[n[0]])}${n[1]}<span id="b-${n[0]}" style="margin-left:auto;display:contents">${badge(n[0])}</span></a>`)}`)}</nav>
@@ -363,7 +374,7 @@ function pilot() {
         ${j.step ? html`<div class="step">${j.step}</div>` : ''}<div class="bar" role="progressbar" aria-label="${j.doing}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${j.percent}"><i style="width:${j.percent}%"></i></div></div>`)}
       ${jobs.length > 3 ? html`<div class="step">and ${jobs.length - 3} more</div>` : ''}${foot}`;
   }
-  if (s.paused) return html`${up}<h6><span class="dot off"></span>Searching is paused${s.paused_until ? html` until ${dayName(s.paused_until)}` : ''}</h6><a href="#/radar" class="pl">Turn it back on in Radar</a>${foot}`;
+  if (s.paused) return html`${up}<h6><span class="dot off"></span>Searching is paused${s.paused_until ? html` until ${dayName(s.paused_until)}` : ''}</h6><a href="#/radar" class="pl">Turn it back on under Roles</a>${foot}`;
   if (s.held) return html`${up}<h6><span class="dot off"></span>Stopped by you</h6>Job Hunt starts by itself again at ${clock(s.held)}. <button class="stop go" data-resume title="Lets Job Hunt carry on now instead of waiting.">Carry on now</button>${foot}`;
   const next = Math.min(s.next_fast || Infinity, s.next_full || Infinity);
   return html`${up}<h6><span class="dot"></span>Watching for you</h6>${s.doing || html`Next check ${isFinite(next) ? soon(next) : 'soon'}.`}${foot}`;

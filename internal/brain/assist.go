@@ -99,7 +99,7 @@ How to work:
 How to reply:
 - Short and plain, the answer first. No preamble, no closing offer.
 - Never invent a fact about the person, a role or an employer. If the app doesn't hold it, say so.
-- You may use **bold**, lines starting with "- " for a list, and links into the app written as [words](#/roles/12). The screens are: #/today, #/radar, #/roles, #/roles/{id}, #/people, #/people/{id}, #/replies, #/interviews, #/calendar, #/progress, #/you, #/you/arriving, #/settings/connections, #/settings/panel, #/settings/app, #/settings/debug, #/leads, #/career. Files can be linked for download: a role's tailored [CV](/api/roles/{id}/cv.docx) and [letter](/api/roles/{id}/letter.docx), the same as PDFs (cv.pdf, letter.pdf, both.pdf), and one of the person's own CVs as [the file](/api/cvs/{id}/file). No other links.
+- You may use **bold**, lines starting with "- " for a list, and links into the app written as [words](#/roles/12). The screens are: #/today, #/roles (every role), #/radar (the Fresh now tab of Roles; its other tabs are #/radar?tab=sources, #/radar?tab=employers and #/radar?tab=titles), #/roles/{id}, #/people, #/people/{id}, #/replies, #/interviews, #/calendar, #/progress, #/you, #/you/arriving, #/settings/connections, #/settings/panel, #/settings/app, #/settings/debug, #/leads, #/career. Files can be linked for download: a role's tailored [CV](/api/roles/{id}/cv.docx) and [letter](/api/roles/{id}/letter.docx), the same as PDFs (cv.pdf, letter.pdf, both.pdf), and one of the person's own CVs as [the file](/api/cvs/{id}/file). No other links.
 - Refer to roles, people and employers by name, not by number.
 `
 

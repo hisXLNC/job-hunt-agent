@@ -24,7 +24,7 @@ function routeCard(r, i, d, chosen, at) {
     <div class="ladder">${[['Now', d.now.pay, 'Where you are', ''], ['In 3 years', r.pay3, r.title3, ''], ['In 5', r.pay5, r.title5, ''], ['In 10', r.pay10, r.title10, ''], ['Ceiling', r.ceiling, r.ceiling_title, 'The top of this path as people usually reach it, and the most it typically pays']].map(([w, p, t, tip], n) => html`<div title="${tip}"><span class="eb">${w}</span><i style="opacity:${n ? 0.4 + n * 0.15 : 1}" class="${n ? '' : 'now'}"></i><span class="s">${t || ''}</span><b>${money(p, cur)}</b></div>`)}</div>
     ${r.gaps.length ? html`<div><div class="eb" style="margin-bottom:4px">What's missing</div>${r.gaps.map(g => html`<div class="s row" style="gap:6px"><span style="color:var(--${g.done ? 'good' : 'warn'})">${g.done ? '✓' : '●'}</span><span style="${g.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${g.gap}</span></div>`)}</div>` : ''}
     <div class="row wrap" style="gap:6px;margin-top:auto">
-      ${r.searching ? html`<span class="btn sm p" title="${r.titles.join(', ')}" aria-disabled="true">Searching these titles</span>` : html`<button class="btn sm" data-act="search" data-route="${i}" data-busy title="Adds ${r.titles.join(', ')} to what Job Hunt searches for. Change them under Radar → Titles.">Search these titles</button>`}
+      ${r.searching ? html`<span class="btn sm p" title="${r.titles.join(', ')}" aria-disabled="true">Searching these titles</span>` : html`<button class="btn sm" data-act="search" data-route="${i}" data-busy title="Adds ${r.titles.join(', ')} to what Job Hunt searches for. Change them under Roles → Titles.">Search these titles</button>`}
       ${i === chosen ? '' : html`<a class="btn sm ghost" href="${with_(at, { plan: i })}">The plan</a>`}
       ${d.path === r.title ? html`<span class="chip good" title="Roles are tagged On path or Off path for this. Change it under You → What you want.">Your path</span>` : html`<button class="btn sm ghost" data-act="mypath" data-title="${r.title}" title="Tags every role Job Hunt reads On path or Off path for ${r.title}, and Claude weighs roles by it.">Make this my path</button>`}</div></div>`;
 }
@@ -111,7 +111,7 @@ export default {
     async search({ d }) {
       const body = d.route !== undefined ? { route: Number(d.route) } : { title: d.title };
       const out = await post('career/search', body);
-      toast(out.added?.length ? `Searching for ${out.added.join(', ')} too. Change them under Radar → Titles.` : 'Already searched for.');
+      toast(out.added?.length ? `Searching for ${out.added.join(', ')} too. Change them under Roles → Titles.` : 'Already searched for.');
     },
   },
 };

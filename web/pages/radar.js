@@ -1,4 +1,4 @@
-import { html, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText } from '../app.js';
+import { html, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText, findTabs } from '../app.js';
 
 const BOARD = { greenhouse: 'Its own board (Greenhouse)', lever: 'Its own board (Lever)', ashby: 'Its own board (Ashby)', smartrecruiters: 'Its own board (SmartRecruiters)', workday: 'Its own board (Workday)', workable: 'Its own board (Workable)', bamboohr: 'Its own board (BambooHR)', recruitee: 'Its own board (Recruitee)', page: 'Its own careers page' };
 
@@ -105,7 +105,7 @@ const TABS = [['fresh', 'Fresh now'], ['sources', 'Sources'], ['employers', 'Emp
 const tried = r => toast(r.found ? `Watching ${r.place.name}: it showed ${r.found} posting${r.found === 1 ? '' : 's'} just now` : `Watching ${r.place.name}, but it ${r.note || 'showed nothing just now'}`);
 
 export default {
-  title: 'Radar',
+  title: 'Roles',
   sub: () => 'What Job Hunt watches, and what just appeared',
   topics: ['roles', 'companies', 'runs', 'status'],
   async load(route) {
@@ -119,6 +119,7 @@ export default {
     const probs = (d.sources || []).filter(bad).length;
     const titles = [...(d.titles.level || []).map(t => [t, 'level']), ...(d.titles.step_up || []).map(t => [t, 'step_up']), ...(d.titles.sideways || []).map(t => [t, 'sideways'])];
     return html`<div class="body">
+      ${findTabs(tab, { fresh: d.fresh?.length, problems: probs, employers: c.following })}
       <div class="card row wrap" style="gap:18px">
         <div><div class="eb">Watching</div><div class="big">${st.sources}</div><div class="xs m">sources</div></div>
         <div class="grow s ink2" style="min-width:300px">${health(d.sources)}
@@ -128,7 +129,6 @@ export default {
       </div>
       ${d.budget?.run_at ? html`<div class="card row wrap" style="gap:10px"><span class="grow s"><b>Budget mode: ${d.budget.waiting} new posting${d.budget.waiting === 1 ? '' : 's'} wait to be read at ${clock(d.budget.run_at)}${d.budget.run_at - Date.now() / 1000 > 86400 ? ` on ${dayName(d.budget.run_at)}` : ''}.</b> <span class="m">A big batch is read at night, when it costs least.</span></span>
         <button class="btn sm p" data-act="budgetrun" data-busy="Starting…" title="Reads them now, against your CV.">Run now</button><button class="btn sm" data-act="budgetcancel" data-confirm="Set these ${d.budget.waiting} postings aside without reading them? Nothing is deleted: they stay under Roles, Set aside, and each can be brought back.">Cancel</button></div>` : ''}
-      <div class="tabs">${TABS.map(([k, v]) => html`<a class="${k === tab ? 'on' : ''}" href="${href('radar', k === 'fresh' ? {} : { tab: k })}">${v}${k === 'fresh' && d.fresh?.length ? html` <span class="m">${d.fresh.length}</span>` : ''}${k === 'sources' && probs ? html` <span class="chip crit" style="margin-left:4px;padding:1px 7px">${probs}</span>` : ''}${k === 'employers' && c.following ? html` <span class="m">${c.following}</span>` : ''}</a>`)}</div>
       ${tab === 'sources' ? (d.srcposts ? sourcePostings(d.srcposts, route) : sourcesCard(d.sources, d.places, route)) : tab === 'employers' ? html`<div class="cols wide"><div class="col" style="gap:14px">
           <div class="card" style="padding:0"><div class="row" style="padding:14px 16px 10px"><h3 class="grow">Employers</h3>
               <a class="chip ${state === 'following' ? 'on' : ''}" href="${with_(route, { state: ''})}">Watching</a>

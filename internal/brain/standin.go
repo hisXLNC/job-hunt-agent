@@ -972,9 +972,9 @@ func standAssist(in AssistInput) AssistStep {
 		return AssistStep{Say: "That needs your OK. Press the button below and it is done."}
 	case strings.Contains(last, "/api/pause"):
 		if strings.Contains(last, "false") {
-			return AssistStep{Say: "Searching is on again. New roles show up on [Radar](#/radar)."}
+			return AssistStep{Say: "Searching is on again. New roles show up under [Roles, Fresh now](#/radar)."}
 		}
-		return AssistStep{Say: "Searching is paused. Start it again from [Radar](#/radar) or ask me."}
+		return AssistStep{Say: "Searching is paused. Start it again under [Roles, Fresh now](#/radar) or ask me."}
 	case strings.Contains(last, "/api/facts"):
 		return AssistStep{Say: "Noted. It is kept under [You](#/you) and used in future applications."}
 	case strings.Contains(last, "/prepare"):

@@ -69,7 +69,7 @@ function list(d, route) {
     </div>
     <div class="under">
       <div class="card"><h4>Hiring posts on LinkedIn</h4><p class="xs m" style="margin-top:3px">Open a search, then press “Send hiring posts to Leads” in the side panel. It keeps the posts that read like someone hiring.</p>
-        ${d.searches?.length ? html`<div class="col s" style="margin-top:10px;gap:6px">${d.searches.map(x => html`<a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer">“hiring” ${x.title}</a>`)}</div>` : html`<p class="s m" style="margin-top:8px">Add the titles you look for under Radar first.</p>`}</div>
+        ${d.searches?.length ? html`<div class="col s" style="margin-top:10px;gap:6px">${d.searches.map(x => html`<a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer">“hiring” ${x.title}</a>`)}</div>` : html`<p class="s m" style="margin-top:8px">Add the titles you look for under Roles, Titles first.</p>`}</div>
     </div></div></div>`;
 }
 

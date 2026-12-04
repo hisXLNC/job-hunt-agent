@@ -2,7 +2,7 @@
 // carries its own title keeps it; these fill in the rest, by the words on the
 // button first and by what it does second.
 const BY_WORDS = {
-  'mute': 'Never show roles from this employer again. Roles already found here are set aside. You can undo it under Radar → Muted.',
+  'mute': 'Never show roles from this employer again. Roles already found here are set aside. You can undo it under Roles → Employers → Muted.',
   'watch': 'Check this employer\'s own careers page all day, so you see new roles there first.',
   'not for me': 'Close this role as not interested. Job Hunt never brings it back, and learns from it.',
   'i applied': 'Mark this role as applied to. Job Hunt then watches for a reply and drafts a follow-up when it is due.',

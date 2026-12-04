@@ -1,4 +1,4 @@
-import { html, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app } from '../app.js';
+import { html, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs } from '../app.js';
 
 // On a wide screen a role opened from the list shows beside it, and the list
 // stays where it was. Narrower, a title opens the role's own page.
@@ -151,7 +151,7 @@ export default {
   view(d, route) {
     const isBoard = route.parts[1] === 'board';
     return html`<div class="body">
-      <div class="tabs"><a class="${isBoard ? '' : 'on'}" href="#/roles">List</a><a class="${isBoard ? 'on' : ''}" href="#/roles/board">Board</a></div>
+      ${findTabs(isBoard ? 'board' : 'all')}
       ${isBoard ? board(d) : d.seeing && wide() ? html`<div class="cols"><div style="min-width:0">${filters(d, route)}${table(d, route)}</div><div style="align-self:stretch">${beside(d.seeing)}</div></div>` : html`${filters(d, route)}${table(d, route)}`}</div>`;
   },
   // Sent here by the "Send to Job Hunt" bookmark (add=link) or by a job link the
