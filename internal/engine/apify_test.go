@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // Saving an Apify token only checks it (free); the person's Test runs the
@@ -34,7 +35,7 @@ func TestApifyTestRunsARealSearch(t *testing.T) {
 		case r.URL.Path == "/v2/actor-runs/run1":
 			io.WriteString(w, `{"data":{"id":"run1","status":"SUCCEEDED","defaultDatasetId":"ds1"}}`)
 		case r.URL.Path == "/v2/datasets/ds1/items":
-			io.WriteString(w, `[{"title":"Tax Technology Manager","link":"https://ca.linkedin.com/jobs/view/4012345678","companyName":"Maple Bank","location":"Toronto, Ontario, Canada","descriptionText":"Own the tax engine.","postedAt":"2026-11-25"}]`)
+			io.WriteString(w, `[{"title":"Tax Technology Manager","link":"https://ca.linkedin.com/jobs/view/4012345678","companyName":"Maple Bank","location":"Toronto, Ontario, Canada","descriptionText":"Own the tax engine.","postedAt":"`+time.Now().AddDate(0, 0, -2).Format("2006-01-02")+`"}]`)
 		default:
 			http.NotFound(w, r)
 		}
