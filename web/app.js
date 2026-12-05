@@ -334,10 +334,10 @@ export function findTabs(on, n = {}) {
 function badge(key) {
   const c = app.state?.counts || {};
   const n = { today: c.ready + c.questions, radar: c.fresh, roles: c.roles, people: c.people, replies: c.mail, interviews: c.talks }[key];
+  // Roles shows how many are fresh, in red, while any wait under its first tab; otherwise how many there are.
+  if (key === 'roles' && c.fresh > 0) return html`<b class="hot" title="${c.fresh} fresh now, ${c.roles || 0} in all">${c.fresh}</b>`;
   if (!n) return '';
-  // Roles turns hot while something fresh waits under its first tab.
-  const hot = key === 'replies' || (key === 'roles' && c.fresh > 0);
-  return html`<b class="${hot ? 'hot' : ''}" title="${key === 'roles' && c.fresh ? `${c.fresh} fresh now` : ''}">${n}</b>`;
+  return html`<b class="${key === 'replies' ? 'hot' : ''}">${n}</b>`;
 }
 
 function frame() {

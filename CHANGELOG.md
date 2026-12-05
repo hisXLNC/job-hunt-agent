@@ -2,6 +2,11 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.20
+
+- **The red number on Roles is the fresh ones.** While fresh roles wait under Fresh now, the
+  menu shows how many, in red. With none, it shows how many roles there are, as before.
+
 ## 26.12.19
 
 - **Today names what is next.** A card above the list shows the nearest conversation of the
