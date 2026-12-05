@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -33,7 +34,17 @@ func runTray(ctx context.Context, stop func(), url, dir string, e *engine.Engine
 		systray.Run(func() {
 			systray.SetIcon(trayIcon)
 			systray.SetTitle("Job Hunt")
-			systray.SetTooltip("Job Hunt is watching for new roles")
+			systray.SetTooltip("Job Hunt is watching for new roles. Click to open it; right-click for the menu.")
+			// A click or a double click on the icon opens the window; the menu is on the
+			// right button. A double click arrives as two clicks, so the second is let go.
+			var lastTap atomic.Int64
+			systray.SetOnTapped(func() {
+				now := time.Now().UnixMilli()
+				if now-lastTap.Swap(now) < 700 {
+					return
+				}
+				go showWindow("")
+			})
 			open := systray.AddMenuItem("Open Job Hunt", "Shows Job Hunt's window")
 			search := systray.AddMenuItem("Search for jobs now", "Starts a full search")
 			inbox := systray.AddMenuItem("Check my inbox now", "Reads new replies from employers")

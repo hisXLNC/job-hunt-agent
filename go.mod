@@ -3,7 +3,7 @@ module jobhunt
 go 1.26.0
 
 require (
-	fyne.io/systray v1.11.0
+	fyne.io/systray v1.12.2
 	github.com/anthropics/anthropic-sdk-go/v2 v2.13.0
 	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e

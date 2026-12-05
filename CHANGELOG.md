@@ -2,6 +2,11 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.21
+
+- **Click the icon by the clock to open Job Hunt.** A click or a double click on the icon opens
+  the window. Its menu (search now, check the inbox, updates, stop) is on the right button.
+
 ## 26.12.20
 
 - **The red number on Roles is the fresh ones.** While fresh roles wait under Fresh now, the
