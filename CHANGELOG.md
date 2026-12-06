@@ -2,6 +2,18 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.27
+
+- **You and Settings are two menu items again.** You holds everything about you: your details,
+  CVs, what Job Hunt knows, answers for forms, Arriving, and what you look for and want (titles,
+  places, what matters, hard limits and pay). Settings holds how Job Hunt works: Searching (job
+  sources, VPN, search times), What it does by itself, Connections and This computer. Old links
+  still land in the right place.
+- **This computer is rows like the rest.** Updates, the data folder, the look, CVs and letters as
+  files, saved copies, Job Hunt Old, what changed and the debugging page are each one row with a
+  summary, opened in place. Rows with nothing to change say Show.
+- Find a setting in Settings also finds what is under You and takes you there.
+
 ## 26.12.26
 
 - **Settings is one place, in five groups.** The menu item is now Settings, with About you, The

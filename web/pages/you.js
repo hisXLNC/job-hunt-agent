@@ -1,14 +1,15 @@
 import { html, api, post, put, del, when, toast, copy, app, rel, exact, ago, with_, applyTheme, listSize, endless, carryOn, changeItems } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
 
-// Settings is one area of five groups with a menu down the side. Arriving
-// opens from About you and Debugging from This computer; each keeps its group
-// marked in the menu. Old addresses (#/you, #/settings/app, …) are sent here
-// by the router in app.js.
-const SECTIONS = [['you', 'About you', 'Name, CVs, what Job Hunt knows, answers for forms'], ['search', 'The search', 'Titles, places, what you want, sources, when'], ['itself', 'What it does by itself', 'How far it goes without asking; letters and follow-ups'], ['connections', 'Connections', 'Claude, inbox, calendar, phone, browser side panel'], ['computer', 'This computer', 'Start-up, look, updates, copies, problems']];
-const PARENT = { arriving: 'you', debug: 'computer' };
-const SUBS = { you: 'Who you are: used in every CV, letter and form', search: 'What Job Hunt looks for, where and when', itself: 'How far Job Hunt goes without asking. You always press Send and Submit.', connections: 'What Job Hunt is linked to', computer: 'How Job Hunt runs here, how it looks and where it keeps things', arriving: 'Closing the gap for a newcomer', debug: 'The record to send with a problem, and what Claude did' };
-export const placeOf = tab => `#/settings/${tab || 'you'}`;
+// Two pages share this file. You (#/you) is everything about the person: their
+// details, CVs, what Job Hunt knows, answers for forms, and what they look for
+// and want; Arriving opens from it (#/you/arriving). Settings (#/settings/…) is
+// how Job Hunt works, in four groups with a menu down the side; Debugging opens
+// from This computer. Old addresses are sent to the right place by app.js.
+const SECTIONS = [['search', 'Searching', 'Job sources, VPN, when it searches, ratings and budget'], ['itself', 'What it does by itself', 'Fit it needs, preparing documents, letters and follow-ups'], ['connections', 'Connections', 'Claude, inbox, calendar, phone, browser side panel'], ['computer', 'This computer', 'Start-up, look, updates, files, copies, problems']];
+const PARENT = { debug: 'computer' };
+const SUBS = { you: 'Who you are and what you want: used in every search, CV, letter and form', search: 'Where Job Hunt looks and when', itself: 'How far Job Hunt goes without asking. You always press Send and Submit.', connections: 'What Job Hunt is linked to', computer: 'How Job Hunt runs here, how it looks and where it keeps things', arriving: 'Closing the gap for a newcomer', debug: 'The record to send with a problem, and what Claude did' };
+export const placeOf = tab => (!tab || tab === 'you' ? '#/you' : tab === 'arriving' ? '#/you/arriving' : `#/settings/${tab}`);
 const lines = s => (s || '').split(/\n|,/).map(x => x.trim()).filter(Boolean);
 // Titles are one per line and may hold a comma: "Director, Tax Technology".
 const titleLines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -20,18 +21,18 @@ const SETTINGS = [
   ['you', 'profile', 'name', 'Your name and how you describe yourself', 'name headline title describe'],
   ['you', 'profile', 'rare', 'The one thing few other applicants have', 'rare strength lead unique'],
   ['you', 'profile', 'city', 'City, country and where you live now', 'city country town location place toronto home live'],
-  ['search', 'profile', 'places', 'Other places to search', 'nearby places area towns cities commute region several more'],
+  ['you', 'profile', 'places', 'Other places to search', 'nearby places area towns cities commute region several more'],
   ['you', 'profile', 'arrive_on', 'Arrival date', 'arrive arrival landing date move moving relocate'],
   ['you', 'profile', 'work_status', 'Allowed to work', 'work permit visa citizen resident status authorization authorisation sponsorship'],
-  ['search', 'profile', 'pay_floor', 'Lowest yearly salary', 'salary pay floor minimum money wage compensation'],
-  ['search', 'profile', 'level', 'Job titles to look for', 'titles search look for level step up sideways roles keywords'],
-  ['search', 'profile', 'domain', 'Words that mark your field', 'field domain words keywords'],
-  ['search', 'profile', 'avoid', 'Never show: titles or employers', 'never show avoid block hide exclude employers mute'],
-  ['search', 'profile', 'wp_remote', 'Ways of working: remote, hybrid, on site', 'remote hybrid onsite on site office work from home'],
-  ['search', 'profile', 'max_age_days', 'Hard limits: age of posting, pay, contract, part-time', 'hard limits old postings age contract part-time internship strict'],
+  ['you', 'profile', 'pay_floor', 'Lowest yearly salary', 'salary pay floor minimum money wage compensation'],
+  ['you', 'profile', 'level', 'Job titles to look for', 'titles search look for level step up sideways roles keywords'],
+  ['you', 'profile', 'domain', 'Words that mark your field', 'field domain words keywords'],
+  ['you', 'profile', 'avoid', 'Never show: titles or employers', 'never show avoid block hide exclude employers mute'],
+  ['you', 'profile', 'wp_remote', 'Ways of working: remote, hybrid, on site', 'remote hybrid onsite on site office work from home'],
+  ['you', 'profile', 'max_age_days', 'Hard limits: age of posting, pay, contract, part-time', 'hard limits old postings age contract part-time internship strict'],
   ['itself', 'profile', 'keep_fit', 'Fit score a role needs, and when documents are written', 'fit score needed threshold tailor automatically strong fits all limit per search most tailored scored'],
-  ['search', 'profile', 'matters', 'What matters to you in a job', 'matters priorities preferences values what i want'],
-  ['search', 'profile', 'seniority', 'What you want: level, permanent or contract, industries, deal-breakers, career path', 'level seniority permanent contract industry industries sector deal-breakers dealbreakers career path on path off path want'],
+  ['you', 'profile', 'matters', 'What matters to you in a job', 'matters priorities preferences values what i want'],
+  ['you', 'profile', 'seniority', 'What you want: level, permanent or contract, industries, deal-breakers, career path', 'level seniority permanent contract industry industries sector deal-breakers dealbreakers career path on path off path want'],
   ['itself', 'profile', 'may_prepare', 'When a strong role appears: write straight away or ask', 'prepare automatically ask before writing tailor auto'],
   ['you', 'cvs', '', 'Your CVs', 'cv resume résumé upload add file word pdf'],
   ['you', 'facts', '', 'What Job Hunt knows about you', 'facts know about me remember forget'],
@@ -71,8 +72,8 @@ const SETTINGS = [
   ['connections', 'bookmark', '', 'Bookmark button and copied job links', 'bookmarklet bookmark clipboard copy link firefox safari without extension'],
   ['computer', 'files', 'dir', 'Folder for your CVs and letters as files', 'files folder documents word pdf tailored show files cv letter'],
   ['computer', 'version', '', 'Version and updates', 'version update upgrade new install automatic auto-update check'],
-  ['computer', 'version', '', 'Your data folder', 'data folder files where stored directory'],
-  ['computer', 'version', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
+  ['computer', 'data', '', 'Your data folder', 'data folder files where stored directory'],
+  ['computer', 'data', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
   ['debug', 'calls', '', 'Claude, lately: calls and cost', 'usage calls cost spent tokens'],
   ['itself', 'profile', 'letter_style', 'Letters and follow-ups: style, how you sign, when to follow up, weekly goal', 'letter letters style sign signature signing follow up chase goal weekly notes a day handwritten'],
@@ -84,7 +85,7 @@ function findSettings(text) {
   if (!want.length) return [];
   return SETTINGS.filter(x => want.every(w => x.hay.includes(w))).slice(0, 8);
 }
-const tabName = k => (SECTIONS.find(t => t[0] === (PARENT[k] || k)) || SECTIONS[0])[1];
+const tabName = k => (k === 'you' || k === 'arriving' ? 'You' : 'Settings, ' + (SECTIONS.find(t => t[0] === (PARENT[k] || k)) || SECTIONS[0])[1]);
 function drawFound(box, text) {
   const hits = findSettings(text);
   box.innerHTML = (hits.length ? html`${hits.map(x => html`<a href="${placeOf(x.tab)}?hl=${x.id}"><b>${x.label}</b> <span class="m">· ${tabName(x.tab)}</span></a>`)}` : html`<div class="s m" style="padding:10px">No setting matches “${text}”.</div>`).s;
@@ -99,7 +100,7 @@ document.addEventListener('keydown', ev => {
 });
 document.addEventListener('click', ev => { if (!ev.target.closest('.setfind')) document.getElementById('setfound')?.setAttribute('hidden', ''); });
 
-// Which group of About you holds a field the settings search points at.
+// Which row holds a profile field the settings search points at.
 const GROUP_OF = { name: 'me', rare: 'me', city: 'me', places: 'where', arrive_on: 'me', work_status: 'me', pay_floor: 'limits', level: 'look', domain: 'look', avoid: 'limits', wp_remote: 'look', max_age_days: 'limits', matters: 'matters', seniority: 'wants', letter_style: 'letters', keep_fit: 'auto', may_prepare: 'auto' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const longDay = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -155,7 +156,7 @@ function profileRows(d, route) {
   const save = html`<div class="row" style="gap:8px;margin-top:4px"><button class="btn sm p">Save</button><a class="btn sm ghost" href="${with_(route, { open: '' })}">Cancel</a></div>`;
   const form = (group, body) => html`<form data-act="saveprofile" data-group="${group}" class="col" style="gap:12px" data-set="profile">${body}${save}</form>`;
   const rows = [
-    ['me', 'You', ['', p.name || 'No name yet'], [p.headline, p.city ? [p.city, p.country].filter(Boolean).join(', ') : 'No city yet', p.arrive_on ? `arriving ${longDay(p.arrive_on)}` : '', `right to work ${p.work_status ? WORK[p.work_status].replace(/^Yes, /, '').toLowerCase() : 'not said yet'}`].filter(Boolean).join(' · '),
+    ['me', 'Name, place and right to work', ['', p.name || 'No name yet'], [p.headline, p.city ? [p.city, p.country].filter(Boolean).join(', ') : 'No city yet', p.arrive_on ? `arriving ${longDay(p.arrive_on)}` : '', `right to work ${p.work_status ? WORK[p.work_status].replace(/^Yes, /, '').toLowerCase() : 'not said yet'}`].filter(Boolean).join(' · '),
       form('me', html`<div class="grid2"><label class="field">Name<input type="text" name="name" value="${p.name}"></label><label class="field">How you describe yourself<input type="text" name="headline" value="${p.headline}"></label></div>
       <label class="field">The one thing few other applicants have <span class="h">Job Hunt leads with this.</span><input type="text" name="rare" value="${p.rare}"></label>
       <div class="grid3"><label class="field">City you want to work in<input type="text" name="city" value="${p.city}"></label><label class="field">Country<input type="text" name="country" value="${p.country}"></label><label class="field">Where you live now<input type="text" name="home" value="${p.home}"></label></div>
@@ -167,8 +168,8 @@ function profileRows(d, route) {
       <div class="grid3"><label class="field">At your level<textarea name="level" rows="4">${(t.level || []).join('\n')}</textarea></label><label class="field">A step up<textarea name="step_up" rows="4">${(t.step_up || []).join('\n')}</textarea></label><label class="field">Sideways<textarea name="sideways" rows="4">${(t.sideways || []).join('\n')}</textarea></label></div>
       <label class="field">Words that mark your field <span class="h">A title with one of these is always read. Comma-separated.</span><input type="text" name="domain" value="${(p.domain || []).join(', ')}"></label>
       <div class="row wrap" style="gap:16px"><span class="s" style="font-weight:600">Ways of working:</span>${['remote', 'hybrid', 'onsite'].map(w => html`<label class="row s" style="gap:5px"><input type="checkbox" name="wp_${w}" ${!p.workplaces?.length || p.workplaces.includes(w) ? 'checked' : ''}> ${w === 'onsite' ? 'On site' : w[0].toUpperCase() + w.slice(1)}</label>`)}</div>`)],
-    ['where', 'Places', ['', plural(1 + near, 'place')], p.city ? `${[p.city, p.country].filter(Boolean).join(', ')}${near ? ` and ${plural(near, 'nearby place')}` : ''}` : 'Your city is set under About you',
-      form('where', html`<p class="xs m">Your own city is set under <a href="#/settings/you?open=me">About you</a>${p.city ? ` (${p.city})` : ''}.</p>
+    ['where', 'Places', ['', plural(1 + near, 'place')], p.city ? `${[p.city, p.country].filter(Boolean).join(', ')}${near ? ` and ${plural(near, 'nearby place')}` : ''}` : 'Your city is set under Your details',
+      form('where', html`<p class="xs m">Your own city is set under <a href="#/you?open=me">Your details</a>${p.city ? ` (${p.city})` : ''}.</p>
       <label class="field">Other places to search <span class="h">${d.area?.length ? html`<details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">${p.city} already includes ${d.area.length} places</summary> ${d.area.join(', ')}.</details> Add any others here, comma-separated. Each is searched for every title.` : 'Other towns you would work in, comma-separated. Each is searched for every title.'}</span><input type="text" name="places" value="${(p.places || []).join(', ')}" placeholder="${d.area?.length ? 'Hamilton, Guelph' : ''}"></label>
       `)],
     ['limits', 'Hard limits and pay', p.max_age_days || hidden.length || p.pay_strict || p.avoid?.length ? ['crit', 'Hard'] : ['', 'No limits'], limits.join(' · '),
@@ -404,13 +405,16 @@ function connRows(d) {
 }
 
 const NOT_SET = ['Off', 'None', 'Not connected', 'Not set up'];
+// A card of rows. Each row is [key, name, [tone, word], summary, form] and opens
+// in place; a sixth element makes it a link to its own page instead, and a
+// seventh names its button when there is nothing to change (Show).
 function folds(title, note, rows, open, route) {
   rows = rows.filter(Boolean);
   if (!rows.length) return '';
-  return html`<div class="card" style="padding:0"><div class="foldtitle"><h4>${title}</h4>${note ? html`<p class="xs m">${note}</p>` : ''}</div>${rows.map(([key, name, [tone, word], sum, body]) => {
-      const on = open === key, unset = NOT_SET.includes(word);
+  return html`<div class="card" style="padding:0"><div class="foldtitle"><h4>${title}</h4>${note ? html`<p class="xs m">${note}</p>` : ''}</div>${rows.map(([key, name, [tone, word], sum, body, to, verb]) => {
+      const on = !to && open === key, unset = NOT_SET.includes(word);
       return html`<div class="fold ${on ? 'open' : ''}">
-        <a class="foldhead" href="${with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm ${unset && !on ? 'p' : ''}">${on ? 'Close' : unset ? 'Set up' : 'Change'}</span></a>
+        <a class="foldhead" href="${to || with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm ${unset && !on ? 'p' : ''}">${to ? 'Open' : on ? 'Close' : unset ? 'Set up' : verb || 'Change'}</span></a>
         ${on ? html`<div class="foldbody">${body}</div>` : ''}</div>`; })}</div>`;
 }
 // The row a found setting lives in, opened when the page is reached through the find box.
@@ -419,20 +423,22 @@ function openOf(route) {
   const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
   if (!hit) return '';
   if (hit.set === 'profile') return GROUP_OF[hit.field] || '';
-  return { talkset: 'owncal', bookmark: 'panel' }[hit.set] || hit.set;
+  return { talkset: 'owncal', bookmark: 'panel', cloud: 'copies' }[hit.set] || hit.set;
+}
+// The You page: one page, no menu.
+function youPage(d, route) {
+  const open = openOf(route), P = profileRows(d, route), country = d.profile.country;
+  return html`<div class="col" style="gap:14px">
+    ${folds('Your details', 'Used in every CV, letter and form. Claude never invents beyond it.', [P.me], open, route)}
+    ${folds('What you are looking for', 'Every title is searched in every place.', [P.look, P.where], open, route)}
+    ${folds('What you want from a job', 'Claude weighs every role by these when it reads it. Hard limits set a role aside without reading it.', [P.wants, P.matters, P.limits], open, route)}
+    ${aboutSide(d, route, html`<div class="card row" style="gap:12px"><div class="grow"><h4>Arriving${country ? ` in ${country}` : ''}</h4><p class="xs m" style="margin-top:3px">Your CV in local form, your experience in their terms, and ready answers to the questions newcomers get.</p></div><a class="btn sm" href="#/you/arriving">Open</a></div>`)}</div>`;
 }
 function group(tab, d, route) {
   const open = openOf(route);
-  if (tab === 'you') {
-    const P = profileRows(d, route), country = d.profile.country;
-    return html`<div class="col" style="gap:14px">${folds('You', 'Used in every CV, letter and form. Claude never invents beyond it.', [P.me], open, route)}
-      ${aboutSide(d, route, html`<div class="card row" style="gap:12px"><div class="grow"><h4>Arriving${country ? ` in ${country}` : ''}</h4><p class="xs m" style="margin-top:3px">Your CV in local form, your experience in their terms, and ready answers to the questions newcomers get.</p></div><a class="btn sm" href="#/settings/arriving">Open</a></div>`)}</div>`;
-  }
   if (tab === 'search') {
-    const P = profileRows(d, route), C = connRows(d);
-    return html`<div class="col" style="gap:14px">${folds('What to look for', '', [P.look, P.where], open, route)}
-      ${folds('What you want from a job', 'Claude weighs every role by these when it reads it. Hard limits set a role aside without reading it.', [P.wants, P.matters, P.limits], open, route)}
-      ${folds('Where it looks', html`How each source is doing is under <a href="#/radar?tab=sources">Roles → Sources</a>.`, [C.sources, C.vpn], open, route)}
+    const C = connRows(d);
+    return html`<div class="col" style="gap:14px">${folds('Where it looks', html`What it looks for (titles, places, limits) is under <a href="#/you">You</a>. How each source is doing is under <a href="#/radar?tab=sources">Roles → Sources</a>.`, [C.sources, C.vpn], open, route)}
       ${folds('When it searches', '', [C.schedule, C.tidy], open, route)}</div>`;
   }
   if (tab === 'itself') {
@@ -450,12 +456,12 @@ function group(tab, d, route) {
       ${folds('Browser side panel', 'Fills application forms in your browser. You press Submit; it never does.', [C.panel], open, route)}</div>`;
   }
   if (tab === 'computer') {
-    const C = connRows(d);
-    return html`<div class="col" style="gap:14px">${folds('Running', '', [C.desk], open, route)}
-      ${theApp(d, route)}
-      <div class="card row" style="gap:12px"><div class="grow"><h4>If something goes wrong</h4><p class="xs m" style="margin-top:3px">The record to send with a problem, recent problems, what Claude was used for, and changes Job Hunt made to your settings.</p></div><a class="btn sm" href="#/settings/debug">Open</a></div></div>`;
+    const C = connRows(d), R = computerRows(d, route);
+    return html`<div class="col" style="gap:14px">${folds('Running here', '', [C.desk, R.version, R.data], open, route)}
+      ${folds('Look', 'Remembered on this computer.', [R.theme], open, route)}
+      ${folds('Your files', 'Everything stays on this computer unless you choose a cloud folder.', [R.files, R.copies, R.old], open, route)}
+      ${folds('Help', '', [R.history, R.debug], open, route)}</div>`;
   }
-  if (tab === 'arriving') return html`<p class="s"><a href="#/settings/you">← About you</a></p>${arriving(d)}`;
   if (tab === 'debug') return html`<p class="s"><a href="#/settings/computer">← This computer</a></p>${debugging(d)}`;
   return '';
 }
@@ -644,7 +650,7 @@ const LOOKS = [
 ];
 function looks() {
   const cur = app.state.theme || 'light';
-  return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4>How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer. Fit colours mean the same in both: green from 80, amber from 60, red below.</p></div>
+  return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4 class="cardname">How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer. Fit colours mean the same in both: green from 80, amber from 60, red below.</p></div>
     <div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>
     ${LOOKS.map(([key, name, about, opts]) => html`<div class="row wrap" style="gap:12px;flex-basis:100%;border-top:1px solid var(--line2);padding-top:10px"><div class="grow" style="min-width:200px"><b class="s">${name}</b><p class="xs m" style="margin-top:2px">${about}</p></div>
       <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
@@ -656,7 +662,7 @@ const bytes = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1
 function copies(b, route, pick) {
   if (!b) return '';
   const all = b.copies || [], shown = all, st = b.staged;
-  return html`<div class="card col" style="gap:10px;padding-bottom:14px" data-set="copies"><div class="row"><div class="grow"><h4>Saved copies</h4><p class="xs m" style="margin-top:3px">A copy of all your data is saved every day and the newest ${b.keep} are kept.</p></div>
+  return html`<div class="card col" style="gap:10px;padding-bottom:14px" data-set="copies"><div class="row"><div class="grow"><h4 class="cardname">Saved copies</h4><p class="xs m" style="margin-top:3px">A copy of all your data is saved every day and the newest ${b.keep} are kept.</p></div>
       <button class="btn sm" data-act="backup" title="Saves a copy of all your data now, as today's copy.">Save a copy now</button></div>
     ${st ? html`<div class="s" style="background:var(--warn-soft);padding:10px 12px;border-radius:8px"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
         <div class="row wrap" style="margin-top:8px;gap:8px">${b.can_restart ? html`<button class="btn sm p" data-act="restart" data-confirm="Restart Job Hunt now? It stops for a few seconds, puts the copy back and comes back by itself.">Restart Job Hunt now</button>` : html`<span class="xs"><b>Stop Job Hunt</b> with the button above, then start it again from the Start menu.</span>`}<button class="btn sm" data-act="cancelrestore" title="Forgets the copy that was waiting. Your data stays as it is.">Don't put it back</button></div></div>` : ''}
@@ -684,7 +690,7 @@ function copies(b, route, pick) {
 function filesCard(fl) {
   if (!fl) return '';
   const shown = fl.folders.slice(0, listSize('files'));
-  return html`<div class="card col" style="gap:10px" data-set="files"><div class="row"><div class="grow"><h4>Your CVs and letters as files</h4><p class="xs m" style="margin-top:3px">Each CV and letter Job Hunt writes is also saved as Word and PDF, in a folder of its own for each role.</p></div>${fl.dir ? html`<button class="btn sm" data-act="showfiles" data-folder="">Show files</button>` : ''}</div>
+  return html`<div class="card col" style="gap:10px" data-set="files"><div class="row"><div class="grow"><h4 class="cardname">Your CVs and letters as files</h4><p class="xs m" style="margin-top:3px">Each CV and letter Job Hunt writes is also saved as Word and PDF, in a folder of its own for each role.</p></div>${fl.dir ? html`<button class="btn sm" data-act="showfiles" data-folder="">Show files</button>` : ''}</div>
     <form data-act="savefiles" class="col" style="gap:8px">
       <label class="row s" style="font-weight:500"><input type="checkbox" name="on" ${fl.off ? '' : 'checked'}> Keep every CV and letter in a folder</label>
       <label class="field">Folder <span class="h">The whole path. Leave empty for ${fl.default || 'Documents'}.</span><input type="text" name="dir" value="${fl.custom ? fl.dir : ''}" placeholder="${fl.default}" autocomplete="off" spellcheck="false"></label>
@@ -693,25 +699,37 @@ function filesCard(fl) {
       : html`<p class="xs m">${fl.off ? 'Off.' : 'No files yet. They appear as roles are prepared.'}</p>`}</div>`;
 }
 
-function theApp(d, route) {
-  const st = app.state;
-  return html`<div class="grid2" style="align-items:start"><div class="col" style="gap:14px">
-    <div class="card col" style="gap:8px" data-set="version"><div class="row"><h3 class="grow">Job Hunt ${d.version}</h3><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div>
+// This computer's rows, by key: updates, the data folder, the look, files,
+// saved copies, Job Hunt Old, what changed and the debugging page.
+function computerRows(d, route) {
+  const st = app.state, lk = st.look || {}, b = d.backups, fl = d.files, o = d.old?.old;
+  const word = (key, i) => { const L = LOOKS[i]; return (L[3].find(x => x[0] === (lk[key] || L[3][0][0])) || L[3][0])[1]; };
+  const theme = (THEMES.find(x => x[0] === (st.theme || 'light')) || THEMES[0])[1];
+  const notes = h => h.text.split('\n').filter(l => l.trim()).map(l => html`<li>${l.replace(/^[-*]\s+/, '').replace(/\*\*/g, '')}</li>`);
+  const version = html`<div class="col" style="gap:10px" data-set="version">
       ${d.update ? html`<div class="s" style="background:var(--accent-soft);padding:9px 11px;border-radius:8px"><div class="row"><b class="grow">Version ${d.update.version} is ready.</b>${st.can_install ? html`<button class="btn sm p" data-update title="Downloads it, checks it is the file that was published, installs it and starts Job Hunt again. About a minute. Your data stays.">Install now</button>` : html`<a class="btn sm p" href="${d.update.url}">Download the installer</a>`}</div>
         ${st.can_install ? '' : html`<p class="xs m" style="margin-top:4px">This copy wasn't put here by the installer, so it can't replace itself. Run the installer; your data stays.</p>`}
         ${d.update.notes ? html`<details style="margin-top:6px"><summary class="xs">What changes</summary><div class="news xs" style="margin-top:4px"><ul style="margin:0 0 0 18px;display:grid;gap:5px">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
-        : html`<p class="s m">This is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
+        : html`<p class="s m">Job Hunt ${d.version} is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
       <label class="row s" style="gap:8px;cursor:pointer"><input type="checkbox" data-on="change" data-act="autoupdate" ${st.auto_update ? 'checked' : ''} style="width:15px;height:15px"><span><b>Install new versions by themselves</b> <span class="m">Job Hunt looks every few hours, installs when it isn't in the middle of something, and tells you what changed.</span></span></label>
-      <p class="s m">Everything is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:7px;word-break:break-all">${d.dir}</code>
+      <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
+  const data = html`<div class="col" style="gap:10px" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:7px;word-break:break-all">${d.dir}</code>
       <p class="s m">Job Hunt keeps searching while its window is closed; start it again from the Start menu to bring the window back.</p>
-      <div class="row"><span class="grow"></span><button class="btn danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>
-    ${looks()}${copies(d.backups, route, d.files?.pick)}
-  </div><div class="col" style="gap:14px">
-    ${filesCard(d.files)}
-    ${d.history?.length ? html`<div class="card col" style="gap:6px"><h4>What changed in each version</h4>${d.history.slice(0, 3).map(h => html`<details ${h.version === d.version ? 'open' : ''}><summary class="s">${h.version}${h.version === d.version ? ' · this one' : ''}</summary><div class="news" style="margin-top:6px"><ul>${h.text.split('\n').filter(l => l.trim()).map(l => html`<li>${l.replace(/^[-*]\s+/, '').replace(/\*\*/g, '')}</li>`)}</ul></div></details>`)}
-      ${d.history.length > 3 ? html`<details><summary class="s">Earlier versions (${d.history.length - 3})</summary>${d.history.slice(3).map(h => html`<div class="news" style="margin-top:8px"><h4>${h.version}</h4><ul>${h.text.split('\n').filter(l => l.trim()).map(l => html`<li>${l.replace(/^[-*]\s+/, '').replace(/\*\*/g, '')}</li>`)}</ul></div>`)}</details>` : ''}</div>` : ''}
-    ${d.old ? oldCard(d.old, false) : ''}
-  </div></div>`;
+      <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button><span class="grow"></span><button class="btn sm danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>`;
+  const history = d.history?.length ? html`<div class="col" style="gap:6px">${d.history.slice(0, 3).map(h => html`<details ${h.version === d.version ? 'open' : ''}><summary class="s">${h.version}${h.version === d.version ? ' · this one' : ''}</summary><div class="news" style="margin-top:6px"><ul>${notes(h)}</ul></div></details>`)}
+      ${d.history.length > 3 ? html`<details><summary class="s">Earlier versions (${d.history.length - 3})</summary>${d.history.slice(3).map(h => html`<div class="news" style="margin-top:8px"><h4>${h.version}</h4><ul>${notes(h)}</ul></div>`)}</details>` : ''}</div>` : '';
+  const n = b?.copies?.length || 0;
+  const rows = [
+    ['version', 'Updates', d.update ? ['warn', 'New version'] : ['good', 'Up to date'], [`Job Hunt ${d.version}`, d.update ? `${d.update.version} is ready` : '', st.auto_update ? 'installs new versions by itself' : 'you install new versions'].filter(Boolean).join(' · '), version],
+    ['data', 'Data folder', ['good', 'Running'], `Kept in ${d.dir} · stop Job Hunt here`, data, '', 'Show'],
+    ['theme', 'Light or dark, colour, lists', ['', theme], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
+    fl && ['files', 'CVs and letters as files', fl.off ? ['', 'Off'] : ['good', 'On'], fl.off ? 'Each CV and letter can also be saved as Word and PDF, in a folder for each role' : `Word and PDF, a folder for each role, in ${fl.dir || fl.default || 'Documents'}`, filesCard(fl)],
+    b && ['copies', 'Saved copies of your data', b.staged ? ['warn', 'Waiting'] : n ? ['good', plural(n, 'copy', 'copies')] : ['', 'None yet'], [b.staged ? 'A copy is waiting to be put back' : 'A copy every day', `the newest ${b.keep} kept`, `in ${b.dir}`].join(' · '), copies(b, route, fl?.pick)],
+    d.old && ['old', 'Job Hunt Old', o?.last ? ['good', 'Brought over'] : ['', o?.found ? 'Found' : 'Not found'], 'Bring over what the old app knew: roles you applied to or prepared, CVs, people and what to look for', oldCard(d.old, false)],
+    history && ['history', 'What changed in each version', ['', d.version], 'The newest changes first', history, '', 'Show'],
+    ['debug', 'Problems and the debugging record', ['', 'Record'], 'The record to send with a problem, recent problems, what Claude was used for, and changes Job Hunt made to your settings', '', '#/settings/debug'],
+  ].filter(Boolean);
+  return Object.fromEntries(rows.map(r => [r[0], r]));
 }
 
 // Debugging: the record to copy when reporting a problem, recent problems,
@@ -731,28 +749,32 @@ function debugging(d) {
 }
 
 export default {
-  title: () => 'Settings',
-  sub: (d, route) => SUBS[route.parts[1]] || SUBS.you,
+  title: (d, route) => (route.parts[0] === 'you' ? 'You' : 'Settings'),
+  sub: (d, route) => (route.parts[0] === 'you' ? SUBS[route.parts[1] === 'arriving' ? 'arriving' : 'you'] : SUBS[route.parts[1]] || SUBS.search),
   topics: ['you', 'profile', 'connections', 'app'],
   load(route) {
-    const tab = route.parts[1] || 'you';
+    const tab = route.parts[0] === 'you' ? (route.parts[1] === 'arriving' ? 'arriving' : 'you') : route.parts[1] || 'search';
     const conn = () => Promise.all([api('connections'), api('phoneaccess').catch(() => null), api('owncal').catch(() => null), api('google').catch(() => null), api('searchset').catch(() => null)]).then(([c, pa, oc, g, ss]) => ({ ...c, phoneaccess: pa, owncal: oc, google: g, searchset: ss }));
     const you = () => route.q.cv ? Promise.all([api('you'), api(`cvs/${route.q.cv}/look`).catch(() => null)]).then(([y, k]) => ({ ...y, cvlook: k })) : api('you');
     const theapp = () => Promise.all([api('app'), api('import/old').catch(() => null), api('changes').catch(() => []), api('backups').catch(() => null), api('files').catch(() => null)]).then(([a, o, h, b, fl]) => ({ ...a, old: o, history: h, backups: b, files: fl }));
     switch (tab) {
+      case 'you': case 'itself': return you();
       case 'arriving': return api('arriving');
       case 'debug': return Promise.all([api('app'), api('debug').catch(() => null)]).then(([a, g]) => ({ ...a, debug: g }));
-      case 'connections': return conn();
-      case 'search': return Promise.all([conn(), you()]).then(([c, y]) => ({ ...c, ...y }));
       case 'computer': return Promise.all([conn(), theapp()]).then(([c, a]) => ({ ...c, ...a }));
     }
-    return you();
+    return conn();
   },
   view(d, route) {
+    if (route.parts[0] === 'you') {
+      const body = route.parts[1] === 'arriving' ? html`<p class="s"><a href="#/you">← You</a></p>${arriving(d)}` : youPage(d, route);
+      return html`<div class="body"><div class="youpage">${body}</div></div>`;
+    }
     const find = html`<div class="setfind"><input type="text" id="setfind" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" title="Type what you are looking for, such as dark, salary, backup or phone. Enter opens the first match."><div class="found" id="setfound" hidden></div></div>`;
-    const tab = route.parts[1] || 'you', mark = PARENT[tab] || tab;
+    const tab = route.parts[1] || 'search', mark = PARENT[tab] || tab;
     return html`<div class="body"><div class="setwrap"><nav class="setmenu" aria-label="Settings">${find}
-      ${SECTIONS.map(([k, v, w]) => html`<a class="${k === mark ? 'on' : ''}" href="#/settings/${k}" ${k === mark ? 'aria-current="page"' : ''}><b>${v}</b><span class="xs m">${w}</span></a>`)}</nav>
+      ${SECTIONS.map(([k, v, w]) => html`<a class="${k === mark ? 'on' : ''}" href="#/settings/${k}" ${k === mark ? 'aria-current="page"' : ''}><b>${v}</b><span class="xs m">${w}</span></a>`)}
+      <a class="setyou" href="#/you"><b>About you</b><span class="xs m">Your details, CVs and what you want are under You</span></a></nav>
       <div class="setbody">${group(tab, d, route)}</div></div></div>`;
   },
   // A setting found through the search box is brought into view and marked, once.
@@ -865,7 +887,7 @@ export default {
     delanswer: ({ d }) => del(`answers/${d.id}`),
     build: () => post('arriving').then(() => toast('Writing your arrival pack. About a minute.')),
     toggle: ({ d }) => post('arriving/change', { index: +d.i, off: !!d.off }),
-    apply: () => post('arriving/apply').then(() => toast('A copy of your CV in local form was added under Settings, About you')),
+    apply: () => post('arriving/apply').then(() => toast('A copy of your CV in local form was added under You, Your CVs')),
     async savellm({ f }) {
       if (!f.engine) throw new Error('Choose how to reach Claude.');
       await put('llm', { engine: f.engine, key: f.key || '', model: f.model, daily_limit: +f.daily_limit || 0, score_model: f.score_model || '', write_model: f.write_model || '', effort: f.effort || '', grouped: !!f.grouped });

@@ -21,7 +21,7 @@ import (
 type CVSet struct {
 	Titles      []string `json:"titles"`
 	Keywords    []string `json:"keywords"`
-	LetterStyle string   `json:"letter_style"` // "" = the style under About you
+	LetterStyle string   `json:"letter_style"` // "" = the style under Settings, What it does by itself
 }
 
 func cvSetKey(id int64) string { return fmt.Sprintf("cvset:%d", id) }

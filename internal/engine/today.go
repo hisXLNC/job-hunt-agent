@@ -417,8 +417,8 @@ func (e *Engine) landing(p store.Profile, now time.Time, know int) *Landing {
 			l.Done++
 		}
 	}
-	add("Say whether you can work in "+firstOf(p.Country, "the country")+" on arrival", p.WorkStatus != "", "Recruiters ask this first; Job Hunt puts the answer where they look.", "#/settings/you?open=me")
-	add("Put your CV in "+country+" form", hasArr && arr.Applied != 0, "Local spelling, amounts they recognise, a line on employers they won't know.", "#/settings/arriving")
+	add("Say whether you can work in "+firstOf(p.Country, "the country")+" on arrival", p.WorkStatus != "", "Recruiters ask this first; Job Hunt puts the answer where they look.", "#/you?open=me")
+	add("Put your CV in "+country+" form", hasArr && arr.Applied != 0, "Local spelling, amounts they recognise, a line on employers they won't know.", "#/you/arriving")
 	add("Write to ten people before you land", notes >= 10, fmt.Sprintf("%d written so far. Newcomers get hired through conversations.", notes), "#/people")
 	add("Have five people who know who you are", know >= 5, fmt.Sprintf("%d so far: they answered or you have spoken.", know), "#/people")
 	add("Send your first ten applications", applied >= 10, fmt.Sprintf("%d sent.", applied), "#/roles")

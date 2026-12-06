@@ -125,9 +125,9 @@ func TestAssistantWaitsForTheButtonOnTheseCalls(t *testing.T) {
 // for the assistant from the call that fills it.
 func TestSettingsScreensRead(t *testing.T) {
 	for page, want := range map[string]string{
-		"#/settings/you": "/api/you", "#/settings/search?open=vpn": "/api/you", "#/settings/itself": "/api/you",
-		"#/settings/connections?open=claude": "/api/connections", "#/settings/computer": "/api/app", "#/settings/arriving": "/api/arriving",
-		"#/settings/debug": "/api/debug", "#/you": "/api/you", "#/settings/app": "/api/app", "#/settings/panel": "/api/connections",
+		"#/you": "/api/you", "#/settings/search?open=vpn": "/api/connections", "#/settings": "/api/connections", "#/settings/itself": "/api/you", "#/settings/you": "/api/you",
+		"#/settings/connections?open=claude": "/api/connections", "#/settings/computer": "/api/app", "#/you/arriving": "/api/arriving",
+		"#/settings/debug": "/api/debug", "#/you?open=limits": "/api/you", "#/settings/app": "/api/app", "#/settings/panel": "/api/connections",
 	} {
 		if got := screenCall(page); got != want {
 			t.Errorf("screenCall(%q) = %q, want %q", page, got, want)

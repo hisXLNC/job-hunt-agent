@@ -216,7 +216,7 @@ var tools = []tool{
 	{Method: "POST", Pattern: "/api/notices/read", Class: canDo, Label: "Mark what is under the bell as read", Help: `Body: {} for all, or {"id": one notice's number}.`},
 	{Method: "POST", Pattern: "/api/budget/run", Class: canDo, Label: "Read tonight's batch now"},
 	{Method: "POST", Pattern: "/api/sources/{key}/test", Class: canDo, Label: "Try a job source now", Help: "{key} is the source's id from /api/sources. Asks it once and returns how many postings it showed, or why it failed."},
-	{Method: "PUT", Pattern: "/api/sources/{key}", Class: canDo, Label: "Switch a keyed job source on or off", Help: `Body: {"on": true|false} and/or {"limit": requests a day}. Its key is the person's to paste under Settings, The search, More job sources (#/settings/search?open=sources).`, Show: []string{"on", "limit"}, Only: true},
+	{Method: "PUT", Pattern: "/api/sources/{key}", Class: canDo, Label: "Switch a keyed job source on or off", Help: `Body: {"on": true|false} and/or {"limit": requests a day}. Its key is the person's to paste under Settings, Searching, More job sources (#/settings/search?open=sources).`, Show: []string{"on", "limit"}, Only: true},
 	{Method: "PUT", Pattern: "/api/vpn/{key}", Class: canDo, Label: "Send a source through the VPN, or not", Help: `{key} is a source's id from "vpn" in /api/connections. Body: {"on": true|false}.`, Show: []string{"on"}, Only: true},
 	{Method: "POST", Pattern: "/api/vpn/check", Class: canDo, Label: "Check the VPN server answers"},
 	{Method: "POST", Pattern: "/api/vpn/test", Class: canDo, Label: "Try each source through the VPN", Help: "Returns what each did. Up to a minute and a half."},
@@ -838,7 +838,12 @@ func screenCall(page string) string {
 				return "/api/app"
 			case "debug":
 				return "/api/debug"
+			case "itself", "you":
+				return "/api/you"
 			}
+		}
+		if parts[0] == "settings" { // Searching: sources, VPN, search times
+			return "/api/connections"
 		}
 		return "/api/you"
 	case "leads":

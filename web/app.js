@@ -306,10 +306,10 @@ const IC = {
   you: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.200 4-6 8-6s7 1.800 8 6"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg>',
 };
-// The menu, in the groups it is shown in. Settings is a tab of You, so the two share one entry;
+// The menu, in the groups it is shown in. You is the person; Settings is how Job Hunt works;
 // what used to be Radar (fresh roles, sources, employers, titles) is tabs of Roles.
 const MENU = [['', [['today', 'Today']]], ['Find', [['roles', 'Roles']]], ['Reach out', [['people', 'People'], ['leads', 'Leads'], ['replies', 'Replies']]],
-  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'Settings']]]];
+  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'You'], ['settings', 'Settings']]]];
 const NAV = MENU.flatMap(g => g[1]);
 const PAGES = {
   today: () => import('./pages/today.js'), radar: () => import('./pages/radar.js'), roles: () => import('./pages/roles.js'),
@@ -342,7 +342,7 @@ function badge(key) {
 
 function frame() {
   const st = app.state, on = app.route.parts[0] || 'today';
-  const active = on === 'roles' || on === 'role' || on === 'employer' || on === 'radar' ? 'roles' : on === 'settings' ? 'you' : on;
+  const active = on === 'roles' || on === 'role' || on === 'employer' || on === 'radar' ? 'roles' : on;
   const cl = st.claude;
   return html`<div class="app"><aside class="side"><a class="logo" href="#/today" style="text-decoration:none"><img src="/logo.svg" alt="" width="28" height="28">Job Hunt</a>
     <nav class="col" style="gap:2px" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => html`<a class="nav ${n[0] === active ? 'on' : ''}" href="#/${n[0]}" title="${n[1]}" ${n[0] === active ? new Safe('aria-current="page"') : ''}>${new Safe(IC[n[0]])}${n[1]}<span id="b-${n[0]}" style="margin-left:auto;display:contents">${badge(n[0])}</span></a>`)}`)}</nav>
@@ -396,7 +396,7 @@ const LOOK_IC = {
 const LOOK_NAME = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match Windows']];
 const lookInner = t => html`<summary aria-label="Light or dark" title="Light or dark. Now: ${(LOOK_NAME.find(x => x[0] === t) || LOOK_NAME[0])[1]}.">${new Safe(LOOK_IC[t] || LOOK_IC.light)}</summary><div>
   ${LOOK_NAME.map(([k, v]) => html`<button type="button" data-theme-to="${k}" aria-pressed="${k === t ? 'true' : 'false'}">${new Safe(LOOK_IC[k])}${v}${k === t ? html`<span class="tick">✓</span>` : ''}</button>`)}
-  <span class="mh">More looks</span><a href="#/settings/computer" data-close-menu title="Settings, This computer, Look: the menu's colour, compact lists and an open page.">Menu, lists and blocks</a></div>`;
+  <span class="mh">More looks</span><a href="#/settings/computer?open=theme" data-close-menu title="Settings, This computer, Look: the menu's colour, compact lists and an open page.">Menu, lists and blocks</a></div>`;
 const lookFrame = () => html`<details class="menu look" id="lookmenu">${lookInner(app.state?.theme || 'light')}</details>`;
 const bellFrame = () => html`<div class="bell" id="bell"><button type="button" id="bell-btn" aria-label="Notices" aria-expanded="false" aria-controls="bell-list" title="What Job Hunt told you: fresh roles that fit, replies, new versions and problems. Kept here so nothing is missed.">${new Safe(BELL)}<b id="bell-n" hidden></b></button><div class="bell-list" id="bell-list" role="dialog" aria-label="Notices" hidden></div></div>`;
 function bellCount() {
@@ -678,20 +678,30 @@ function watchSize() {
   sizeWatch.observe(pg);
 }
 
-const ROW_GROUP = { me: 'you', look: 'search', where: 'search', wants: 'search', matters: 'search', limits: 'search', sources: 'search', vpn: 'search', schedule: 'search', tidy: 'search', auto: 'itself', letters: 'itself',
-  claude: 'connections', otherai: 'connections', mail: 'connections', owncal: 'connections', google: 'connections', phone: 'connections', phoneaccess: 'connections', panel: 'connections', desk: 'computer' };
-const MOVED = { '': 'you', connections: 'connections', panel: 'connections', app: 'computer', debug: 'debug', arriving: 'arriving' };
+// Where each row of You and Settings lives, so a link that names one (?open=letters) lands there.
+const ROW_HOME = { me: 'you', look: 'you', where: 'you', wants: 'you', matters: 'you', limits: 'you',
+  sources: 'settings/search', vpn: 'settings/search', schedule: 'settings/search', tidy: 'settings/search', auto: 'settings/itself', letters: 'settings/itself',
+  claude: 'settings/connections', otherai: 'settings/connections', mail: 'settings/connections', owncal: 'settings/connections', google: 'settings/connections', phone: 'settings/connections', phoneaccess: 'settings/connections', panel: 'settings/connections',
+  desk: 'settings/computer', version: 'settings/computer', data: 'settings/computer', theme: 'settings/computer', files: 'settings/computer', copies: 'settings/computer', old: 'settings/computer', history: 'settings/computer' };
+const SET_GROUPS = ['search', 'itself', 'connections', 'computer', 'debug'];
+// The address You or Settings should be at. Addresses from earlier versions
+// (#/settings/you, #/settings/arriving, #/you/app, #/settings/panel, …) still land in the right place.
+function homeOf(route) {
+  const [key, sub = ''] = route.parts;
+  let to = '';
+  if (key === 'you') to = sub === 'arriving' ? 'you/arriving' : { connections: 'settings/connections', panel: 'settings/connections', app: 'settings/computer', debug: 'settings/debug' }[sub] || 'you';
+  else to = sub === 'you' ? 'you' : sub === 'arriving' ? 'you/arriving' : sub === 'panel' ? 'settings/connections' : sub === 'app' ? 'settings/computer' : 'settings/' + (SET_GROUPS.includes(sub) ? sub : 'search');
+  const row = ROW_HOME[route.q.open];
+  return row || to;
+}
 async function navigate() {
   const route = parseHash();
   if (!app.state) { try { app.state = await api('state'); loadedVersion = app.state.version; applyTheme(app.state.theme, app.state.look); whatsNew(); carryBox(); lookedAt = Date.now(); } catch (e) { $app.innerHTML = html`<div class="setup"><div class="card empty"><h3>Job Hunt is not running</h3><p>${e.message}</p></div></div>`.s; return; } }
   let key = route.parts[0] || 'today';
-  // Settings is one area of five groups (#/settings/you, search, itself, connections,
-  // computer); addresses from before the regrouping still land in the right one.
-  let moved = key === 'you' ? MOVED[route.parts[1] || ''] || 'you' : key === 'settings' && ['', 'panel', 'app'].includes(route.parts[1] || '') ? MOVED[route.parts[1] || ''] : '';
-  // A link that names a row (?open=letters) goes to the group that row is in.
-  const row = ROW_GROUP[route.q.open];
-  if ((key === 'you' || key === 'settings') && row && (moved || route.parts[1]) !== row) moved = row;
-  if (moved) { const q = location.hash.split('?')[1] || (route.parts[1] === 'panel' ? 'open=panel' : ''); location.replace(`#/settings/${moved}${q ? '?' + q : ''}`); return; }
+  if (key === 'you' || key === 'settings') {
+    const home = homeOf(route);
+    if (home !== route.parts.join('/')) { const q = location.hash.split('?')[1] || (route.parts[1] === 'panel' ? 'open=panel' : ''); location.replace(`#/${home}${q ? '?' + q : ''}`); return; }
+  }
   if (!app.state.setup_done && key !== 'setup') { location.hash = '#/setup'; return; }
   if (key === 'roles' && route.parts[1] && route.parts[1] !== 'board') key = 'role';
   if (!PAGES[key]) { location.hash = '#/today'; return; }

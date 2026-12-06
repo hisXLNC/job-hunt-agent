@@ -358,7 +358,7 @@ func (e *Engine) LookForNews() error {
 		return errors.New("Searching the web needs your Claude sign-in or an API key.")
 	}
 	if cvs, _ := e.S.CVs(); len(cvs) == 0 {
-		return errors.New("Add your CV under Settings, About you first; the search starts from it.")
+		return errors.New("Add your CV under You first; the search starts from it.")
 	}
 	e.Resume("leads")
 	e.Go("leads", "Looking for employers about to hire", func(ctx context.Context) error { return e.findNews(ctx) })

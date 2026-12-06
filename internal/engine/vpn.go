@@ -219,9 +219,9 @@ func (e *Engine) blockedPlain(id string, err error, why string) string {
 	name, _ := vpnChoice(id)
 	switch {
 	case k.VPN != "" && slices.Contains(k.Through, id):
-		return name + " turns away the VPN server's country too. Choose a WireGuard file for a server in a country it serves (Settings, The search, VPN for blocked sources)"
+		return name + " turns away the VPN server's country too. Choose a WireGuard file for a server in a country it serves (Settings, Searching, VPN for blocked sources)"
 	case k.VPN == "":
-		return strings.TrimSuffix(why, ".") + ". A VPN gets round this: Settings, The search, VPN for blocked sources"
+		return strings.TrimSuffix(why, ".") + ". A VPN gets round this: Settings, Searching, VPN for blocked sources"
 	}
 	return why
 }
@@ -238,7 +238,7 @@ func vpnName(k SourceKeys, id string) string {
 }
 
 func vpnDown(name string, ve *vpn.Error) string {
-	return name + "'s VPN server " + ve.Server + " didn't connect (" + ve.Why + "). Check that the WireGuard file is still listed in your VPN account, or download a new one and choose it again (Settings, The search, VPN for blocked sources)"
+	return name + "'s VPN server " + ve.Server + " didn't connect (" + ve.Why + "). Check that the WireGuard file is still listed in your VPN account, or download a new one and choose it again (Settings, Searching, VPN for blocked sources)"
 }
 
 // CheckVPN opens the tunnel and looks a name up through it, which only

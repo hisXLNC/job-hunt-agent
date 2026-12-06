@@ -196,7 +196,7 @@ function before(d) {
       ${wl?.some(x => x.kind === 'no') ? html`<p class="xs m" style="margin-top:6px">Not in your work: ${wl.filter(x => x.kind === 'no').map(x => x.word).join(', ')}. Left unticked, so they stay out.</p>` : ''}
       ${lack.length ? html`<div class="row wrap" style="gap:8px;margin-top:8px"><span class="xs m grow">${wl && !wl.some(x => x.kind !== 'no') ? 'None of these is in your work, so none is ticked. Tick one only if you have done it.' : wl ? 'Ticked words are worked in where your work shows them, in the posting\'s words.' : 'Ticked words are worked in only where your CV or your facts support them; the rest are left out.'}</span>${wl ? '' : html`<button type="button" class="btn sm" data-act="words" data-busy="Looking…" title="Claude looks through your CVs and facts for each of these words said another way. One request; nothing changes.">Do I show these in other words?</button>`}<button class="btn sm ${wl?.some(x => x.kind !== 'no') ? 'p' : ''}" data-busy="Writing…">Work in the ticked words</button></div>` : ''}</form>` : ''}
     <div><div class="row" style="gap:8px"><h4 class="grow">Will a screening system read it?</h4>${rd.some(x => x.bad) ? html`<span class="chip warn">${rd.filter(x => x.bad).length} to fix</span>` : html`<span class="chip good">Reads cleanly</span>`}</div>
-      <ul class="s ink2" style="margin:6px 0 0 18px">${rd.map(x => html`<li style="${x.bad ? 'color:var(--warn)' : ''}">${x.text}${x.fix === 'cv' ? html` <a href="#/settings/you">Add it to your CV under Settings, About you</a>` : ''}</li>`)}</ul>
+      <ul class="s ink2" style="margin:6px 0 0 18px">${rd.map(x => html`<li style="${x.bad ? 'color:var(--warn)' : ''}">${x.text}${x.fix === 'cv' ? html` <a href="#/you">Add it to your CV under You</a>` : ''}</li>`)}</ul>
       ${d.own_cv ? html`<p class="xs m" style="margin-top:4px">This part is about Job Hunt's version. Your own file is sent as you made it; the check and the words above read your file.</p>` : ''}</div>
   </div>`;
 }
@@ -211,7 +211,7 @@ function kit(d) {
     <div class="col" style="gap:6px;margin-top:10px">${k.lines.map((l, i) => html`<div class="row s" style="gap:10px"><span class="m" style="width:150px;flex:none">${l.label}</span><span class="grow" style="min-width:0;overflow-wrap:anywhere">${l.value.length > 160 ? l.value.slice(0, 160) + '…' : l.value}</span><button class="btn sm ghost" data-act="kitcopy" data-k="lines" data-i="${i}" data-f="value">Copy</button></div>`)}
       ${(k.jobs || []).length ? html`<div class="eb" style="margin-top:8px">Experience, as sent</div>${k.jobs.map((j, i) => job(j, i, 'jobs'))}` : ''}
       ${(k.study || []).length ? html`<div class="eb" style="margin-top:8px">Education</div>${k.study.map((j, i) => job(j, i, 'study'))}` : ''}
-      <p class="xs m" style="margin-top:6px">From your details under Settings, About you and ${d.own_cv ? "Job Hunt's version of the CV for this role (you send your own file)" : 'the CV as it is sent for this role'}. The side panel fills these in on the form itself.</p></div></details></div>`;
+      <p class="xs m" style="margin-top:6px">From your details under You and ${d.own_cv ? "Job Hunt's version of the CV for this role (you send your own file)" : 'the CV as it is sent for this role'}. The side panel fills these in on the form itself.</p></div></details></div>`;
 }
 
 // An offer: weigh it up and ask for more.
@@ -304,7 +304,7 @@ export default {
     const r = d.role, url = safeUrl(r.apply_url || r.url), later = !r.closed && r.later_until > d.now;
     return html`<div class="body">
       <div class="card row rolehead" style="gap:16px;padding:10px 18px">${tile(r.company, false, r.company_id)}
-        <div class="grow col" style="gap:6px"><div class="row wrap" style="gap:8px">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/settings/search?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
+        <div class="grow col" style="gap:6px"><div class="row wrap" style="gap:8px">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/you?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
           <h2 style="font-size:19px">${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
         <div class="col" style="gap:6px">

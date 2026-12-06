@@ -149,7 +149,7 @@ export default {
             <label class="field">Careers page <span class="h">Optional. Job Hunt works out where they post.</span><input type="url" name="site" placeholder="https://"></label>
             <div class="row"><button class="btn sm p">Watch this employer</button><button type="button" class="btn sm" data-act="more">Suggest more</button></div></form></div>
         </div></div>` : tab === 'titles' ? html`<div class="cols wide"><div class="col" style="gap:14px">
-          <div class="card"><div class="row"><h4 class="grow">Titles searched</h4><a class="s" href="#/settings/search?open=look">Change</a></div>
+          <div class="card"><div class="row"><h4 class="grow">Titles searched</h4><a class="s" href="#/you?open=look">Change</a></div>
             <p class="xs m" style="margin-top:3px">Every title is searched equally often, a step up and sideways included${d.searched_in?.length > 1 ? `, in each of ${d.searched_in.join(', ')}` : ''}.</p>
             <div class="row wrap" style="margin-top:8px;gap:6px">${titles.map(([t, b]) => html`<span class="chip ${b === 'step_up' ? 'blue' : b === 'sideways' ? 'info' : ''}" title="${BAND[b]}">${t}</span>`)}</div>
             ${d.avoid?.length ? html`<p class="xs m" style="margin-top:8px">Never shown: ${d.avoid.join(', ')}</p>` : ''}</div>
