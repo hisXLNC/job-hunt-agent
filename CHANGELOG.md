@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.28
+
+- **Stop Job Hunt is a row of its own** under Settings, This computer, Running here, no longer
+  inside Data folder.
+- The Settings menu no longer has an "About you" entry that looked like a fifth group: a line under
+  the groups says your details, CVs and what you look for are under You.
+- Changing light or dark, the colour or the lists updates the Look row's summary at once.
+
 ## 26.12.27
 
 - **You and Settings are two menu items again.** You holds everything about you: your details,

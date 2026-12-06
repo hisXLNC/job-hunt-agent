@@ -682,7 +682,7 @@ function watchSize() {
 const ROW_HOME = { me: 'you', look: 'you', where: 'you', wants: 'you', matters: 'you', limits: 'you',
   sources: 'settings/search', vpn: 'settings/search', schedule: 'settings/search', tidy: 'settings/search', auto: 'settings/itself', letters: 'settings/itself',
   claude: 'settings/connections', otherai: 'settings/connections', mail: 'settings/connections', owncal: 'settings/connections', google: 'settings/connections', phone: 'settings/connections', phoneaccess: 'settings/connections', panel: 'settings/connections',
-  desk: 'settings/computer', version: 'settings/computer', data: 'settings/computer', theme: 'settings/computer', files: 'settings/computer', copies: 'settings/computer', old: 'settings/computer', history: 'settings/computer' };
+  desk: 'settings/computer', version: 'settings/computer', data: 'settings/computer', stop: 'settings/computer', theme: 'settings/computer', files: 'settings/computer', copies: 'settings/computer', old: 'settings/computer', history: 'settings/computer' };
 const SET_GROUPS = ['search', 'itself', 'connections', 'computer', 'debug'];
 // The address You or Settings should be at. Addresses from earlier versions
 // (#/settings/you, #/settings/arriving, #/you/app, #/settings/panel, …) still land in the right place.

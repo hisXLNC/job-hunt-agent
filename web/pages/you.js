@@ -1,4 +1,4 @@
-import { html, api, post, put, del, when, toast, copy, app, rel, exact, ago, with_, applyTheme, listSize, endless, carryOn, changeItems } from '../app.js';
+import { html, api, post, put, del, when, toast, copy, app, rel, exact, ago, with_, applyTheme, listSize, endless, carryOn, changeItems, redraw } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
 
 // Two pages share this file. You (#/you) is everything about the person: their
@@ -73,7 +73,7 @@ const SETTINGS = [
   ['computer', 'files', 'dir', 'Folder for your CVs and letters as files', 'files folder documents word pdf tailored show files cv letter'],
   ['computer', 'version', '', 'Version and updates', 'version update upgrade new install automatic auto-update check'],
   ['computer', 'data', '', 'Your data folder', 'data folder files where stored directory'],
-  ['computer', 'data', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
+  ['computer', 'stop', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
   ['debug', 'calls', '', 'Claude, lately: calls and cost', 'usage calls cost spent tokens'],
   ['itself', 'profile', 'letter_style', 'Letters and follow-ups: style, how you sign, when to follow up, weekly goal', 'letter letters style sign signature signing follow up chase goal weekly notes a day handwritten'],
@@ -457,7 +457,7 @@ function group(tab, d, route) {
   }
   if (tab === 'computer') {
     const C = connRows(d), R = computerRows(d, route);
-    return html`<div class="col" style="gap:14px">${folds('Running here', '', [C.desk, R.version, R.data], open, route)}
+    return html`<div class="col" style="gap:14px">${folds('Running here', '', [C.desk, R.version, R.data, R.stop], open, route)}
       ${folds('Look', 'Remembered on this computer.', [R.theme], open, route)}
       ${folds('Your files', 'Everything stays on this computer unless you choose a cloud folder.', [R.files, R.copies, R.old], open, route)}
       ${folds('Help', '', [R.history, R.debug], open, route)}</div>`;
@@ -714,14 +714,16 @@ function computerRows(d, route) {
       <label class="row s" style="gap:8px;cursor:pointer"><input type="checkbox" data-on="change" data-act="autoupdate" ${st.auto_update ? 'checked' : ''} style="width:15px;height:15px"><span><b>Install new versions by themselves</b> <span class="m">Job Hunt looks every few hours, installs when it isn't in the middle of something, and tells you what changed.</span></span></label>
       <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
   const data = html`<div class="col" style="gap:10px" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:7px;word-break:break-all">${d.dir}</code>
-      <p class="s m">Job Hunt keeps searching while its window is closed; start it again from the Start menu to bring the window back.</p>
-      <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button><span class="grow"></span><button class="btn sm danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>`;
+      <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div></div>`;
+  const stop = html`<div class="col" style="gap:10px" data-set="stop"><p class="s m">Job Hunt keeps searching while its window is closed. Stopping it stops the searching too, until you start it again from the Start menu.</p>
+      <div class="row"><button class="btn sm danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>`;
   const history = d.history?.length ? html`<div class="col" style="gap:6px">${d.history.slice(0, 3).map(h => html`<details ${h.version === d.version ? 'open' : ''}><summary class="s">${h.version}${h.version === d.version ? ' · this one' : ''}</summary><div class="news" style="margin-top:6px"><ul>${notes(h)}</ul></div></details>`)}
       ${d.history.length > 3 ? html`<details><summary class="s">Earlier versions (${d.history.length - 3})</summary>${d.history.slice(3).map(h => html`<div class="news" style="margin-top:8px"><h4>${h.version}</h4><ul>${notes(h)}</ul></div>`)}</details>` : ''}</div>` : '';
   const n = b?.copies?.length || 0;
   const rows = [
     ['version', 'Updates', d.update ? ['warn', 'New version'] : ['good', 'Up to date'], [`Job Hunt ${d.version}`, d.update ? `${d.update.version} is ready` : '', st.auto_update ? 'installs new versions by itself' : 'you install new versions'].filter(Boolean).join(' · '), version],
-    ['data', 'Data folder', ['good', 'Running'], `Kept in ${d.dir} · stop Job Hunt here`, data, '', 'Show'],
+    ['data', 'Data folder', ['', 'This computer'], `Everything is kept in ${d.dir}`, data, '', 'Show'],
+    ['stop', 'Stop Job Hunt', ['good', 'Running'], 'It keeps searching while its window is closed', stop, '', 'Show'],
     ['theme', 'Light or dark, colour, lists', ['', theme], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
     fl && ['files', 'CVs and letters as files', fl.off ? ['', 'Off'] : ['good', 'On'], fl.off ? 'Each CV and letter can also be saved as Word and PDF, in a folder for each role' : `Word and PDF, a folder for each role, in ${fl.dir || fl.default || 'Documents'}`, filesCard(fl)],
     b && ['copies', 'Saved copies of your data', b.staged ? ['warn', 'Waiting'] : n ? ['good', plural(n, 'copy', 'copies')] : ['', 'None yet'], [b.staged ? 'A copy is waiting to be put back' : 'A copy every day', `the newest ${b.keep} kept`, `in ${b.dir}`].join(' · '), copies(b, route, fl?.pick)],
@@ -774,7 +776,7 @@ export default {
     const tab = route.parts[1] || 'search', mark = PARENT[tab] || tab;
     return html`<div class="body"><div class="setwrap"><nav class="setmenu" aria-label="Settings">${find}
       ${SECTIONS.map(([k, v, w]) => html`<a class="${k === mark ? 'on' : ''}" href="#/settings/${k}" ${k === mark ? 'aria-current="page"' : ''}><b>${v}</b><span class="xs m">${w}</span></a>`)}
-      <a class="setyou" href="#/you"><b>About you</b><span class="xs m">Your details, CVs and what you want are under You</span></a></nav>
+      <p class="xs m setyou">Your details, CVs and what you look for are not settings: they are under <a href="#/you">You</a>.</p></nav>
       <div class="setbody">${group(tab, d, route)}</div></div></div>`;
   },
   // A setting found through the search box is brought into view and marked, once.
@@ -793,8 +795,8 @@ export default {
   },
   actions: {
     ...oldActions,
-    async theme({ d }) { await put('theme', { theme: d.theme }); app.state.theme = d.theme; applyTheme(d.theme); },
-    async look({ d }) { const r = await put('theme', { [d.key]: d.to }); app.state.look = r.look; applyTheme(app.state.theme, r.look); },
+    async theme({ d }) { await put('theme', { theme: d.theme }); app.state.theme = d.theme; applyTheme(d.theme, app.state.look); redraw(); },
+    async look({ d }) { const r = await put('theme', { [d.key]: d.to }); app.state.look = r.look; applyTheme(app.state.theme, r.look); redraw(); },
     savebackups: ({ f }) => put('backups', { dir: f.dir.trim(), keep: +f.keep }).then(b => toast(`Saved. Copies go to ${b.dir}; the newest ${b.keep} are kept.`)),
     restore: ({ d }) => post('backups/restore', { name: d.name }).then(b => toast(b.can_restart ? 'Ready. It is put back when Job Hunt restarts: press Restart Job Hunt now.' : 'Ready. Stop Job Hunt and start it again to put it back.')),
     cancelrestore: () => del('backups/restore').then(() => toast('Nothing will be put back. Your data stays as it is.')),

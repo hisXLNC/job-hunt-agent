@@ -350,10 +350,9 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 .setmenu>a:hover{text-decoration:none;background:var(--row-hover);color:var(--ink)}
 .setmenu>a.on{background:var(--surface);color:var(--ink);border-left-color:var(--accent);box-shadow:0 1px 2px var(--shadow)}
 .setbody{min-width:0}
-.setmenu>a.setyou{margin-top:8px;border-top:1px solid var(--line2);border-radius:0 0 8px 8px;padding-top:12px}
-.setmenu>a.setyou b{font-weight:500}
-@media(max-width:900px){.setmenu>a.setyou{display:none}}
-.app.chat-open .setmenu>a.setyou{display:none}
+.setmenu .setyou{margin:10px 12px 0;padding-top:10px;border-top:1px solid var(--line2)}
+@media(max-width:900px){.setmenu .setyou{display:none}}
+.app.chat-open .setmenu .setyou{display:none}
 .foldbody>.card h4.cardname{display:none}
 /* Each group is cards of rows; a row opens its own form under it. */
 .foldtitle{padding:14px 18px 12px}.foldtitle h4{font-size:15px}.foldtitle p{margin-top:3px;max-width:760px}
