@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.25
+
+- **Eluta and Himalayas keep up with a long title list.** Like Job Bank, they are asked your titles
+  put plainly ("Senior Tax Technology Manager" becomes "Technology Manager"), six at most for
+  Eluta and four for Himalayas. With dozens of titles, each still comes round within a day or two,
+  and Eluta's Oshawa and Burlington searches come up every second search or so.
+
 ## 26.12.24
 
 - **Eluta covers the whole GTA.** Eluta searches about 50 km around a town, so for your first two

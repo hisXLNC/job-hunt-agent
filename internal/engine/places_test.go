@@ -288,3 +288,26 @@ func TestRestFollowsRetryAfter(t *testing.T) {
 		t.Errorf("rest %v, want 3 hours when the site says nothing", d)
 	}
 }
+
+// With many titles, Eluta still asks each plain title, and the GTA's edges,
+// within a few searches.
+func TestElutaAsksWithManyTitles(t *testing.T) {
+	var titles []string
+	for _, lvl := range []string{"", "Senior ", "Lead ", "Principal "} {
+		for _, t := range []string{"Product Manager", "Program Manager", "Tax Technology Manager", "Product Owner", "Delivery Manager", "Transformation Manager", "Business Analyst", "Project Manager", "Digital Product Lead", "Tax Systems Manager", "Regulatory Product Manager", "Platform Owner", "Product Director", "Head of Product", "Programme Director", "Tax Transformation Lead", "Delivery Lead"} {
+			titles = append(titles, lvl+t)
+		}
+	}
+	p := store.Profile{City: "Toronto", Country: "Canada"}
+	all := elutaAsks(p, titles, where{Town: "Toronto", Loc: "Toronto, Canada", Province: "ON"})
+	if len(titles) < 60 || len(all) > 10 {
+		t.Fatalf("%d titles gave %d asks", len(titles), len(all))
+	}
+	towns := map[string]int{}
+	for _, a := range all[:6] { // the first two searches, at four a search, and then some
+		towns[a.at.Town]++
+	}
+	if towns["Toronto"] == 0 || towns["Oshawa"] == 0 || towns["Burlington"] == 0 {
+		t.Errorf("first asks: %+v", all[:6])
+	}
+}

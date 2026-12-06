@@ -556,11 +556,6 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 		titles = append(titles, bt.Title)
 	}
 	places := searchedPlaces(p)
-	// ask is one request: a title, and the place it is asked about.
-	type ask struct {
-		title string
-		at    where
-	}
 	pairs := func(titles []string, at []where) []ask {
 		var out []ask
 		for _, t := range titles {
@@ -602,12 +597,8 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 		}
 		if id == "eluta" {
 			// One page of results a title, and Eluta dates them by the day.
-			// It searches about 50 km around a town, so the person's first
-			// two titles are also asked about towns at the edge of their area.
 			most, w = 4, max(within, 2*24*time.Hour)
-			top := min(2, len(titles))
-			edges := pairs(titles[:top], elutaEdges(p, places[0]))
-			all = append(append(append([]ask{}, all[:top]...), edges...), all[top:]...)
+			all = elutaAsks(p, titles, places[0])
 		}
 		if id == "wwr" {
 			// One download serves every title: all are asked, plainly worded
@@ -615,8 +606,9 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 			all, most = pairs(sources.JobBankTitles(titles, 0), places[:1]), len(titles)
 		}
 		if id == "himalayas" {
-			// Without a key it shares one allowance with everyone who asks.
-			most = 2
+			// Without a key it shares one allowance with everyone who asks:
+			// a few plain titles, two a search.
+			all, most = pairs(sources.JobBankTitles(titles, 4), places[:1]), 2
 		}
 		asked := turnOf(all, ps.Turn[id], most)
 		ok, n := false, 0
@@ -729,6 +721,35 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 // searches around the city itself.
 var metroEdges = map[string][]string{
 	"toronto": {"Oshawa", "Burlington"},
+}
+
+// ask is one request to a title search: a title, and the place it is
+// asked about.
+type ask struct {
+	title string
+	at    where
+}
+
+// elutaAsks lists what Eluta is asked, in turn: Eluta matches words
+// loosely, so the person's titles are put plainly, six at most (as for Job
+// Bank), and with many titles each still comes round within a day or two.
+// It searches about 50 km around a town, so the first two are also asked
+// about the towns at the edge of the person's area, right after their own
+// town's turn.
+func elutaAsks(p store.Profile, titles []string, home where) []ask {
+	plain := sources.JobBankTitles(titles, 6)
+	var all []ask
+	for _, t := range plain {
+		all = append(all, ask{t, home})
+	}
+	top := min(2, len(plain))
+	var edges []ask
+	for _, t := range plain[:top] {
+		for _, w := range elutaEdges(p, home) {
+			edges = append(edges, ask{t, w})
+		}
+	}
+	return append(append(append([]ask{}, all[:top]...), edges...), all[top:]...)
 }
 
 func elutaEdges(p store.Profile, home where) []where {
