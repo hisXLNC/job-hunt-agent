@@ -87,14 +87,14 @@ func runTray(ctx context.Context, stop func(), url, dir string, e *engine.Engine
 					case <-update.ClickedCh:
 						go func() {
 							if err := e.CheckUpdate(ctx); err != nil {
-								deskNotify("Job Hunt couldn't look for updates", "It tries again by itself.", url+"#/settings/app")
+								deskNotify("Job Hunt couldn't look for updates", "It tries again by itself.", url+"#/settings/computer")
 							} else if u := e.NewerVersion(); u == nil {
-								deskNotify("Job Hunt is up to date", "You are on the newest version.", url+"#/settings/app")
+								deskNotify("Job Hunt is up to date", "You are on the newest version.", url+"#/settings/computer")
 							} else if e.InstallUpdate() == nil {
 								if e.UpdateWaiting() != "" {
-									deskNotify("Job Hunt "+u.Version+" is ready", "It installs as soon as the search in hand has finished.", url+"#/settings/app")
+									deskNotify("Job Hunt "+u.Version+" is ready", "It installs as soon as the search in hand has finished.", url+"#/settings/computer")
 								} else {
-									deskNotify("Installing Job Hunt "+u.Version, "It comes back by itself in about a minute.", url+"#/settings/app")
+									deskNotify("Installing Job Hunt "+u.Version, "It comes back by itself in about a minute.", url+"#/settings/computer")
 								}
 							}
 						}()

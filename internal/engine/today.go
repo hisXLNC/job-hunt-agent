@@ -243,7 +243,7 @@ func (e *Engine) Today() Brief {
 	// Notes to people today, against the daily goal, when the person set one.
 	if p.NotesGoal > 0 {
 		sent := e.NotesToday()
-		n := Number{Label: "Notes today", Value: fmt.Sprintf("%d of %d", sent, p.NotesGoal), Sub: "to people and leads", Done: sent, Of: p.NotesGoal, GoalText: fmt.Sprintf("Your goal is %d notes a day. Change it under You.", p.NotesGoal)}
+		n := Number{Label: "Notes today", Value: fmt.Sprintf("%d of %d", sent, p.NotesGoal), Sub: "to people and leads", Done: sent, Of: p.NotesGoal, GoalText: fmt.Sprintf("Your goal is %d notes a day. Change it under Settings, What it does by itself.", p.NotesGoal)}
 		if sent >= p.NotesGoal {
 			n.Tone = "good"
 		}
@@ -417,13 +417,13 @@ func (e *Engine) landing(p store.Profile, now time.Time, know int) *Landing {
 			l.Done++
 		}
 	}
-	add("Say whether you can work in "+firstOf(p.Country, "the country")+" on arrival", p.WorkStatus != "", "Recruiters ask this first; Job Hunt puts the answer where they look.", "#/you")
-	add("Put your CV in "+country+" form", hasArr && arr.Applied != 0, "Local spelling, amounts they recognise, a line on employers they won't know.", "#/you/arriving")
+	add("Say whether you can work in "+firstOf(p.Country, "the country")+" on arrival", p.WorkStatus != "", "Recruiters ask this first; Job Hunt puts the answer where they look.", "#/settings/you?open=me")
+	add("Put your CV in "+country+" form", hasArr && arr.Applied != 0, "Local spelling, amounts they recognise, a line on employers they won't know.", "#/settings/arriving")
 	add("Write to ten people before you land", notes >= 10, fmt.Sprintf("%d written so far. Newcomers get hired through conversations.", notes), "#/people")
 	add("Have five people who know who you are", know >= 5, fmt.Sprintf("%d so far: they answered or you have spoken.", know), "#/people")
 	add("Send your first ten applications", applied >= 10, fmt.Sprintf("%d sent.", applied), "#/roles")
 	add("Have one conversation booked for your first week", talks > 0, "A coffee counts. Add it under Interviews and Job Hunt prepares you.", "#/interviews")
-	add("Get phone notices for brand-new roles", e.Phone().On, "So you can apply in the first hour from wherever you are.", "#/settings/connections")
+	add("Get phone notices for brand-new roles", e.Phone().On, "So you can apply in the first hour from wherever you are.", "#/settings/connections?open=phone")
 	return l
 }
 

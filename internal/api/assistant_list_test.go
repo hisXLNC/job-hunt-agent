@@ -120,3 +120,17 @@ func TestAssistantWaitsForTheButtonOnTheseCalls(t *testing.T) {
 		t.Error("renaming a CV may carry other fields (titles to search for)")
 	}
 }
+
+// Each settings group, and the addresses from before the regrouping, is read
+// for the assistant from the call that fills it.
+func TestSettingsScreensRead(t *testing.T) {
+	for page, want := range map[string]string{
+		"#/settings/you": "/api/you", "#/settings/search?open=vpn": "/api/you", "#/settings/itself": "/api/you",
+		"#/settings/connections?open=claude": "/api/connections", "#/settings/computer": "/api/app", "#/settings/arriving": "/api/arriving",
+		"#/settings/debug": "/api/debug", "#/you": "/api/you", "#/settings/app": "/api/app", "#/settings/panel": "/api/connections",
+	} {
+		if got := screenCall(page); got != want {
+			t.Errorf("screenCall(%q) = %q, want %q", page, got, want)
+		}
+	}
+}

@@ -145,7 +145,7 @@ func (s *Server) deskRoutes(h func(string, handler)) {
 			return nil, bad(sentence(err.Error()))
 		}
 		if folder == "" {
-			return nil, bad("Keeping files in a folder is off. Switch it on under Settings, The app.")
+			return nil, bad("Keeping files in a folder is off. Switch it on under Settings, This computer.")
 		}
 		return map[string]string{"dir": folder}, openDir(folder)
 	})

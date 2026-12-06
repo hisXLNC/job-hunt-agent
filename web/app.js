@@ -309,7 +309,7 @@ const IC = {
 // The menu, in the groups it is shown in. Settings is a tab of You, so the two share one entry;
 // what used to be Radar (fresh roles, sources, employers, titles) is tabs of Roles.
 const MENU = [['', [['today', 'Today']]], ['Find', [['roles', 'Roles']]], ['Reach out', [['people', 'People'], ['leads', 'Leads'], ['replies', 'Replies']]],
-  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'You and settings']]]];
+  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'Settings']]]];
 const NAV = MENU.flatMap(g => g[1]);
 const PAGES = {
   today: () => import('./pages/today.js'), radar: () => import('./pages/radar.js'), roles: () => import('./pages/roles.js'),
@@ -362,7 +362,7 @@ function pilot() {
   const up = !st.update || installing ? '' : st.can_install
     ? html`<button class="upd" data-update title="Downloads version ${st.update.version}, checks it and installs it. Job Hunt comes back by itself in about a minute; your data stays.">Version ${st.update.version} is ready · Install now</button>`
     : html`<a class="upd" href="${st.update.url}" title="Downloads the installer. Run it and Job Hunt restarts on the new version; your data stays.">Version ${st.update.version} is ready · Download</a>`;
-  const ver = html`<a class="ver" href="#/settings/app" title="The version you are running. Opens Settings, The app: updates, your data folder and copies.">Job Hunt ${st.version}</a>`;
+  const ver = html`<a class="ver" href="#/settings/computer" title="The version you are running. Opens Settings, This computer: updates, your data folder and copies.">Job Hunt ${st.version}</a>`;
   if (!cl.engine) return html`${up}<h6><span class="dot off"></span>Not connected</h6><a href="#/settings/connections" class="pl">Connect Claude</a> and Job Hunt starts searching.${ver}`;
   const jobs = s.jobs || [];
   const foot = html`<div class="foot">Watching ${s.sources} sources · ${cl.calls} Claude calls today via ${how}${cl.engine === 'api' ? html` · $${cl.today.toFixed(2)}` : ''}</div>${ver}`;
@@ -396,7 +396,7 @@ const LOOK_IC = {
 const LOOK_NAME = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Match Windows']];
 const lookInner = t => html`<summary aria-label="Light or dark" title="Light or dark. Now: ${(LOOK_NAME.find(x => x[0] === t) || LOOK_NAME[0])[1]}.">${new Safe(LOOK_IC[t] || LOOK_IC.light)}</summary><div>
   ${LOOK_NAME.map(([k, v]) => html`<button type="button" data-theme-to="${k}" aria-pressed="${k === t ? 'true' : 'false'}">${new Safe(LOOK_IC[k])}${v}${k === t ? html`<span class="tick">✓</span>` : ''}</button>`)}
-  <span class="mh">More looks</span><a href="#/settings/app" data-close-menu title="Settings, The app, How it looks: the menu's colour, compact lists and an open page.">Menu, lists and blocks</a></div>`;
+  <span class="mh">More looks</span><a href="#/settings/computer" data-close-menu title="Settings, This computer, Look: the menu's colour, compact lists and an open page.">Menu, lists and blocks</a></div>`;
 const lookFrame = () => html`<details class="menu look" id="lookmenu">${lookInner(app.state?.theme || 'light')}</details>`;
 const bellFrame = () => html`<div class="bell" id="bell"><button type="button" id="bell-btn" aria-label="Notices" aria-expanded="false" aria-controls="bell-list" title="What Job Hunt told you: fresh roles that fit, replies, new versions and problems. Kept here so nothing is missed.">${new Safe(BELL)}<b id="bell-n" hidden></b></button><div class="bell-list" id="bell-list" role="dialog" aria-label="Notices" hidden></div></div>`;
 function bellCount() {
@@ -484,7 +484,7 @@ function whatsNew() {
 }
 // Another computer left a newer copy in the copies folder: offer to carry on
 // from it. Only one computer works at a time, and when both were used that
-// is said plainly. Used here and on Settings, The app.
+// is said plainly. Used here and on Settings, This computer.
 export function carryOn(o) {
   if (!o) return '';
   const since = o.since ? exact(o.since) : 'the last time the two were in step';
@@ -678,12 +678,20 @@ function watchSize() {
   sizeWatch.observe(pg);
 }
 
+const ROW_GROUP = { me: 'you', look: 'search', where: 'search', wants: 'search', matters: 'search', limits: 'search', sources: 'search', vpn: 'search', schedule: 'search', tidy: 'search', auto: 'itself', letters: 'itself',
+  claude: 'connections', otherai: 'connections', mail: 'connections', owncal: 'connections', google: 'connections', phone: 'connections', phoneaccess: 'connections', panel: 'connections', desk: 'computer' };
+const MOVED = { '': 'you', connections: 'connections', panel: 'connections', app: 'computer', debug: 'debug', arriving: 'arriving' };
 async function navigate() {
   const route = parseHash();
   if (!app.state) { try { app.state = await api('state'); loadedVersion = app.state.version; applyTheme(app.state.theme, app.state.look); whatsNew(); carryBox(); lookedAt = Date.now(); } catch (e) { $app.innerHTML = html`<div class="setup"><div class="card empty"><h3>Job Hunt is not running</h3><p>${e.message}</p></div></div>`.s; return; } }
   let key = route.parts[0] || 'today';
-  // Connections, the side panel, the app and debugging moved to Settings; old links still land there.
-  if (key === 'you' && ['connections', 'panel', 'app', 'debug'].includes(route.parts[1])) { location.replace(location.hash.replace('#/you/', '#/settings/')); return; }
+  // Settings is one area of five groups (#/settings/you, search, itself, connections,
+  // computer); addresses from before the regrouping still land in the right one.
+  let moved = key === 'you' ? MOVED[route.parts[1] || ''] || 'you' : key === 'settings' && ['', 'panel', 'app'].includes(route.parts[1] || '') ? MOVED[route.parts[1] || ''] : '';
+  // A link that names a row (?open=letters) goes to the group that row is in.
+  const row = ROW_GROUP[route.q.open];
+  if ((key === 'you' || key === 'settings') && row && (moved || route.parts[1]) !== row) moved = row;
+  if (moved) { const q = location.hash.split('?')[1] || (route.parts[1] === 'panel' ? 'open=panel' : ''); location.replace(`#/settings/${moved}${q ? '?' + q : ''}`); return; }
   if (!app.state.setup_done && key !== 'setup') { location.hash = '#/setup'; return; }
   if (key === 'roles' && route.parts[1] && route.parts[1] !== 'board') key = 'role';
   if (!PAGES[key]) { location.hash = '#/today'; return; }

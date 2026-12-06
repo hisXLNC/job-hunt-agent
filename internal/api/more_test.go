@@ -169,7 +169,7 @@ func TestAssistantRestoreAndRestartWaitForTheButton(t *testing.T) {
 		brain.AssistCall{Method: "POST", Path: "/api/notices/read", Body: `{}`},
 	), brain.AssistStep{Say: "Three are waiting for your OK."})
 	srv.E.Tell("Something", "happened", "#/today")
-	v := tell(t, h, "put back yesterday's copy and restart, and go dark", "#/settings/app")
+	v := tell(t, h, "put back yesterday's copy and restart, and go dark", "#/settings/computer")
 	notes := sc.seen[1].Notes[1:]
 	for _, n := range notes[:3] {
 		if !strings.Contains(n.Result, "waiting for the person's OK") {

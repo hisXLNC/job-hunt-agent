@@ -225,7 +225,7 @@ func (e *Engine) LookAtCareer() error {
 		return llm.ErrNotConnected
 	}
 	if cvs, _ := e.S.CVs(); len(cvs) == 0 {
-		return errors.New("Add your CV under You first; the reading starts from it.")
+		return errors.New("Add your CV under Settings, About you first; the reading starts from it.")
 	}
 	e.Resume("career")
 	e.Go("career", "Reading where your CV can go", func(ctx context.Context) error { return e.readCareer(ctx) })

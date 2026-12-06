@@ -26,7 +26,7 @@ function routeCard(r, i, d, chosen, at) {
     <div class="row wrap" style="gap:6px;margin-top:auto">
       ${r.searching ? html`<span class="btn sm p" title="${r.titles.join(', ')}" aria-disabled="true">Searching these titles</span>` : html`<button class="btn sm" data-act="search" data-route="${i}" data-busy title="Adds ${r.titles.join(', ')} to what Job Hunt searches for. Change them under Roles → Titles.">Search these titles</button>`}
       ${i === chosen ? '' : html`<a class="btn sm ghost" href="${with_(at, { plan: i })}">The plan</a>`}
-      ${d.path === r.title ? html`<span class="chip good" title="Roles are tagged On path or Off path for this. Change it under You → What you want.">Your path</span>` : html`<button class="btn sm ghost" data-act="mypath" data-title="${r.title}" title="Tags every role Job Hunt reads On path or Off path for ${r.title}, and Claude weighs roles by it.">Make this my path</button>`}</div></div>`;
+      ${d.path === r.title ? html`<span class="chip good" title="Roles are tagged On path or Off path for this. Change it under Settings, The search, What you want.">Your path</span>` : html`<button class="btn sm ghost" data-act="mypath" data-title="${r.title}" title="Tags every role Job Hunt reads On path or Off path for ${r.title}, and Claude weighs roles by it.">Make this my path</button>`}</div></div>`;
 }
 
 function plan(r, d) {
@@ -58,7 +58,7 @@ function heldBack(g) {
       <td class="s" style="vertical-align:top">${x.kind === 'shown'
         ? html`<span class="chip good" style="padding:0 7px">On your CV, in other words</span> ${x.why}${x.fact ? html`<div style="margin-top:6px;padding:6px 8px;background:var(--s2);border-radius:6px">“${x.fact}”</div>` : ''}`
         : html`<span class="chip warn" style="padding:0 7px">A real gap</span> ${x.why}${x.close ? html`<div style="margin-top:6px"><b>What closes it:</b> ${x.close}</div>` : ''}`}</td>
-      <td style="vertical-align:top;text-align:right;white-space:nowrap">${x.kind === 'shown' && x.fact ? (x.kept ? html`<span class="chip good">Kept as a fact</span>` : html`<button class="btn sm" data-act="keepfact" data-i="${i}" title="Keeps this sentence with your facts. Check it is true first; edit it under You if it needs it. Every role read and every CV and letter written from now on uses it.">Keep as a fact</button>`) : ''}</td></tr>`)}
+      <td style="vertical-align:top;text-align:right;white-space:nowrap">${x.kind === 'shown' && x.fact ? (x.kept ? html`<span class="chip good">Kept as a fact</span>` : html`<button class="btn sm" data-act="keepfact" data-i="${i}" title="Keeps this sentence with your facts. Check it is true first; edit it under Settings, About you if it needs it. Every role read and every CV and letter written from now on uses it.">Keep as a fact</button>`) : ''}</td></tr>`)}
     </tbody></table>
     <p class="xs m" style="padding:10px 16px 14px">A fact you keep is used in every reading, CV and letter from now on. Roles already set aside for a low fit can be scored again under Roles, Set aside.</p></div>`;
 }

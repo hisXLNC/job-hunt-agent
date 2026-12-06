@@ -1,11 +1,14 @@
 import { html, api, post, put, del, when, toast, copy, app, rel, exact, ago, with_, applyTheme, listSize, endless, carryOn, changeItems } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
 
-const TABS = [['', 'About you'], ['arriving', 'Arriving']];
-// Settings has its own page, with a menu down the side.
-const SECTIONS = [['connections', 'Connections', 'Claude, job sources, phone, inbox, calendar, this computer, when to search'], ['panel', 'Browser side panel', 'Fills application forms in your browser'], ['app', 'The app', 'Version, updates, look, copies and files'], ['debug', 'Debugging', 'The record to send with a problem, and what Claude did']];
-const inSettings = tab => SECTIONS.some(x => x[0] === tab);
-export const placeOf = tab => inSettings(tab) ? `#/settings/${tab}` : `#/you${tab ? '/' + tab : ''}`;
+// Settings is one area of five groups with a menu down the side. Arriving
+// opens from About you and Debugging from This computer; each keeps its group
+// marked in the menu. Old addresses (#/you, #/settings/app, …) are sent here
+// by the router in app.js.
+const SECTIONS = [['you', 'About you', 'Name, CVs, what Job Hunt knows, answers for forms'], ['search', 'The search', 'Titles, places, what you want, sources, when'], ['itself', 'What it does by itself', 'How far it goes without asking; letters and follow-ups'], ['connections', 'Connections', 'Claude, inbox, calendar, phone, browser side panel'], ['computer', 'This computer', 'Start-up, look, updates, copies, problems']];
+const PARENT = { arriving: 'you', debug: 'computer' };
+const SUBS = { you: 'Who you are: used in every CV, letter and form', search: 'What Job Hunt looks for, where and when', itself: 'How far Job Hunt goes without asking. You always press Send and Submit.', connections: 'What Job Hunt is linked to', computer: 'How Job Hunt runs here, how it looks and where it keeps things', arriving: 'Closing the gap for a newcomer', debug: 'The record to send with a problem, and what Claude did' };
+export const placeOf = tab => `#/settings/${tab || 'you'}`;
 const lines = s => (s || '').split(/\n|,/).map(x => x.trim()).filter(Boolean);
 // Titles are one per line and may hold a comma: "Director, Tax Technology".
 const titleLines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -14,64 +17,66 @@ const WORK = { '': 'Not said yet', citizen: 'Yes, as a citizen', resident: 'Yes,
 // What the "Find a setting" box knows: where each setting lives and the words
 // people use for it. set names the card (data-set); field, the input inside it.
 const SETTINGS = [
-  ['', 'profile', 'name', 'Your name and how you describe yourself', 'name headline title describe'],
-  ['', 'profile', 'rare', 'The one thing few other applicants have', 'rare strength lead unique'],
-  ['', 'profile', 'city', 'City, country and where you live now', 'city country town location place toronto home live'],
-  ['', 'profile', 'places', 'Other places to search', 'nearby places area towns cities commute region several more'],
-  ['', 'profile', 'arrive_on', 'Arrival date', 'arrive arrival landing date move moving relocate'],
-  ['', 'profile', 'work_status', 'Allowed to work', 'work permit visa citizen resident status authorization authorisation sponsorship'],
-  ['', 'profile', 'pay_floor', 'Lowest yearly salary', 'salary pay floor minimum money wage compensation'],
-  ['', 'profile', 'level', 'Job titles to look for', 'titles search look for level step up sideways roles keywords'],
-  ['', 'profile', 'domain', 'Words that mark your field', 'field domain words keywords'],
-  ['', 'profile', 'avoid', 'Never show: titles or employers', 'never show avoid block hide exclude employers mute'],
-  ['', 'profile', 'wp_remote', 'Ways of working: remote, hybrid, on site', 'remote hybrid onsite on site office work from home'],
-  ['', 'profile', 'max_age_days', 'Hard limits: age of posting, pay, contract, part-time', 'hard limits old postings age contract part-time internship strict'],
-  ['', 'profile', 'keep_fit', 'Fit score a role needs, and when documents are written', 'fit score needed threshold tailor automatically strong fits all limit per search most tailored scored'],
-  ['', 'profile', 'matters', 'What matters to you in a job', 'matters priorities preferences values what i want'],
-  ['', 'profile', 'seniority', 'What you want: level, permanent or contract, industries, deal-breakers, career path', 'level seniority permanent contract industry industries sector deal-breakers dealbreakers career path on path off path want'],
-  ['', 'profile', 'may_prepare', 'When a strong role appears: write straight away or ask', 'prepare automatically ask before writing tailor auto'],
-  ['', 'cvs', '', 'Your CVs', 'cv resume résumé upload add file word pdf'],
-  ['', 'facts', '', 'What Job Hunt knows about you', 'facts know about me remember forget'],
-  ['', 'answers', '', 'Answers saved for forms', 'answers forms questions saved application'],
+  ['you', 'profile', 'name', 'Your name and how you describe yourself', 'name headline title describe'],
+  ['you', 'profile', 'rare', 'The one thing few other applicants have', 'rare strength lead unique'],
+  ['you', 'profile', 'city', 'City, country and where you live now', 'city country town location place toronto home live'],
+  ['search', 'profile', 'places', 'Other places to search', 'nearby places area towns cities commute region several more'],
+  ['you', 'profile', 'arrive_on', 'Arrival date', 'arrive arrival landing date move moving relocate'],
+  ['you', 'profile', 'work_status', 'Allowed to work', 'work permit visa citizen resident status authorization authorisation sponsorship'],
+  ['search', 'profile', 'pay_floor', 'Lowest yearly salary', 'salary pay floor minimum money wage compensation'],
+  ['search', 'profile', 'level', 'Job titles to look for', 'titles search look for level step up sideways roles keywords'],
+  ['search', 'profile', 'domain', 'Words that mark your field', 'field domain words keywords'],
+  ['search', 'profile', 'avoid', 'Never show: titles or employers', 'never show avoid block hide exclude employers mute'],
+  ['search', 'profile', 'wp_remote', 'Ways of working: remote, hybrid, on site', 'remote hybrid onsite on site office work from home'],
+  ['search', 'profile', 'max_age_days', 'Hard limits: age of posting, pay, contract, part-time', 'hard limits old postings age contract part-time internship strict'],
+  ['itself', 'profile', 'keep_fit', 'Fit score a role needs, and when documents are written', 'fit score needed threshold tailor automatically strong fits all limit per search most tailored scored'],
+  ['search', 'profile', 'matters', 'What matters to you in a job', 'matters priorities preferences values what i want'],
+  ['search', 'profile', 'seniority', 'What you want: level, permanent or contract, industries, deal-breakers, career path', 'level seniority permanent contract industry industries sector deal-breakers dealbreakers career path on path off path want'],
+  ['itself', 'profile', 'may_prepare', 'When a strong role appears: write straight away or ask', 'prepare automatically ask before writing tailor auto'],
+  ['you', 'cvs', '', 'Your CVs', 'cv resume résumé upload add file word pdf'],
+  ['you', 'facts', '', 'What Job Hunt knows about you', 'facts know about me remember forget'],
+  ['you', 'answers', '', 'Answers saved for forms', 'answers forms questions saved application'],
   ['arriving', '', '', 'Arriving: your CV in local form', 'arriving arrival pack newcomer local cv terms'],
   ['connections', 'claude', '', 'Claude: subscription, API key, model', 'claude api key model subscription sign in connect anthropic ai'],
   ['connections', 'claude', 'daily_limit', 'Daily spending limit', 'limit budget spend cost dollars money cap'],
   ['connections', 'claude', 'score_model', 'A model for each kind of work, effort, four postings per request', 'model scoring reading tailoring writing effort grouped batch cheaper haiku sonnet opus'],
   ['connections', 'otherai', '', 'Another AI: ChatGPT, Grok, Gemini, OpenRouter or a model on this computer', 'another other ai openai chatgpt gpt grok xai gemini groq openrouter ollama lm studio local model llm'],
-  ['connections', 'vpn', '', 'VPN for blocked sources', 'vpn proton wireguard blocked country geoblock geoblocked adzuna region'],
+  ['search', 'vpn', '', 'VPN for blocked sources', 'vpn proton wireguard blocked country geoblock geoblocked adzuna region'],
   ['connections', 'phone', '', 'Phone notices', 'phone ntfy notice notification push buzz mobile topic quiet hours'],
   ['connections', 'phoneaccess', '', 'Job Hunt on your phone', 'phone mobile access remote browser wifi tailscale away qr code pair'],
   ['connections', 'owncal', 'talkset', 'When you can do interviews', 'interview hours availability times to offer length slots time zone'],
   ['connections', 'owncal', '', 'Your Google Calendar', 'google calendar sync busy free times outlook icloud ical ics availability'],
   ['connections', 'google', '', 'Google Calendar, both ways: sign in', 'google calendar sign in signin oauth client id secret cloud console two-way both ways sync push interviews prep block link to application'],
-  ['app', 'cloud', '', 'Copies in Google Drive or OneDrive', 'sync google drive onedrive dropbox cloud another computer second pc laptop move'],
+  ['computer', 'cloud', '', 'Copies in Google Drive or OneDrive', 'sync google drive onedrive dropbox cloud another computer second pc laptop move'],
   ['connections', 'mail', '', 'Your inbox', 'inbox mail email e-mail gmail imap app password replies'],
-  ['connections', 'desk', 'notify', 'Windows notifications', 'notification windows toast alert desktop popup'],
-  ['connections', 'desk', 'awake', 'Keep this computer awake', 'awake sleep power standby'],
-  ['connections', 'desk', 'morning', 'Morning summary and reminders', 'morning summary reminder remind interview tomorrow closing weekly review thank you'],
-  ['connections', 'desk', 'startup', 'Start with Windows', 'start startup sign in boot login autostart windows'],
+  ['computer', 'desk', 'notify', 'Windows notifications', 'notification windows toast alert desktop popup'],
+  ['computer', 'desk', 'awake', 'Keep this computer awake', 'awake sleep power standby'],
+  ['computer', 'desk', 'morning', 'Morning summary and reminders', 'morning summary reminder remind interview tomorrow closing weekly review thank you'],
+  ['computer', 'desk', 'startup', 'Start with Windows', 'start startup sign in boot login autostart windows'],
   ['connections', 'phone', 'detail', 'What phone notices say', 'private privacy urgent only interviews offers names employer'],
-  ['connections', 'tidy', '', 'Employee ratings, setting aside old roles, budget mode', 'rating ratings stars glassdoor reviews employees skip below old roles clear tidy 30 60 90 days budget night cheap batch'],
-  ['connections', 'schedule', '', 'When Job Hunt searches', 'schedule search times when how often quick check full search hours frequency'],
-  ['panel', 'panel', '', 'Browser side panel', 'side panel extension browser chrome edge fill forms pair connect'],
-  ['app', 'theme', '', 'Light or dark', 'dark light theme colour color night mode appearance look match windows'],
-  ['app', 'theme', '', 'Menu: light or dark', 'menu sidebar side bar light dark colour look'],
-  ['app', 'theme', '', 'Lists: roomy or compact', 'compact dense density rows tight roomy spacing more rows list'],
-  ['app', 'theme', '', 'Blocks: boxes or an open page', 'boxes cards open page white flat lines look'],
-  ['app', 'theme', '', 'Colour: blue, green, plum or slate', 'colour color accent blue green plum purple slate grey buttons links look'],
-  ['app', 'copies', '', 'Saved copies: restore one', 'backup backups copy copies restore put back recover undo lost'],
-  ['app', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
-  ['app', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
-  ['connections', 'desk', 'wake', 'Wake this computer for searches', 'wake sleep timer power standby night'],
-  ['connections', 'desk', 'browser', 'Browser that links open in', 'browser chrome edge firefox brave links open default'],
+  ['search', 'tidy', '', 'Employee ratings, setting aside old roles, budget mode', 'rating ratings stars glassdoor reviews employees skip below old roles clear tidy 30 60 90 days budget night cheap batch'],
+  ['search', 'schedule', '', 'When Job Hunt searches', 'schedule search times when how often quick check full search hours frequency'],
+  ['connections', 'panel', '', 'Browser side panel', 'side panel extension browser chrome edge fill forms pair connect'],
+  ['computer', 'theme', '', 'Light or dark', 'dark light theme colour color night mode appearance look match windows'],
+  ['computer', 'theme', '', 'Menu: light or dark', 'menu sidebar side bar light dark colour look'],
+  ['computer', 'theme', '', 'Lists: roomy or compact', 'compact dense density rows tight roomy spacing more rows list'],
+  ['computer', 'theme', '', 'Blocks: boxes or an open page', 'boxes cards open page white flat lines look'],
+  ['computer', 'theme', '', 'Colour: blue, green, plum or slate', 'colour color accent blue green plum purple slate grey buttons links look'],
+  ['computer', 'copies', '', 'Saved copies: restore one', 'backup backups copy copies restore put back recover undo lost'],
+  ['computer', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
+  ['computer', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
+  ['computer', 'desk', 'wake', 'Wake this computer for searches', 'wake sleep timer power standby night'],
+  ['computer', 'desk', 'browser', 'Browser that links open in', 'browser chrome edge firefox brave links open default'],
   ['connections', 'claude', '', 'Install Claude Code and sign in', 'claude code install sign in login subscription cli'],
-  ['panel', 'bookmark', '', 'Bookmark button and copied job links', 'bookmarklet bookmark clipboard copy link firefox safari without extension'],
-  ['app', 'files', 'dir', 'Folder for your CVs and letters as files', 'files folder documents word pdf tailored show files cv letter'],
-  ['app', 'version', '', 'Version and updates', 'version update upgrade new install automatic auto-update check'],
-  ['app', 'version', '', 'Your data folder', 'data folder files where stored directory'],
-  ['app', 'version', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
+  ['connections', 'bookmark', '', 'Bookmark button and copied job links', 'bookmarklet bookmark clipboard copy link firefox safari without extension'],
+  ['computer', 'files', 'dir', 'Folder for your CVs and letters as files', 'files folder documents word pdf tailored show files cv letter'],
+  ['computer', 'version', '', 'Version and updates', 'version update upgrade new install automatic auto-update check'],
+  ['computer', 'version', '', 'Your data folder', 'data folder files where stored directory'],
+  ['computer', 'version', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
   ['debug', 'calls', '', 'Claude, lately: calls and cost', 'usage calls cost spent tokens'],
+  ['itself', 'profile', 'letter_style', 'Letters and follow-ups: style, how you sign, when to follow up, weekly goal', 'letter letters style sign signature signing follow up chase goal weekly notes a day handwritten'],
+  ['search', 'sources', '', 'More job sources: keys for Adzuna, Jooble and others', 'sources source more boards adzuna jooble apify google jobs key keys indeed alerts'],
 ].map(([tab, set, field, label, words], i) => ({ id: 's' + i, tab, set, field, label, hay: (label + ' ' + words).toLowerCase() }));
 
 function findSettings(text) {
@@ -79,7 +84,7 @@ function findSettings(text) {
   if (!want.length) return [];
   return SETTINGS.filter(x => want.every(w => x.hay.includes(w))).slice(0, 8);
 }
-const tabName = k => ([...TABS, ...SECTIONS].find(t => t[0] === k) || TABS[0])[1];
+const tabName = k => (SECTIONS.find(t => t[0] === (PARENT[k] || k)) || SECTIONS[0])[1];
 function drawFound(box, text) {
   const hits = findSettings(text);
   box.innerHTML = (hits.length ? html`${hits.map(x => html`<a href="${placeOf(x.tab)}?hl=${x.id}"><b>${x.label}</b> <span class="m">· ${tabName(x.tab)}</span></a>`)}` : html`<div class="s m" style="padding:10px">No setting matches “${text}”.</div>`).s;
@@ -95,7 +100,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('click', ev => { if (!ev.target.closest('.setfind')) document.getElementById('setfound')?.setAttribute('hidden', ''); });
 
 // Which group of About you holds a field the settings search points at.
-const GROUP_OF = { name: 'me', rare: 'me', city: 'me', places: 'me', arrive_on: 'me', work_status: 'me', pay_floor: 'me', level: 'look', domain: 'look', avoid: 'look', wp_remote: 'look', max_age_days: 'limits', matters: 'matters', seniority: 'wants', letter_style: 'letters', keep_fit: 'auto', may_prepare: 'auto' };
+const GROUP_OF = { name: 'me', rare: 'me', city: 'me', places: 'where', arrive_on: 'me', work_status: 'me', pay_floor: 'limits', level: 'look', domain: 'look', avoid: 'limits', wp_remote: 'look', max_age_days: 'limits', matters: 'matters', seniority: 'wants', letter_style: 'letters', keep_fit: 'auto', may_prepare: 'auto' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const longDay = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const SEN = { mid: 'Mid-level', senior: 'Senior', lead: 'Team lead', manager: 'Manager', director: 'Director', executive: 'Executive' };
@@ -116,7 +121,7 @@ function cvControls(k, count) {
       ${more.length ? html`<div class="col" style="gap:6px"><span class="xs m">Titles this CV also suits. Tick the ones to add.</span><div class="row wrap" style="gap:6px">${more.map(t => html`<label class="chip" style="gap:5px;cursor:pointer"><input type="checkbox" name="more" value="${t}" style="margin:0">${t}</label>`)}</div>
         <div class="row" style="gap:8px"><button type="button" class="btn sm" data-act="addtitles" data-id="${k.cv.id}">Add the ticked titles</button><button type="button" class="btn sm ghost" data-act="droptitles" data-id="${k.cv.id}">None of these</button></div></div>` : ''}
       <label class="field">Words it is for <span class="h">Comma-separated. Claude picks this CV for postings that mention them.</span><input type="text" name="keywords" value="${(set.keywords || []).join(', ')}" placeholder="Vertex, SAP, e-invoicing"></label>
-      <label class="field">Letter style with this CV<select name="letter_style"><option value="">The one under About you</option>${[['standard', 'Standard'], ['formal', 'Formal: banks, government, law'], ['short', 'Short and direct'], ['warm', 'Warm and personal']].map(([v, x]) => html`<option value="${v}" ${set.letter_style === v ? 'selected' : ''}>${x}</option>`)}</select></label>
+      <label class="field">Letter style with this CV<select name="letter_style"><option value="">The one under What it does by itself</option>${[['standard', 'Standard'], ['formal', 'Formal: banks, government, law'], ['short', 'Short and direct'], ['warm', 'Warm and personal']].map(([v, x]) => html`<option value="${v}" ${set.letter_style === v ? 'selected' : ''}>${x}</option>`)}</select></label>
       <div class="row wrap" style="gap:8px"><button class="btn sm p">Save</button><button type="button" class="btn sm" data-act="moretitles" data-id="${k.cv.id}" data-busy="Looking…" title="Claude reads this CV and suggests job titles it suits that you don't look for yet. Nothing is added until you tick them.">Find more titles</button>
         <label class="btn sm" title="Reads a new file in place of this one. Its name and settings stay.">Replace file<input type="file" accept=".docx,.pdf,.txt,.md" hidden data-on="change" data-act="replacecv" data-id="${k.cv.id}"></label>
         <span class="grow"></span>${count > 1 ? html`<button type="button" class="btn sm ghost danger" data-act="delcv" data-id="${k.cv.id}" data-confirm="Remove this CV? Roles waiting to be sent that use it are scored and written again from your other CV, with your own edits kept.">Remove</button>` : ''}</div></form>
@@ -133,43 +138,45 @@ function cvControls(k, count) {
   </div>`;
 }
 
-function about(d, route) {
+// The profile's rows, by key. Each opens its own form, which saves only its fields.
+function profileRows(d, route) {
   const p = d.profile;
   d.cvs ||= []; d.facts ||= []; d.answers ||= []; p.titles ||= {};
-  const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
-  const open = route.q.open || (hit?.set === 'profile' ? GROUP_OF[hit.field] || '' : '');
   const t = p.titles, nt = (t.level || []).length + (t.step_up || []).length + (t.sideways || []).length;
   const wp = !p.workplaces?.length ? ['remote', 'hybrid', 'on site'] : p.workplaces.map(w => (w === 'onsite' ? 'on site' : w));
   const near = (d.area?.length || 0) + (p.places || []).length;
   const types = [['contract', 'contract'], ['part-time', 'part-time'], ['internship', 'internships']];
   const hidden = types.filter(([k]) => (p.no_types || []).includes(k)).map(x => x[1]);
   const limits = [p.max_age_days ? `Postings up to ${p.max_age_days === 1 ? '1 day' : p.max_age_days === 7 ? 'a week' : p.max_age_days === 14 ? '2 weeks' : p.max_age_days === 30 ? 'a month' : p.max_age_days + ' days'} old` : 'Any age of posting',
-    hidden.length ? `no ${hidden.join(', ')}` : 'contract, part-time and internships all shown', p.pay_strict && p.pay_floor ? 'nothing under your pay floor' : ''].filter(Boolean);
+    hidden.length ? `no ${hidden.join(', ')}` : 'contract, part-time and internships all shown', p.pay_floor ? `pay floor ${p.pay_floor.toLocaleString()}${p.pay_strict ? ', strictly' : ''}` : 'no pay floor', p.avoid?.length ? `never: ${p.avoid.join(', ')}` : ''].filter(Boolean);
   const wants = [p.seniority ? SEN[p.seniority] : '', p.terms === 'permanent' ? 'permanent only' : p.terms === 'contract' ? 'contract' : '', p.industries?.length ? `in ${p.industries.join(', ')}` : '',
     p.no_industries?.length ? `not in ${p.no_industries.join(', ')}` : '', p.deal_breakers?.length ? plural(p.deal_breakers.length, 'deal-breaker') : '', p.career_path ? `path: ${p.career_path}` : ''].filter(Boolean);
   const sign = (p.signature || '').split('\n').map(x => x.trim()).filter(Boolean).join(' ');
   const save = html`<div class="row" style="gap:8px;margin-top:4px"><button class="btn sm p">Save</button><a class="btn sm ghost" href="${with_(route, { open: '' })}">Cancel</a></div>`;
   const form = (group, body) => html`<form data-act="saveprofile" data-group="${group}" class="col" style="gap:12px" data-set="profile">${body}${save}</form>`;
   const rows = [
-    ['me', 'You', ['', p.name || 'No name yet'], [p.headline, p.city ? `${[p.city, p.country].filter(Boolean).join(', ')}${near ? ` (and ${plural(near, 'nearby place')})` : ''}` : 'No city yet', p.arrive_on ? `arriving ${longDay(p.arrive_on)}` : '', `right to work ${p.work_status ? WORK[p.work_status].replace(/^Yes, /, '').toLowerCase() : 'not said yet'}`, p.pay_floor ? `pay floor ${p.pay_floor.toLocaleString()}` : 'no pay floor'].filter(Boolean).join(' · '),
+    ['me', 'You', ['', p.name || 'No name yet'], [p.headline, p.city ? [p.city, p.country].filter(Boolean).join(', ') : 'No city yet', p.arrive_on ? `arriving ${longDay(p.arrive_on)}` : '', `right to work ${p.work_status ? WORK[p.work_status].replace(/^Yes, /, '').toLowerCase() : 'not said yet'}`].filter(Boolean).join(' · '),
       form('me', html`<div class="grid2"><label class="field">Name<input type="text" name="name" value="${p.name}"></label><label class="field">How you describe yourself<input type="text" name="headline" value="${p.headline}"></label></div>
       <label class="field">The one thing few other applicants have <span class="h">Job Hunt leads with this.</span><input type="text" name="rare" value="${p.rare}"></label>
       <div class="grid3"><label class="field">City you want to work in<input type="text" name="city" value="${p.city}"></label><label class="field">Country<input type="text" name="country" value="${p.country}"></label><label class="field">Where you live now<input type="text" name="home" value="${p.home}"></label></div>
-      <label class="field">Other places to search <span class="h">${d.area?.length ? html`<details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">${p.city} already includes ${d.area.length} places</summary> ${d.area.join(', ')}.</details> Add any others here, comma-separated. Each is searched for every title.` : 'Other towns you would work in, comma-separated. Each is searched for every title.'}</span><input type="text" name="places" value="${(p.places || []).join(', ')}" placeholder="${d.area?.length ? 'Hamilton, Guelph' : ''}"></label>
-      <div class="grid3"><label class="field">You arrive on <span class="h">Leave empty if you are there.</span><input type="date" name="arrive_on" value="${p.arrive_on}"></label>
-        <label class="field">Allowed to work there on arrival<select name="work_status">${Object.entries(WORK).map(([k, v]) => html`<option value="${k}" ${p.work_status === k ? 'selected' : ''}>${v}</option>`)}</select></label>
-        <label class="field">Lowest yearly salary<input type="number" name="pay_floor" value="${p.pay_floor || ''}" placeholder="No floor"></label></div>
+      <div class="grid2"><label class="field">You arrive on <span class="h">Leave empty if you are there.</span><input type="date" name="arrive_on" value="${p.arrive_on}"></label>
+        <label class="field">Allowed to work there on arrival<select name="work_status">${Object.entries(WORK).map(([k, v]) => html`<option value="${k}" ${p.work_status === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>
       <label class="row s" style="font-weight:500"><input type="checkbox" name="start_early" ${p.start_early ? 'checked' : ''}> Open to starting remotely before you arrive</label>`)],
-    ['look', 'What to look for', [nt ? 'good' : 'warn', nt ? plural(nt, 'title') : 'No titles'], [`${(t.level || []).length} at your level, ${(t.step_up || []).length} a step up, ${(t.sideways || []).length} sideways`, p.domain?.length ? `field words: ${p.domain.join(', ')}` : '', p.avoid?.length ? `never: ${p.avoid.join(', ')}` : '', wp.join(', ')].filter(Boolean).join(' · '),
+    ['look', 'Titles and field words', [nt ? 'good' : 'warn', nt ? plural(nt, 'title') : 'No titles'], [`${(t.level || []).length} at your level, ${(t.step_up || []).length} a step up, ${(t.sideways || []).length} sideways`, p.domain?.length ? `field words: ${p.domain.join(', ')}` : '', wp.join(', ')].filter(Boolean).join(' · '),
       form('look', html`<p class="xs m">One title per line. All three groups are searched equally often. <a href="#/career">Career path</a> can add more.</p>
       <div class="grid3"><label class="field">At your level<textarea name="level" rows="4">${(t.level || []).join('\n')}</textarea></label><label class="field">A step up<textarea name="step_up" rows="4">${(t.step_up || []).join('\n')}</textarea></label><label class="field">Sideways<textarea name="sideways" rows="4">${(t.sideways || []).join('\n')}</textarea></label></div>
-      <div class="grid2"><label class="field">Words that mark your field <span class="h">A title with one of these is always read. Comma-separated.</span><input type="text" name="domain" value="${(p.domain || []).join(', ')}"></label>
-        <label class="field">Never show <span class="h">Titles or employers. Comma-separated.</span><input type="text" name="avoid" value="${(p.avoid || []).join(', ')}"></label></div>
+      <label class="field">Words that mark your field <span class="h">A title with one of these is always read. Comma-separated.</span><input type="text" name="domain" value="${(p.domain || []).join(', ')}"></label>
       <div class="row wrap" style="gap:16px"><span class="s" style="font-weight:600">Ways of working:</span>${['remote', 'hybrid', 'onsite'].map(w => html`<label class="row s" style="gap:5px"><input type="checkbox" name="wp_${w}" ${!p.workplaces?.length || p.workplaces.includes(w) ? 'checked' : ''}> ${w === 'onsite' ? 'On site' : w[0].toUpperCase() + w.slice(1)}</label>`)}</div>`)],
-    ['limits', 'Hard limits', p.max_age_days || hidden.length || p.pay_strict ? ['blue', 'On'] : ['', 'None'], limits.join(' · '),
+    ['where', 'Places', ['', plural(1 + near, 'place')], p.city ? `${[p.city, p.country].filter(Boolean).join(', ')}${near ? ` and ${plural(near, 'nearby place')}` : ''}` : 'Your city is set under About you',
+      form('where', html`<p class="xs m">Your own city is set under <a href="#/settings/you?open=me">About you</a>${p.city ? ` (${p.city})` : ''}.</p>
+      <label class="field">Other places to search <span class="h">${d.area?.length ? html`<details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">${p.city} already includes ${d.area.length} places</summary> ${d.area.join(', ')}.</details> Add any others here, comma-separated. Each is searched for every title.` : 'Other towns you would work in, comma-separated. Each is searched for every title.'}</span><input type="text" name="places" value="${(p.places || []).join(', ')}" placeholder="${d.area?.length ? 'Hamilton, Guelph' : ''}"></label>
+      `)],
+    ['limits', 'Hard limits and pay', p.max_age_days || hidden.length || p.pay_strict || p.avoid?.length ? ['crit', 'Hard'] : ['', 'No limits'], limits.join(' · '),
       form('limits', html`<p class="xs m">A posting that breaks one of these is set aside without being read. You can still see them under Roles → Set aside.</p>
+      <div class="grid2"><label class="field">Lowest yearly salary <span class="h">Also used to answer forms.</span><input type="number" name="pay_floor" value="${p.pay_floor || ''}" placeholder="No floor"></label>
+        <label class="field">Never show <span class="h">Titles or employers. Comma-separated.</span><input type="text" name="avoid" value="${(p.avoid || []).join(', ')}"></label></div>
       <div class="grid3"><label class="field">Posted no longer ago than<select name="max_age_days">${[[0, 'Any age'], [1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']].map(([v, x]) => html`<option value="${v}" ${(p.max_age_days || 0) === v ? 'selected' : ''}>${x}</option>`)}</select></label>
-        <label class="row s" style="gap:6px;font-weight:500;align-self:end;height:36px"><input type="checkbox" name="pay_strict" ${p.pay_strict ? 'checked' : ''}> Set aside roles that pay under your floor${p.pay_floor ? ` (${p.pay_floor.toLocaleString()})` : ' (set it under You)'}</label></div>
+        <label class="row s" style="gap:6px;font-weight:500;align-self:end;height:36px"><input type="checkbox" name="pay_strict" ${p.pay_strict ? 'checked' : ''}> Set aside roles that pay under the lowest salary</label></div>
       <div class="row wrap" style="gap:16px"><span class="s" style="font-weight:600">Never show:</span>${[['contract', 'Contract'], ['part-time', 'Part-time'], ['internship', 'Internships']].map(([k, x]) => html`<label class="row s" style="gap:5px"><input type="checkbox" name="no_${k}" ${(p.no_types || []).includes(k) ? 'checked' : ''}> ${x}</label>`)}</div>`)],
     ['matters', 'What matters to you', p.matters ? ['good', 'Written'] : ['warn', 'Not yet'], p.matters ? `“${p.matters.length > 150 ? p.matters.slice(0, 150) + '…' : p.matters}”` : 'In your own words; Claude weighs every role by it',
       form('matters', html`<label class="field">What matters to you in a job <span class="h">In your own words. Claude weighs every role by it.</span><textarea name="matters" rows="3" maxlength="1500" placeholder="A team that ships; no on-call; within 40 minutes by train; a manager who was an accountant.">${p.matters || ''}</textarea></label>`)],
@@ -190,27 +197,30 @@ function about(d, route) {
       <div class="row wrap" style="gap:10px"><span class="s grow" style="min-width:220px"><b>Your handwritten signature</b> <span class="m">· a picture of it, placed under the closing in every letter (Word and PDF). PNG or JPEG.</span></span>
         ${d.signature_picture ? html`<img src="/api/profile/signature-picture?t=${Date.now()}" alt="Your signature" style="height:36px;max-width:180px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--line);padding:2px 6px"><button type="button" class="btn sm ghost" data-act="dropsig">Remove</button>` : ''}
         <label class="btn sm">${d.signature_picture ? 'Use another' : 'Add a picture'}<input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden data-on="change" data-act="addsig"></label></div>`)],
-    ['auto', 'What Job Hunt does by itself', ['', `Fit ${p.keep_fit ?? 55}+`], [`Keeps roles from fit ${p.keep_fit ?? 55}`, p.may_prepare === 'ask' ? 'asks before writing anything' : `writes the CV and letter straight away from fit ${p.prepare_fit ?? 70}`, p.prepare_max ? `at most ${p.prepare_max} per search` : 'no limit per search'].join(' · '),
+    ['auto', 'Fit and preparing', ['', `Fit ${p.keep_fit ?? 55}+`], [`Keeps roles from fit ${p.keep_fit ?? 55}`, p.may_prepare === 'ask' ? 'asks before writing anything' : `writes the CV and letter straight away from fit ${p.prepare_fit ?? 70}`, p.prepare_max ? `at most ${p.prepare_max} per search` : 'no limit per search'].join(' · '),
       form('auto', html`<div class="grid3" data-set="fit"><label class="field">Fit a role needs <span class="h">Under this, it is set aside. 55 unless you say.</span><input type="number" name="keep_fit" min="30" max="95" value="${p.keep_fit ?? 55}"></label>
         <label class="field">Write documents from fit <span class="h">85 for strong fits only; the same as the first for all.</span><input type="number" name="prepare_fit" min="30" max="100" value="${p.prepare_fit ?? 70}"></label>
         <label class="field">Most to write in one search <span class="h">0 for no limit. The rest wait on Today.</span><input type="number" name="prepare_max" min="0" max="200" value="${p.prepare_max || 0}"></label></div>
       <label class="field" style="max-width:420px">When a strong role appears<select name="may_prepare"><option value="do" ${p.may_prepare !== 'ask' ? 'selected' : ''}>Write the CV and letter straight away</option><option value="ask" ${p.may_prepare === 'ask' ? 'selected' : ''}>Ask me before writing anything</option></select></label>
       <p class="xs m">Job Hunt never submits an application or sends a message. That is always you.</p>`)],
   ];
-  return html`<div class="cols wide"><div class="card" style="padding:0;align-self:start">${rows.map(([key, name, [tone, word], sum, body], i) => {
-      const on = open === key;
-      return html`<div class="fold ${on ? 'open' : ''}" style="${i ? 'border-top:1px solid var(--line2)' : ''}">
-        <a class="foldhead" href="${with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm">${on ? 'Close' : 'Change'}</span></a>
-        ${on ? html`<div class="foldbody">${body}</div>` : ''}</div>`; })}</div>
-  <div class="col" style="gap:14px">
+  return Object.fromEntries(rows.map(r => [r[0], r]));
+}
+
+// CVs, what Job Hunt knows, and answers saved for forms.
+function aboutSide(d, route, more) {
+  const FACTS_SHOWN = 8, facts = d.facts || [];
+  const fact = f => html`<div class="row top-al"><span class="grow">${f.text}</span><button class="btn sm ghost" data-act="delfact" data-id="${f.id}" aria-label="Forget this">Forget</button></div>`;
+  return html`<div class="grid2" style="align-items:start;gap:14px"><div class="col" style="gap:14px">
     <div class="card" data-set="cvs"><div class="row"><h4 class="grow">Your CVs</h4><label class="btn sm">Add another<input type="file" accept=".docx,.pdf,.txt,.md" hidden data-on="change" data-act="addcv"></label></div><div class="col" style="margin-top:10px;gap:10px">${d.cvs.map(c => {
       const on = String(route.q.cv) === String(c.id);
       return html`<div class="col" style="gap:8px"><div class="row"><div class="grow"><b class="s">${c.name}</b><div class="xs m">${c.filename} · added ${rel(c.created_at)}${(c.titles || []).length ? html` · for ${c.titles.slice(0, 2).join(', ')}${c.titles.length > 2 ? '…' : ''}` : ''}</div></div>
         <a class="btn sm" href="${with_(route, { cv: on ? '' : c.id, open: '', hl: '' })}" title="Titles and words this CV is for, its letter style, a new file in its place, and what Claude read from it.">${on ? 'Close' : 'Change'}</a><a class="btn sm" href="/api/cvs/${c.id}/file">Download</a></div>
         ${on && d.cvlook?.cv?.id === c.id ? cvControls(d.cvlook, d.cvs.length) : ''}</div>`; })}</div>
       <p class="xs m" style="margin-top:8px">Word or PDF. Reading one takes about a minute.</p></div>
+    ${more}</div><div class="col" style="gap:14px">
     <div class="card" data-set="facts"><h4>What Job Hunt knows about you</h4><p class="xs m" style="margin-top:3px">Facts beyond your CV. Used wherever they help, never invented.</p>
-      <div class="col s" style="margin-top:8px;gap:6px">${d.facts.map(f => html`<div class="row top-al"><span class="grow">${f.text}</span><button class="btn sm ghost" data-act="delfact" data-id="${f.id}" aria-label="Forget this">Forget</button></div>`)}</div>
+      <div class="col s" style="margin-top:8px;gap:6px">${facts.slice(0, FACTS_SHOWN).map(fact)}${facts.length > FACTS_SHOWN ? html`<details><summary class="s" style="cursor:pointer">${plural(facts.length - FACTS_SHOWN, 'more fact')}</summary><div class="col" style="gap:6px;margin-top:6px">${facts.slice(FACTS_SHOWN).map(fact)}</div></details>` : ''}</div>
       <form data-act="addfact" class="row" style="margin-top:8px;gap:6px"><input type="text" name="text" placeholder="I am a CPA in good standing" aria-label="A fact about you"><button class="btn sm">Add</button></form></div>
     <div class="card" data-set="answers"><h4>Answers saved for forms</h4><p class="xs m" style="margin-top:3px">Asked once, reused on every application.${d.answers.length ? '' : ' None yet.'}</p>
       ${d.answers.length ? html`<div class="col s" style="margin-top:8px;gap:8px">${d.answers.map(a => html`<div class="row top-al"><div class="grow"><b>${a.question}</b><div class="ink2">${a.answer}</div></div><button class="btn sm ghost" data-act="delanswer" data-id="${a.id}">Remove</button></div>`)}</div>` : ''}</div>
@@ -308,11 +318,10 @@ function googleCard(g) {
 }
 const clockOf = ts => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-function connections(d, route) {
+// The rows for connections, sources, search times and this computer, by key.
+function connRows(d) {
   const cl = d.claude, ph = d.phone, m = d.mail, ext = d.ext;
   const usage = Object.entries(d.usage || {}).sort((a, b) => b[1].calls - a[1].calls);
-  const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
-  const open = route.q.open || (hit ? { talkset: 'owncal' }[hit.set] || hit.set : '');
   const gg = d.google;
   const claude = html`<form data-act="savellm" class="card col" style="gap:10px" data-set="claude"><div class="row"><h3 class="grow">Claude</h3><span class="chip ${cl.engine && cl.ok ? 'good' : 'warn'}">${cl.engine ? (cl.ok ? 'Connected' : 'Resting') : 'Not connected'}</span></div>
       <p class="s m">Claude does the reading and writing. ${cl.note && !cl.ok ? html`<b style="color:var(--warn)">${cl.note}</b>` : ''}</p>
@@ -368,11 +377,11 @@ function connections(d, route) {
   const model = (d.models || []).find(x => x.ID === cl.model)?.Name || '';
   const ts = cal.talkset || {}, ss = d.searchset?.set || {};
   const rows = [
-    ['claude', 'Claude', cl.engine ? (cl.ok ? ['good', 'Connected'] : ['warn', 'Resting']) : ['warn', 'Not connected'],
+    ['claude', 'Sign-in, model and limit', cl.engine ? (cl.ok ? ['good', 'Connected'] : ['warn', 'Resting']) : ['warn', 'Not connected'],
       cl.engine ? `${{ 'claude-code': 'Your Claude subscription', api: 'An API key', demo: 'Sample answers (no Claude)' }[cl.engine] || cl.engine}${model ? ' · ' + model : ''} · ${cl.calls} calls today${cl.note && !cl.ok ? ' · ' + cl.note : ''}` : 'Claude does the reading and writing', claude],
     ['otherai', 'Another AI', oa.on ? (oa.ok ? ['good', 'On'] : ['warn', 'Resting']) : ['', 'Off'],
       oa.on ? `${(d.other_services || []).find(x => x.Base === oa.base)?.Name || oa.base} · ${oa.model} · ${oa.use === 'all' ? 'everything it can do' : 'searching only'}${oa.note ? ' · ' + oa.note : ''}` : 'ChatGPT, Grok, Gemini or a model on this computer, for the searching or for more', otherAI(d)],
-    ['mail', 'Your inbox', m.on ? (m.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
+    ['mail', 'Watching for replies', m.on ? (m.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
       m.on ? (m.note || `${m.host || 'Mail'} · ${m.last_at ? 'checked ' + rel(m.last_at) : 'not checked yet'}${m.every ? `, every ${m.every} minutes` : ''}`) : 'Notices replies the moment they arrive; reads only unless you switch more on', mail],
     ['owncal', 'Your calendar', cal.on ? (cal.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
       `${cal.on ? (cal.note || 'Read only') : 'Not connected'} · interviews ${ts.from ?? 9} to ${ts.to ?? 17}, ${ts.minutes ?? 60} minutes each, ${ts.offer ?? 3} times offered`, ownCalendar(d.owncal)],
@@ -387,14 +396,68 @@ function connections(d, route) {
     ['vpn', 'VPN for blocked sources', d.vpn?.server ? ['good', 'On'] : ['', 'Off'],
       d.vpn?.server ? `${d.vpn.server} · ${d.vpn.through.length ? vpnSum(d.vpn) : 'no source goes through it yet'}` : 'For job sources that turn away the country you are in, such as Adzuna', vpnCard(d)],
     ['schedule', 'Search times', ['good', 'On'], `Full searches at ${sc.full.length ? sc.full.map(hhmm).join(', ') : 'no set times'} · quick checks every ${sc.fast_minutes || 20} minutes`, schedule(d)],
-    ['tidy', 'Ratings, old roles and budget', !ss.ratings_off || ss.min_rating || ss.clear_days || ss.budget ? ['blue', 'On'] : ['', 'Off'], tidySum(d), tidyCard(d)],
-    ['desk', 'On this computer', ['good', 'On'], [d.startup?.on ? 'Starts when you sign in' : 'Does not start by itself', k.notify ? 'Windows notifications on' : 'no Windows notifications', k.morning >= 0 ? `morning summary at ${k.morning}:00` : 'no morning summary'].join(' · '), thisComputer(d)],
+    ['tidy', 'Ratings, old roles and budget', !ss.ratings_off || ss.min_rating || ss.clear_days || ss.budget ? ['good', 'On'] : ['', 'Off'], tidySum(d), tidyCard(d)],
+    ['desk', 'Start-up, notices and power', ['good', 'On'], [d.startup?.on ? 'Starts when you sign in' : 'Does not start by itself', k.notify ? 'Windows notifications on' : 'no Windows notifications', k.morning >= 0 ? `morning summary at ${k.morning}:00` : 'no morning summary'].join(' · '), thisComputer(d)],
   ];
-  return html`<div class="card" style="padding:0">${rows.map(([key, name, [tone, word], sum, body], i) => {
-      const on = open === key;
-      return html`<div class="fold ${on ? 'open' : ''}" style="${i ? 'border-top:1px solid var(--line2)' : ''}">
-        <a class="foldhead" href="${with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm">${on ? 'Close' : word === 'Off' || word === 'None' || word === 'Not connected' ? 'Set up' : 'Change'}</span></a>
+  if (ext) rows.push(['panel', 'Getting it and pairing', ext.paired_at ? ['good', 'Connected'] : ['', 'Off'], ext.paired_at ? `Connected ${rel(ext.paired_at)}${d.ext_pending ? ' · another is asking to connect' : ''}` : d.ext_pending ? 'A side panel is asking to connect' : 'Fills application forms in Chrome or Edge; you press Submit', panel(d)]);
+  return Object.fromEntries(rows.map(r => [r[0], r]));
+}
+
+const NOT_SET = ['Off', 'None', 'Not connected', 'Not set up'];
+function folds(title, note, rows, open, route) {
+  rows = rows.filter(Boolean);
+  if (!rows.length) return '';
+  return html`<div class="card" style="padding:0"><div class="foldtitle"><h4>${title}</h4>${note ? html`<p class="xs m">${note}</p>` : ''}</div>${rows.map(([key, name, [tone, word], sum, body]) => {
+      const on = open === key, unset = NOT_SET.includes(word);
+      return html`<div class="fold ${on ? 'open' : ''}">
+        <a class="foldhead" href="${with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm ${unset && !on ? 'p' : ''}">${on ? 'Close' : unset ? 'Set up' : 'Change'}</span></a>
         ${on ? html`<div class="foldbody">${body}</div>` : ''}</div>`; })}</div>`;
+}
+// The row a found setting lives in, opened when the page is reached through the find box.
+function openOf(route) {
+  if (route.q.open) return route.q.open;
+  const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
+  if (!hit) return '';
+  if (hit.set === 'profile') return GROUP_OF[hit.field] || '';
+  return { talkset: 'owncal', bookmark: 'panel' }[hit.set] || hit.set;
+}
+function group(tab, d, route) {
+  const open = openOf(route);
+  if (tab === 'you') {
+    const P = profileRows(d, route), country = d.profile.country;
+    return html`<div class="col" style="gap:14px">${folds('You', 'Used in every CV, letter and form. Claude never invents beyond it.', [P.me], open, route)}
+      ${aboutSide(d, route, html`<div class="card row" style="gap:12px"><div class="grow"><h4>Arriving${country ? ` in ${country}` : ''}</h4><p class="xs m" style="margin-top:3px">Your CV in local form, your experience in their terms, and ready answers to the questions newcomers get.</p></div><a class="btn sm" href="#/settings/arriving">Open</a></div>`)}</div>`;
+  }
+  if (tab === 'search') {
+    const P = profileRows(d, route), C = connRows(d);
+    return html`<div class="col" style="gap:14px">${folds('What to look for', '', [P.look, P.where], open, route)}
+      ${folds('What you want from a job', 'Claude weighs every role by these when it reads it. Hard limits set a role aside without reading it.', [P.wants, P.matters, P.limits], open, route)}
+      ${folds('Where it looks', html`How each source is doing is under <a href="#/radar?tab=sources">Roles → Sources</a>.`, [C.sources, C.vpn], open, route)}
+      ${folds('When it searches', '', [C.schedule, C.tidy], open, route)}</div>`;
+  }
+  if (tab === 'itself') {
+    const P = profileRows(d, route);
+    return folds('What it does by itself', 'Job Hunt never submits an application or sends a message. That is always you.', [P.auto, P.letters], open, route);
+  }
+  if (tab === 'connections') {
+    const C = connRows(d);
+    // A side panel asking to connect needs the Approve button in sight.
+    const open = openOf(route) || (d.ext_pending ? 'panel' : '');
+    return html`<div class="col" style="gap:14px">${folds('Claude', 'Does the reading and writing. Another AI can take the cheaper reading.', [C.claude, C.otherai], open, route)}
+      ${folds('Your inbox', 'Read-only unless you switch more on. Nothing is sent until you press Send.', [C.mail], open, route)}
+      ${folds('Calendar', 'Two separate parts. Your own calendar is read through its private address, which is never shown back here or given to Claude. Google Calendar both ways needs its own sign-in.', [C.owncal, C.google], open, route)}
+      ${folds('Your phone', 'Two separate parts: notices through the free ntfy app, and Job Hunt in your phone\'s browser, which can only look and do a few things to roles.', [C.phone, C.phoneaccess], open, route)}
+      ${folds('Browser side panel', 'Fills application forms in your browser. You press Submit; it never does.', [C.panel], open, route)}</div>`;
+  }
+  if (tab === 'computer') {
+    const C = connRows(d);
+    return html`<div class="col" style="gap:14px">${folds('Running', '', [C.desk], open, route)}
+      ${theApp(d, route)}
+      <div class="card row" style="gap:12px"><div class="grow"><h4>If something goes wrong</h4><p class="xs m" style="margin-top:3px">The record to send with a problem, recent problems, what Claude was used for, and changes Job Hunt made to your settings.</p></div><a class="btn sm" href="#/settings/debug">Open</a></div></div>`;
+  }
+  if (tab === 'arriving') return html`<p class="s"><a href="#/settings/you">← About you</a></p>${arriving(d)}`;
+  if (tab === 'debug') return html`<p class="s"><a href="#/settings/computer">← This computer</a></p>${debugging(d)}`;
+  return '';
 }
 
 // Another AI in Claude's place, for the searching or for everything. The key
@@ -430,7 +493,7 @@ const VPN_STATE = { working: ['good', 'Working'], problem: ['warn', 'Problem'], 
 // file, and a switch for each source. The file's key never comes back here.
 function vpnCard(d) {
   const v = d.vpn || { through: [], choices: [] };
-  return html`<div class="card col" style="gap:12px">
+  return html`<div class="card col" style="gap:12px" data-set="vpn">
     <p class="s m">Some job sources turn away the country you are in. Job Hunt can send just those through a VPN server in a country they serve. Only the sources switched on below go through it: Claude, your inbox, everything else in Job Hunt and the rest of your computer stay on your own connection, and the VPN app doesn't need to be open. Once a file is here, a source that turns your country away is switched on by itself.</p>
     <div class="row wrap" style="gap:10px"><b class="s grow">${v.server ? html`Server: ${v.server}` : 'No VPN file yet'}</b>
       <label class="btn sm ${v.server ? '' : 'p'}" title="A WireGuard configuration file from your VPN account">${v.server ? 'Choose another file' : 'Choose a WireGuard file'}<input type="file" accept=".conf,text/plain" hidden data-on="change" data-act="vpnfile"></label>
@@ -475,7 +538,7 @@ function moreSources(d) {
         ${!alerts && !indeed && s.has_key ? html`<button type="button" class="btn sm" data-act="testsource" data-id="${s.id}" data-busy="${s.id === 'apify' ? 'Searching LinkedIn, about a minute…' : 'Asking…'}" title="${s.id === 'apify' ? 'Runs one real LinkedIn search for 10 postings through your scraper (about a cent) and says what came back.' : 'Runs one small search now and says what came back.'}">Test</button><button type="button" class="btn sm ghost" data-act="delsource" data-id="${s.id}" data-confirm="Remove the key for ${s.name}? Roles already found there stay.">Remove the key</button>` : ''}
         <span class="grow"></span>${s.at ? html`<span class="xs m">Last answered ${ago(s.at)}: ${s.seen} posting${s.seen === 1 ? '' : 's'}${alerts || s.new ? `, ${s.new} new` : ''}</span>` : ''}</div></form>`;
   };
-  return html`<div class="card col" style="gap:12px"><div><h3>More job sources</h3>
+  return html`<div class="card col" style="gap:12px" data-set="sources"><div><h3>More job sources</h3>
     <p class="s m" style="margin-top:4px">Other places Job Hunt can search with your titles and city. Each needs a key that you get yourself, free. A new key is tried with one small search before it is saved. A key is kept only in Job Hunt's data file on this computer and is sent only to the service it is for.</p></div>
     ${(d.more || []).map(row)}</div>`;
 }
@@ -668,34 +731,29 @@ function debugging(d) {
 }
 
 export default {
-  title: (d, route) => route.parts[0] === 'settings' ? 'Settings' : 'You',
-  sub: (d, route) => route.parts[0] === 'settings' ? ({ connections: 'Claude, more job sources, your phone, your inbox, this computer, and when to search', panel: 'Get it, put it in your browser, connect it', app: 'Version, updates, your data and saved copies', debug: 'What Job Hunt has been doing, and the record to send with a problem' })[route.parts[1] || 'connections']
-    : ({ '': 'What Job Hunt knows and looks for', arriving: 'Closing the gap for a newcomer' })[route.parts[1] || ''],
+  title: () => 'Settings',
+  sub: (d, route) => SUBS[route.parts[1]] || SUBS.you,
   topics: ['you', 'profile', 'connections', 'app'],
   load(route) {
-    const tab = route.parts[0] === 'settings' ? route.parts[1] || 'connections' : route.parts[1] || '';
+    const tab = route.parts[1] || 'you';
+    const conn = () => Promise.all([api('connections'), api('phoneaccess').catch(() => null), api('owncal').catch(() => null), api('google').catch(() => null), api('searchset').catch(() => null)]).then(([c, pa, oc, g, ss]) => ({ ...c, phoneaccess: pa, owncal: oc, google: g, searchset: ss }));
+    const you = () => route.q.cv ? Promise.all([api('you'), api(`cvs/${route.q.cv}/look`).catch(() => null)]).then(([y, k]) => ({ ...y, cvlook: k })) : api('you');
+    const theapp = () => Promise.all([api('app'), api('import/old').catch(() => null), api('changes').catch(() => []), api('backups').catch(() => null), api('files').catch(() => null)]).then(([a, o, h, b, fl]) => ({ ...a, old: o, history: h, backups: b, files: fl }));
     switch (tab) {
       case 'arriving': return api('arriving');
-      case 'panel': return api('connections');
-      case 'connections': return Promise.all([api('connections'), api('phoneaccess').catch(() => null), api('owncal').catch(() => null), api('google').catch(() => null), api('searchset').catch(() => null)]).then(([c, pa, oc, g, ss]) => ({ ...c, phoneaccess: pa, owncal: oc, google: g, searchset: ss }));
-      case 'app': return Promise.all([api('app'), api('import/old').catch(() => null), api('changes').catch(() => []), api('backups').catch(() => null), api('files').catch(() => null)]).then(([a, o, h, b, fl]) => ({ ...a, old: o, history: h, backups: b, files: fl }));
       case 'debug': return Promise.all([api('app'), api('debug').catch(() => null)]).then(([a, g]) => ({ ...a, debug: g }));
+      case 'connections': return conn();
+      case 'search': return Promise.all([conn(), you()]).then(([c, y]) => ({ ...c, ...y }));
+      case 'computer': return Promise.all([conn(), theapp()]).then(([c, a]) => ({ ...c, ...a }));
     }
-    if (route.q.cv) return Promise.all([api('you'), api(`cvs/${route.q.cv}/look`).catch(() => null)]).then(([y, k]) => ({ ...y, cvlook: k }));
-    return api('you');
+    return you();
   },
   view(d, route) {
     const find = html`<div class="setfind"><input type="text" id="setfind" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" title="Type what you are looking for, such as dark, salary, backup or phone. Enter opens the first match."><div class="found" id="setfound" hidden></div></div>`;
-    if (route.parts[0] === 'settings') {
-      const tab = route.parts[1] || 'connections';
-      return html`<div class="body"><div class="setwrap"><nav class="setmenu" aria-label="Settings">${find}
-        ${SECTIONS.map(([k, v, w]) => html`<a class="${k === tab ? 'on' : ''}" href="#/settings/${k}" ${k === tab ? 'aria-current="page"' : ''}><b>${v}</b><span class="xs m">${w}</span></a>`)}</nav>
-        <div class="setbody">${tab === 'panel' ? panel(d) : tab === 'app' ? theApp(d, route) : tab === 'debug' ? debugging(d) : connections(d, route)}</div></div></div>`;
-    }
-    const tab = route.parts[1] || '';
-    return html`<div class="body"><div class="tabs">${TABS.map(([k, v]) => html`<a class="${k === tab ? 'on' : ''}" href="#/you${k ? '/' + k : ''}">${v}</a>`)}
-        <a href="#/settings/connections" title="Connections, the browser side panel, the app and debugging have their own page">Settings →</a>${find}</div>
-      ${tab === 'arriving' ? arriving(d) : about(d, route)}</div>`;
+    const tab = route.parts[1] || 'you', mark = PARENT[tab] || tab;
+    return html`<div class="body"><div class="setwrap"><nav class="setmenu" aria-label="Settings">${find}
+      ${SECTIONS.map(([k, v, w]) => html`<a class="${k === mark ? 'on' : ''}" href="#/settings/${k}" ${k === mark ? 'aria-current="page"' : ''}><b>${v}</b><span class="xs m">${w}</span></a>`)}</nav>
+      <div class="setbody">${group(tab, d, route)}</div></div></div>`;
   },
   // A setting found through the search box is brought into view and marked, once.
   after(root, d, route) {
@@ -728,7 +786,7 @@ export default {
         let up = false;
         try { up = (await fetch('/api/state', { cache: 'no-store' })).ok; } catch { up = false; }
         if (!up) gone = true;
-        if (up && (gone || Date.now() - began > 6000)) { location.hash = '#/settings/app'; location.reload(); return; }
+        if (up && (gone || Date.now() - began > 6000)) { location.hash = '#/settings/computer'; location.reload(); return; }
         if (Date.now() - began > 60000) { document.body.innerHTML = '<div class="setup"><div class="card empty"><h3>Job Hunt did not come back</h3><p>Start it again from the Start menu. A copy that was waiting is put back then.</p></div></div>'; return; }
         setTimeout(look, 700);
       };
@@ -757,9 +815,10 @@ export default {
       // Each group sends only its own fields; the rest of the profile stays as it is.
       const wp = ['remote', 'hybrid', 'onsite'].filter(w => f['wp_' + w]);
       const body = {
-        me: () => ({ name: f.name, headline: f.headline, rare: f.rare, city: f.city, places: lines(f.places), country: f.country, home: f.home, arrive_on: f.arrive_on, work_status: f.work_status, pay_floor: +f.pay_floor || 0, start_early: !!f.start_early }),
-        look: () => ({ titles: { level: titleLines(f.level), step_up: titleLines(f.step_up), sideways: titleLines(f.sideways) }, domain: lines(f.domain), avoid: lines(f.avoid), workplaces: wp.length === 3 ? [] : wp }),
-        limits: () => ({ pay_strict: !!f.pay_strict, max_age_days: +f.max_age_days || 0, no_types: ['contract', 'part-time', 'internship'].filter(k => f['no_' + k]) }),
+        me: () => ({ name: f.name, headline: f.headline, rare: f.rare, city: f.city, country: f.country, home: f.home, arrive_on: f.arrive_on, work_status: f.work_status, start_early: !!f.start_early }),
+        where: () => ({ places: lines(f.places) }),
+        look: () => ({ titles: { level: titleLines(f.level), step_up: titleLines(f.step_up), sideways: titleLines(f.sideways) }, domain: lines(f.domain), workplaces: wp.length === 3 ? [] : wp }),
+        limits: () => ({ pay_floor: +f.pay_floor || 0, avoid: lines(f.avoid), pay_strict: !!f.pay_strict, max_age_days: +f.max_age_days || 0, no_types: ['contract', 'part-time', 'internship'].filter(k => f['no_' + k]) }),
         matters: () => ({ matters: f.matters }),
         wants: () => ({ seniority: f.seniority, terms: f.terms, industries: lines(f.industries), no_industries: lines(f.no_industries), deal_breakers: titleLines(f.deal_breakers), career_path: f.career_path.trim() }),
         letters: () => ({ letter_style: f.letter_style, signature: f.signature, chase_days: Math.max(0, +f.chase_days || 0), weekly_goal: Math.max(0, Math.round(+f.weekly_goal) || 0), notes_goal: Math.max(0, Math.round(+f.notes_goal) || 0) }),
@@ -806,7 +865,7 @@ export default {
     delanswer: ({ d }) => del(`answers/${d.id}`),
     build: () => post('arriving').then(() => toast('Writing your arrival pack. About a minute.')),
     toggle: ({ d }) => post('arriving/change', { index: +d.i, off: !!d.off }),
-    apply: () => post('arriving/apply').then(() => toast('A copy of your CV in local form was added under You')),
+    apply: () => post('arriving/apply').then(() => toast('A copy of your CV in local form was added under Settings, About you')),
     async savellm({ f }) {
       if (!f.engine) throw new Error('Choose how to reach Claude.');
       await put('llm', { engine: f.engine, key: f.key || '', model: f.model, daily_limit: +f.daily_limit || 0, score_model: f.score_model || '', write_model: f.write_model || '', effort: f.effort || '', grouped: !!f.grouped });

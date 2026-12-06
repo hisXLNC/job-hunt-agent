@@ -37,7 +37,7 @@ import (
 	"jobhunt/internal/store"
 )
 
-// Version is shown at the bottom left and under Settings → The app. Release
+// Version is shown at the bottom left and under Settings, This computer. Release
 // builds are given the number in the VERSION file.
 var Version = "preview"
 
@@ -160,7 +160,7 @@ func (s *Server) wrap(h handler) http.HandlerFunc {
 		defer func() {
 			if p := recover(); p != nil {
 				trace.Log("problem", "panic in %s %s: %v ⏎ %s", r.Method, r.URL.Path, p, debug.Stack())
-				writeJSON(w, 500, map[string]string{"error": "Something went wrong inside Job Hunt. It is in the debugging record under Settings, The app."})
+				writeJSON(w, 500, map[string]string{"error": "Something went wrong inside Job Hunt. It is in the debugging record under Settings, This computer, If something goes wrong."})
 			}
 		}()
 		out, err := h(w, r)
@@ -1867,7 +1867,7 @@ func (s *Server) Handler() http.Handler {
 			word = "posting"
 		}
 		if n == 0 {
-			return map[string]any{"found": 0, "message": "It answered, but found no postings for your first title in the past week. If that seems wrong, Copy debug details (Settings, Debugging) shows what came back."}, nil
+			return map[string]any{"found": 0, "message": "It answered, but found no postings for your first title in the past week. If that seems wrong, Copy debug details (Settings, This computer, If something goes wrong) shows what came back."}, nil
 		}
 		return map[string]any{"found": n, "message": fmt.Sprintf("Working: %d %s", n, word)}, nil
 	})

@@ -107,7 +107,7 @@ func noticeKind(page string) string {
 // keepProblem puts a "Needs attention" problem under the bell, opening the
 // page where it can be dealt with.
 func (e *Engine) keepProblem(text string) {
-	page := "#/settings/app"
+	page := "#/settings/computer"
 	if strings.Contains(text, "Settings → Connections") || strings.Contains(text, "phone notice") {
 		page = "#/settings/connections"
 	}

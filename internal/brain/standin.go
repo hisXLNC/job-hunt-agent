@@ -976,11 +976,11 @@ func standAssist(in AssistInput) AssistStep {
 		}
 		return AssistStep{Say: "Searching is paused. Start it again under [Roles, Fresh now](#/radar) or ask me."}
 	case strings.Contains(last, "/api/facts"):
-		return AssistStep{Say: "Noted. It is kept under [You](#/you) and used in future applications."}
+		return AssistStep{Say: "Noted. It is kept under [Settings, About you](#/settings/you) and used in future applications."}
 	case strings.Contains(last, "/prepare"):
 		return AssistStep{Say: "Started. The CV and letter will be on the role's page in a minute."}
 	case strings.Contains(last, "/api/cvs"):
-		return AssistStep{Say: "Your CV is added. It is under [You](#/you)."}
+		return AssistStep{Say: "Your CV is added. It is under [Settings, About you](#/settings/you)."}
 	}
 	first, _, _ := strings.Cut(in.Standing, "\n")
 	return AssistStep{Say: "These are sample answers, so I can only tell you where things stand. " + first + " Connect Claude under [Settings, Connections](#/settings/connections) and I can answer anything and do what the screens do."}

@@ -95,7 +95,7 @@ func TestAssistantOnThisComputer(t *testing.T) {
 		brain.AssistCall{Method: "POST", Path: "/api/pick-folder", Body: `{}`},
 		brain.AssistCall{Method: "POST", Path: "/api/peek", Body: `{"url":"https://example.com/jobs/1"}`},
 	), brain.AssistStep{Say: "Two are waiting for your OK."})
-	v := tell(t, h, "turn off the files folder and install claude", "#/settings/app")
+	v := tell(t, h, "turn off the files folder and install claude", "#/settings/computer")
 	notes := sc.seen[1].Notes[1:]
 	for _, n := range notes[:2] {
 		if !strings.Contains(n.Result, "waiting for the person's OK") {

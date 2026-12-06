@@ -667,7 +667,7 @@ function versionCard() {
   if (!newer(extVersion, MINE) && !newer(appVersion, MINE)) return null;
   const v = newer(extVersion, MINE) ? extVersion : appVersion;
   return h('div', { class: 'note warn', role: 'status' }, h('b', {}, `Job Hunt has side panel ${v}; this one is ${MINE}.`),
-    h('div', { class: 's', style: 'margin-top:4px' }, "It couldn't update itself, so it was probably not loaded from Job Hunt's folder. In Job Hunt open Settings, Browser side panel, and load the panel from the folder shown there. It keeps itself up to date from then on."),
+    h('div', { class: 's', style: 'margin-top:4px' }, "It couldn't update itself, so it was probably not loaded from Job Hunt's folder. In Job Hunt open Settings, Connections, Browser side panel, and load the panel from the folder shown there. It keeps itself up to date from then on."),
     h('div', { style: 'margin-top:8px' }, btn('Reload this panel', 'reloadPanel')));
 }
 

@@ -85,7 +85,7 @@ var tools = []tool{
 	{Method: "GET", Pattern: "/api/arriving", Help: "The arrival pack for someone moving to the city: the CV changes proposed for local readers and the plan."},
 	{Method: "GET", Pattern: "/api/connections", Help: "How Claude, the phone, the inbox and the browser side panel are connected, and Claude usage this week. Secrets are left out."},
 	{Method: "GET", Pattern: "/api/app", Help: "The version, where the data is kept, recent changes the program made to its own settings, recent Claude calls and problems."},
-	{Method: "GET", Pattern: "/api/import/old", Help: "Whether the old Job Hunt's data is on this computer and what it holds (jobs applied to, prepared, CVs, people), and what was last brought over from it. Bringing it over is the person's own button under Settings, The app."},
+	{Method: "GET", Pattern: "/api/import/old", Help: "Whether the old Job Hunt's data is on this computer and what it holds (jobs applied to, prepared, CVs, people), and what was last brought over from it. Bringing it over is the person's own button under Settings, This computer."},
 	{Method: "GET", Pattern: "/api/places", Help: "Where Job Hunt looks besides employers' own boards: the title searches (LinkedIn, Job Bank, Eluta, FreeHire, Himalayas, We Work Remotely), the job sites and recruiters being watched, whether each is on, what each found in the last full search, any that is resting and why, and the sites that could be added (suggested)."},
 	{Method: "GET", Pattern: "/api/notices", Help: "What is under the bell: the last fifty things Job Hunt told the person (a fresh strong role, someone wrote, a new version, a problem), newest first, each with the page it opens and whether it was read."},
 	{Method: "GET", Pattern: "/api/calendar", Help: "Everything with a date around a month: interviews, booked conversations, the days follow-ups are due and the days postings close. Query: from, to (unix seconds, at most 100 days apart); left out means this month."},
@@ -216,7 +216,7 @@ var tools = []tool{
 	{Method: "POST", Pattern: "/api/notices/read", Class: canDo, Label: "Mark what is under the bell as read", Help: `Body: {} for all, or {"id": one notice's number}.`},
 	{Method: "POST", Pattern: "/api/budget/run", Class: canDo, Label: "Read tonight's batch now"},
 	{Method: "POST", Pattern: "/api/sources/{key}/test", Class: canDo, Label: "Try a job source now", Help: "{key} is the source's id from /api/sources. Asks it once and returns how many postings it showed, or why it failed."},
-	{Method: "PUT", Pattern: "/api/sources/{key}", Class: canDo, Label: "Switch a keyed job source on or off", Help: `Body: {"on": true|false} and/or {"limit": requests a day}. Its key is the person's to paste under Settings, Connections.`, Show: []string{"on", "limit"}, Only: true},
+	{Method: "PUT", Pattern: "/api/sources/{key}", Class: canDo, Label: "Switch a keyed job source on or off", Help: `Body: {"on": true|false} and/or {"limit": requests a day}. Its key is the person's to paste under Settings, The search, More job sources (#/settings/search?open=sources).`, Show: []string{"on", "limit"}, Only: true},
 	{Method: "PUT", Pattern: "/api/vpn/{key}", Class: canDo, Label: "Send a source through the VPN, or not", Help: `{key} is a source's id from "vpn" in /api/connections. Body: {"on": true|false}.`, Show: []string{"on"}, Only: true},
 	{Method: "POST", Pattern: "/api/vpn/check", Class: canDo, Label: "Check the VPN server answers"},
 	{Method: "POST", Pattern: "/api/vpn/test", Class: canDo, Label: "Try each source through the VPN", Help: "Returns what each did. Up to a minute and a half."},
@@ -832,9 +832,9 @@ func screenCall(page string) string {
 			switch parts[1] {
 			case "arriving":
 				return "/api/arriving"
-			case "connections":
+			case "connections", "panel":
 				return "/api/connections"
-			case "app":
+			case "computer", "app":
 				return "/api/app"
 			case "debug":
 				return "/api/debug"

@@ -2,6 +2,19 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.26
+
+- **Settings is one place, in five groups.** The menu item is now Settings, with About you, The
+  search, What it does by itself, Connections and This computer down the side, and one Find a
+  setting box. Old links still land in the right group.
+- **The search holds what Job Hunt looks for, where and when:** titles, places, what you want,
+  hard limits, more job sources, the VPN and search times. The lowest salary and Never show now
+  sit with the hard limits. The fit a role needs, and letters and follow-ups, are under What it does
+  by itself; the browser side panel is under Connections.
+- Rows are grouped in cards with a line on what each card is for, and a blue Set up marks what
+  isn't set up yet. With the Claude panel open, the groups become tabs across the top and the
+  columns stack.
+
 ## 26.12.25
 
 - **Eluta and Himalayas keep up with a long title list.** Like Job Bank, they are asked your titles

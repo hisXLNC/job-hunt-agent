@@ -357,7 +357,7 @@ func keyedPlain(id string, err error) (string, time.Duration) {
 		return name + " turns away requests from the country you are in now, whatever the key. Job Hunt tries again every three days. The other sources find the same postings meanwhile", 72 * time.Hour
 	case errors.Is(err, sources.ErrNoCountry):
 		// Nothing was asked of the service, so there is nothing to rest from.
-		return name + " has no listings for the country in your profile. Check Country under You: it should be the country of the city you want to work in", 0
+		return name + " has no listings for the country in your profile. Check Country under Settings, About you: it should be the country of the city you want to work in", 0
 	case errors.Is(err, sources.ErrNoKey):
 		return name + " has no key saved", 0
 	}
@@ -819,7 +819,7 @@ func (e *Engine) Sources() []SourceRow {
 			}
 		}
 		if m.State == "none" {
-			r.Setup = "#/settings/connections"
+			r.Setup = "#/settings/search?open=sources"
 		}
 		rows = append(rows, r)
 	}
