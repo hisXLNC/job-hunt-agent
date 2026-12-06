@@ -43,8 +43,11 @@ func (c *Client) findEluta(ctx context.Context, q Query) ([]Posting, error) {
 	if l := elutaPlace(q); l != "" {
 		v.Set("l", l)
 	}
-	body, _, err := c.getHTML(ctx, c.base(kindEluta, elutaHost)+"/search?"+v.Encode())
+	body, final, err := c.getHTML(ctx, c.base(kindEluta, elutaHost)+"/search?"+v.Encode())
 	if err != nil {
+		return nil, err
+	}
+	if err := elutaChecking(body, final); err != nil {
 		return nil, err
 	}
 	if !strings.Contains(body, "organic-jobs") && !strings.Contains(body, "organic-job") {
@@ -64,6 +67,17 @@ func (c *Client) findEluta(ctx context.Context, q Query) ([]Posting, error) {
 		i = d.find(end+1, len(d.toks), withClass("organic-job"))
 	}
 	return out, nil
+}
+
+// elutaChecking reports Eluta's "User Verification" page, which it shows
+// in place of results when it has had too many questions from one address.
+// It asks for a captcha, which Job Hunt never answers: it is taken as being
+// told to wait, and Eluta is left alone for a few hours.
+func elutaChecking(body string, final *url.URL) error {
+	if (final != nil && strings.HasPrefix(final.Path, "/sandbox")) || strings.Contains(body, "<title>User Verification") {
+		return &HTTPError{Status: 429, URL: elutaHost, Wait: 6 * time.Hour}
+	}
+	return nil
 }
 
 // elutaPlace words the place the way Eluta takes it: "Toronto ON".
@@ -110,8 +124,11 @@ func (c *Client) detailEluta(ctx context.Context, p *Posting) error {
 	if err := c.wait(ctx, kindEluta, elutaGap); err != nil {
 		return err
 	}
-	body, _, err := c.getHTML(ctx, c.base(kindEluta, elutaHost)+u.EscapedPath())
+	body, final, err := c.getHTML(ctx, c.base(kindEluta, elutaHost)+u.EscapedPath())
 	if err != nil {
+		return err
+	}
+	if err := elutaChecking(body, final); err != nil {
 		return err
 	}
 	d := parseHTML(body)

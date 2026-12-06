@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.23
+
+- **Eluta waits when it asks.** When Eluta shows its "User Verification" check instead of results,
+  Job Hunt now leaves it alone for six hours and says Eluta asked it to slow down, instead of
+  saying its pages had changed. Job Hunt never answers the check itself. Eluta is asked about four
+  titles a search instead of six, which makes the check less likely.
+
 ## 26.12.22
 
 - **Three more searches, on by themselves.** Job Hunt now also searches **Eluta** (Canadian jobs

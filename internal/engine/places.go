@@ -601,7 +601,7 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 		}
 		if id == "eluta" {
 			// One page of results a title, and Eluta dates them by the day.
-			most, w = 6, max(within, 2*24*time.Hour)
+			most, w = 4, max(within, 2*24*time.Hour)
 		}
 		if id == "wwr" {
 			// One download serves every title: all are asked, plainly worded

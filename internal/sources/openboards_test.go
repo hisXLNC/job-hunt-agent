@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -164,5 +165,20 @@ func TestRetryAfter(t *testing.T) {
 		if got := retryAfter(v, now); got != want {
 			t.Errorf("retryAfter(%q) = %v, want %v", v, got, want)
 		}
+	}
+}
+
+func TestElutaVerificationIsAWait(t *testing.T) {
+	c := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/search" {
+			http.Redirect(w, r, "/sandbox?destination=x", http.StatusFound)
+			return
+		}
+		w.Write([]byte(`<html><head><title>User Verification | Eluta.ca</title></head><body>captcha</body></html>`))
+	}), "eluta")
+	_, err := c.Find(context.Background(), "eluta", Query{Keywords: "Tax Manager"})
+	var he *HTTPError
+	if !errors.As(err, &he) || he.Status != 429 || he.Wait != 6*time.Hour {
+		t.Fatalf("want a 429 with a six-hour wait, got %v", err)
 	}
 }
