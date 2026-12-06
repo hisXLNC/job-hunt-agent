@@ -28,6 +28,9 @@ var vpnChoices = []struct{ ID, Name string }{
 	{"linkedin", "LinkedIn public search"},
 	{"jobbank", "Job Bank"},
 	{"freehire", "FreeHire"},
+	{"eluta", "Eluta"},
+	{"himalayas", "Himalayas"},
+	{"wwr", "We Work Remotely"},
 	{"adzuna", "Adzuna"},
 	{"jooble", "Jooble"},
 	{"jsearch", "Google for Jobs"},
@@ -310,7 +313,7 @@ func (e *Engine) TestThrough(ctx context.Context) []VPNTest {
 				var posts []sources.Posting
 				posts, err = e.Src.Search(cctx, q)
 				n = len(posts)
-			case "jobbank", "freehire":
+			case "jobbank", "freehire", "eluta", "himalayas", "wwr":
 				var posts []sources.Posting
 				posts, err = e.Src.Find(cctx, id, q)
 				n = len(posts)

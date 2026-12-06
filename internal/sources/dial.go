@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"jobhunt/internal/trace"
@@ -10,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -67,6 +69,7 @@ func (c *Client) publicOnly() *http.Client {
 		return nil
 	}}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = olderSitesTLS()
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if proxies[addr] {
 			return plain.DialContext(ctx, network, addr)
@@ -137,4 +140,21 @@ func (t traced) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	trace.Log("fetch", "%s %s -> %d %s in %s", req.Method, u, resp.StatusCode, resp.Header.Get("Content-Type"), trace.Took(time.Since(start)))
 	return resp, err
+}
+
+// olderSitesTLS is the usual secure connection, plus the two older ways of
+// agreeing a key that some job sites (Eluta is one) still insist on and that
+// Go no longer offers by itself. A site that can do better still does: these
+// are the last ones chosen. Certificates are checked as always.
+func olderSitesTLS() *tls.Config {
+	var ids []uint16
+	for _, s := range tls.CipherSuites() {
+		ids = append(ids, s.ID)
+	}
+	for _, id := range []uint16{tls.TLS_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_256_GCM_SHA384} {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return &tls.Config{MinVersion: tls.VersionTLS12, CipherSuites: ids}
 }

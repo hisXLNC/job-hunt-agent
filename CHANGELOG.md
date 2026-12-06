@@ -2,6 +2,25 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.22
+
+- **Three more searches, on by themselves.** Job Hunt now also searches **Eluta** (Canadian jobs
+  taken straight from employers' own websites), **Himalayas** (remote roles open to people in your
+  country) and **We Work Remotely** (remote roles; ones limited to another part of the world are
+  left out). Each can be switched off under Roles, Sources. Himalayas shares one allowance with
+  everyone who asks without a key, so it is asked two titles a search and rests when it says to.
+- **More job sites to add with one click.** Under Roles, Sources, "suggested": Talent.com,
+  Wellfound, Dice, Hiring Cafe, Jobgether, Skip the Drive and NoDesk. Each role shows its real
+  employer, not the site's name. Talent.com and Hiring Cafe are read in Edge or Chrome on your
+  computer.
+- Jobillico, Glassdoor, CareerBuilder and FlexJobs could not be read from where this was built, so
+  they are not suggested. Any of them can still be added by its address with "Add a job site or
+  recruiter", and Glassdoor's job-alert e-mails are read when your inbox is connected.
+- A role you said no to stays closed when a remote board shows the same job.
+- A site that asks Job Hunt to wait is left alone as long as it asked, not just three hours.
+- Job Hunt can now reach sites, Eluta among them, that still use an older kind of secure
+  connection.
+
 ## 26.12.21
 
 - **Click the icon by the clock to open Job Hunt.** A click or a double click on the icon opens

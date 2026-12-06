@@ -552,7 +552,7 @@ var ownSystems = map[string]bool{"greenhouse": true, "lever": true, "ashby": tru
 var systemHosts = []string{"myworkdayjobs.com", "myworkdaysite.com", "greenhouse.io", "lever.co", "ashbyhq.com", "smartrecruiters.com", "workable.com", "bamboohr.com", "recruitee.com", "icims.com", "taleo.net", "successfactors.com", "successfactors.eu", "oraclecloud.com", "jobvite.com", "teamtailor.com", "personio.de", "personio.com", "breezy.hr", "applytojob.com", "ultipro.com", "ukg.com", "dayforcehcm.com", "paylocity.com", "csod.com", "avature.net", "eightfold.ai", "phenompeople.com", "pinpointhq.com", "rippling.com", "jazz.co"}
 
 // Hosts that are job boards, never the employer's own site.
-var boardHosts = []string{"linkedin.com", "indeed.", "glassdoor.", "ziprecruiter.", "monster.", "jobbank.gc.ca", "workopolis.", "adzuna.", "jooble.", "simplyhired.", "talent.com", "eluta.ca", "google.com"}
+var boardHosts = []string{"linkedin.com", "indeed.", "glassdoor.", "ziprecruiter.", "monster.", "jobbank.gc.ca", "workopolis.", "adzuna.", "jooble.", "simplyhired.", "talent.com", "eluta.ca", "google.com", "himalayas.app", "weworkremotely.com", "wellfound.com", "dice.com", "jobillico.com", "hiring.cafe", "jobgether.com", "nodesk.co", "skipthedrive.com", "careerbuilder.", "flexjobs.com"}
 
 func hostOf(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))

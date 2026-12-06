@@ -351,7 +351,7 @@ type RunStats struct {
 	ByPlace   map[string][2]int `json:"by_place"`   // place → seen, new
 	ClearedBy map[string]int    `json:"cleared_by"` // reason → count
 	// BySource is the same search seen by kind of source ("boards",
-	// "linkedin", "jobbank", "freehire", "sites", "adzuna", "jooble",
+	// "linkedin", "jobbank", "freehire", "eluta", "himalayas", "wwr", "sites", "adzuna", "jooble",
 	// "jsearch"): what Radar's list of sources is drawn from.
 	BySource map[string]SourceRun `json:"by_source,omitempty"`
 
@@ -611,7 +611,7 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 	// has Job Hunt watch. Slower places: asked on full searches only.
 	if kind == "full" && ctx.Err() == nil {
 		e.StepTakes(ctx, 40*time.Second)
-		e.Report(ctx, look-2, look, "Job Bank, FreeHire and the job sites you watch")
+		e.Report(ctx, look-2, look, "Job Bank, Eluta, FreeHire, the remote boards and the job sites you watch")
 		e.searchPlaces(ctx, p, sinceLast, &stats, &fresh, note)
 	}
 	// 3b. The searches that take a key (Adzuna, Jooble, Google for Jobs), for

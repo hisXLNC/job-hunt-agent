@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,10 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"jobhunt/internal/sources"
 	"jobhunt/internal/store"
 )
 
-// elsewhere stands in for Job Bank, FreeHire and a recruiter's site.
+// elsewhere stands in for Job Bank, FreeHire, Eluta, Himalayas, We Work
+// Remotely and a recruiter's site.
 type elsewhere struct {
 	mu         sync.Mutex
 	hits       map[string]int
@@ -53,6 +56,31 @@ func otherPlaces(t *testing.T, e *Engine) *elsewhere {
 			}
 			json.NewEncoder(rw).Encode(map[string]any{"data": []map[string]any{{"title": "Senior Tax Technology Manager", "company": "Polar Freight", "url": "https://polar.example/jobs/1?utm_source=x",
 				"public_slug": "polar-1", "location": "Toronto, ON, Canada", "description": long, "posted_at": time.Now().Add(-3 * time.Hour).Format(time.RFC3339)}}})
+		case r.URL.Path == "/search":
+			w.hits["eluta"]++
+			if r.URL.Query().Get("l") != "Toronto ON" {
+				t.Errorf("Eluta was not asked about Toronto: %s", r.URL.RawQuery)
+			}
+			rw.Write([]byte(`<div id="organic-jobs"><div data-url="spl/tax-technology-manager-57e58f97eebef021?imo=12" class="organic-job odd"><h2 class="title"><a class="lk-job-title" href="#!" title="x">Tax Technology Manager</a></h2>
+<a class="employer lk-employer" href="#!">Birch Bank</a><span class="location"><span>Toronto ON</span></span><span class="description">...short</span><a class="lk lastseen" href="#!">2 hours ago</a></div>
+<div data-url="spl/line-cook-11?imo=12" class="organic-job even"><h2 class="title"><a class="lk-job-title" href="#!">Line Cook</a></h2><a class="employer lk-employer" href="#!">Corner Diner</a><span class="location"><span>Toronto ON</span></span><a class="lk lastseen" href="#!">1 hour ago</a></div></div>`))
+		case strings.HasPrefix(r.URL.Path, "/spl/"):
+			rw.Write([]byte(`<div class="description" itemprop="description"><p>` + long + `</p></div>`))
+		case r.URL.Path == "/jobs/api/search":
+			w.hits["himalayas"]++
+			if r.URL.Query().Get("country") != "CA" {
+				t.Errorf("Himalayas was not asked for Canada: %s", r.URL.RawQuery)
+			}
+			json.NewEncoder(rw).Encode(map[string]any{"jobs": []map[string]any{{"title": "Tax Technology Lead", "companyName": "Fjord Freight", "locationRestrictions": []string{"Canada"},
+				"description": "<p>" + long + "</p>", "pubDate": fmt.Sprint(time.Now().Add(-2 * time.Hour).Unix()), "guid": "https://himalayas.app/companies/fjord/jobs/tax-technology-lead", "minSalary": "120000", "maxSalary": "140000", "currency": "CAD", "salaryPeriod": "annual"}}})
+		case r.URL.Path == "/remote-jobs.rss":
+			w.hits["wwr"]++
+			at := time.Now().Add(-time.Hour).Format(time.RFC1123Z)
+			rw.Write([]byte(`<rss><channel>
+<item><title>Ice Works: Senior Tax Technology Manager</title><region>Anywhere in the World</region><description>&lt;p&gt;` + long + `&lt;/p&gt;</description><pubDate>` + at + `</pubDate><guid>https://weworkremotely.com/remote-jobs/ice-works-senior-tax-technology-manager</guid></item>
+<item><title>Tide Co: Tax Technology Manager</title><region>USA Only</region><description>x</description><pubDate>` + at + `</pubDate><guid>https://weworkremotely.com/remote-jobs/tide-co-tax-technology-manager</guid></item>
+<item><title>Ice Works: Line Cook</title><region>Anywhere in the World</region><description>x</description><pubDate>` + at + `</pubDate><guid>https://weworkremotely.com/remote-jobs/ice-works-line-cook</guid></item>
+</channel></rss>`))
 		case r.URL.Path == "/jobs":
 			w.hits["site"]++
 			if w.siteStatus != 200 {
@@ -72,7 +100,7 @@ func otherPlaces(t *testing.T, e *Engine) *elsewhere {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	for _, k := range []string{"jobbank", "freehire", "page"} {
+	for _, k := range []string{"jobbank", "freehire", "eluta", "himalayas", "wwr", "page"} {
 		e.Src.Base[k] = srv.URL
 	}
 	return w
@@ -93,7 +121,7 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 			t.Errorf("%s should start switched on", p.ID)
 		}
 	}
-	if strings.Join(names, ",") != "linkedin,jobbank,freehire" || len(view.Suggested) == 0 {
+	if strings.Join(names, ",") != "linkedin,jobbank,eluta,freehire,himalayas,wwr" || len(view.Suggested) == 0 {
 		t.Fatalf("places = %v, suggested %d", names, len(view.Suggested))
 	}
 
@@ -109,8 +137,22 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 		t.Fatal("the same site was added twice")
 	}
 
+	// The person said no to a job LinkedIn showed; a remote board's copy of
+	// it must not reopen it.
+	fjord, _, _ := e.S.UpsertCompany(store.Company{Name: "Fjord Freight", State: "suggested", Source: "posting"})
+	saidNo, err := e.S.AddRole(store.Role{CompanyID: fjord.ID, Key: "linkedin:900", Source: "linkedin", Title: "Tax Technology Lead", Location: "Toronto, ON", Closed: "no", Applicants: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	if err := e.Search(ctx, "full"); err != nil {
 		t.Fatal(err)
+	}
+	if _, _, seen := e.S.SeenRole("himalayas:fjord/jobs/tax-technology-lead"); seen {
+		t.Error("the remote copy of a job the person said no to was taken as a new role")
+	}
+	if r, _ := e.S.Role(saidNo); r.Closed != "no" {
+		t.Errorf("the role said no to was reopened: %+v", r)
 	}
 	for key, company := range map[string]string{"jobbank:44640615": "Maple Accounting Ltd.", "freehire:polar-1": "Polar Freight"} {
 		id, closed, ok := e.S.SeenRole(key)
@@ -136,9 +178,30 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 	if _, closed, ok := e.S.SeenRole("jobbank:44650001"); !ok || closed != "screened" {
 		t.Fatalf("a loose match from Job Bank was not set aside by the title rules: ok=%v closed=%q", ok, closed)
 	}
+	// Eluta, Himalayas and We Work Remotely: each role under its real
+	// employer; a remote role limited to another country is left out.
+	for key, company := range map[string]string{"eluta:": "Birch Bank", "wwr:ice-works-senior-tax-technology-manager": "Ice Works"} {
+		found := false
+		for _, r := range roles {
+			if strings.HasPrefix(r.Key, key) && r.Company == company && r.Closed == "" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no open role from %s at %s", key, company)
+		}
+	}
+	for _, r := range roles {
+		if r.Company == "Tide Co" {
+			t.Errorf("a role only for the USA was taken for a person in Canada: %+v", r)
+		}
+		if r.Title == "Line Cook" && r.Closed == "" {
+			t.Errorf("a loose match was not set aside: %+v", r)
+		}
+	}
 	view = e.Places()
 	for _, p := range view.Places {
-		if (p.ID == "jobbank" || p.ID == "freehire" || p.Mine) && (p.Seen == 0 || p.Note != "") {
+		if (p.ID == "jobbank" || p.ID == "freehire" || p.ID == "eluta" || p.ID == "himalayas" || p.ID == "wwr" || p.Mine) && (p.Seen == 0 || p.Note != "") {
 			t.Errorf("%s: seen %d, note %q", p.ID, p.Seen, p.Note)
 		}
 	}
@@ -188,7 +251,7 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 	if w.count("site") == afterBlock {
 		t.Fatal("the site was not tried again")
 	}
-	if err := e.RemoveSite(resting.ID); err != nil || len(e.Places().Places) != 3 {
+	if err := e.RemoveSite(resting.ID); err != nil || len(e.Places().Places) != 6 {
 		t.Fatalf("remove: %v", err)
 	}
 	if e.SetPlaceOn("nowhere", true) == nil || e.RemoveSite("nowhere") == nil {
@@ -212,5 +275,14 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 	}
 	if _, closed, ok := e.S.SeenRole("page:harbour.example:55013"); !ok || closed != "screened" {
 		t.Fatalf("the careers page's other role: ok=%v closed=%q", ok, closed)
+	}
+}
+
+func TestRestFollowsRetryAfter(t *testing.T) {
+	if d, _ := restFor(&sources.HTTPError{Status: 429, Wait: 43199 * time.Second}, false); d != 12*time.Hour {
+		t.Errorf("rest %v, want the 12 hours the site asked for", d)
+	}
+	if d, _ := restFor(&sources.HTTPError{Status: 429}, false); d != 3*time.Hour {
+		t.Errorf("rest %v, want 3 hours when the site says nothing", d)
 	}
 }

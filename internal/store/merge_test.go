@@ -98,3 +98,17 @@ func TestMergeKeepsAMutedEmployerMuted(t *testing.T) {
 		t.Fatalf("a muted employer came back: %+v, %v", c, err)
 	}
 }
+
+func TestSamePlace(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"Toronto, ON", "Toronto ON", true}, {"Toronto, ON", "Remote, Canada", true}, {"Remote", "Ottawa (ON)", true},
+		{"", "Calgary", true}, {"Toronto, ON", "Calgary, AB", false},
+	} {
+		if got := samePlace(c.a, c.b); got != c.want {
+			t.Errorf("samePlace(%q, %q) = %v", c.a, c.b, got)
+		}
+	}
+}

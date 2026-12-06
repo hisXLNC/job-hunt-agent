@@ -473,7 +473,9 @@ func (s *Store) SimilarRole(companyID int64, title, location string) (id int64, 
 }
 
 // samePlace compares two location strings by their first part (the city).
-// An unknown place matches anything.
+// An unknown place matches anything, and so does a remote one: a remote
+// board's copy of a job is the same job, and a role the person said no to
+// must not come back through it.
 func samePlace(a, b string) bool {
 	city := func(x string) string {
 		x = strings.ToLower(strings.TrimSpace(strings.FieldsFunc(x+",", func(r rune) bool { return r == ',' || r == '(' || r == ';' || r == '/' })[0]))
@@ -483,6 +485,9 @@ func samePlace(a, b string) bool {
 		return true
 	}
 	ca, cb := city(a), city(b)
+	if strings.HasPrefix(ca, "remote") || strings.HasPrefix(cb, "remote") {
+		return true
+	}
 	return ca == cb || strings.Contains(ca, cb) || strings.Contains(cb, ca)
 }
 

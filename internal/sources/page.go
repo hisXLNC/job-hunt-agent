@@ -38,6 +38,15 @@ type Site struct {
 	Link    string // optional regular expression: links that match are postings
 	Browser bool   // the page is known to need a real browser
 	Board   bool   // an employer's own careers page: its postings are Source "page"
+	// Employer, for a board that lists many employers' jobs: a regular
+	// expression whose first group is the employer's name, looked for in the
+	// page between a posting's link and the next posting's, or, with Before,
+	// just before the link. Title does the same for a board whose links do
+	// not carry the job's title.
+	Employer string
+	Title    string
+	Before   bool
+	Remote   bool // every posting here is a remote role
 }
 
 // Searches reports whether the address has a place for a job title.
@@ -186,8 +195,13 @@ func parsePage(body string, base *url.URL, s Site, link *regexp.Regexp, place st
 	if len(out) > 0 {
 		return out
 	}
-	for _, p := range linkedJobs(body, base, link) {
-		p.Location = place // where it was searched for, until its own page says
+	for _, p := range linkedJobsBy(body, base, link, s) {
+		if strings.Contains(s.URL, "{place") {
+			p.Location = place // where it was searched for, until its own page says
+		}
+		if s.Remote {
+			p.Location, p.Workplace = "Remote", "remote"
+		}
 		add(p, "")
 	}
 	return out
@@ -455,8 +469,64 @@ var (
 // linkedJobs returns the links in a page that lead to postings, with the
 // link's own words as the title.
 func linkedJobs(body string, base *url.URL, own *regexp.Regexp) []Posting {
+	return linkedJobsBy(body, base, own, Site{})
+}
+
+// linkedJobsBy also takes each posting's employer, and its title when the
+// link does not hold it, from the page around the link, for a site that
+// says how to find them.
+func linkedJobsBy(body string, base *url.URL, own *regexp.Regexp, s Site) []Posting {
 	d := parseHTML(body)
 	var out []Posting
+	var at [][2]int // where each posting's link starts and ends in the page
+	pattern := func(p string) *regexp.Regexp {
+		if p == "" {
+			return nil
+		}
+		re, _ := regexp.Compile("(?is)" + p)
+		return re
+	}
+	employer, titled := pattern(s.Employer), pattern(s.Title)
+	near := func(re *regexp.Regexp, i int) string {
+		name := ""
+		if s.Before {
+			if all := re.FindAllStringSubmatch(body[max(at[i][0]-6000, 0):at[i][0]], -1); len(all) > 0 && len(all[len(all)-1]) > 1 {
+				name = all[len(all)-1][1] // the nearest one
+			}
+		} else {
+			stop := min(at[i][1]+6000, len(body))
+			for j := i + 1; j < len(out); j++ {
+				if out[j].URL != out[i].URL {
+					stop = min(stop, at[j][0])
+					break
+				}
+			}
+			if m := re.FindStringSubmatch(body[at[i][1]:max(stop, at[i][1])]); len(m) > 1 {
+				name = m[1]
+			}
+		}
+		if strings.Contains(name, "%") {
+			if plain, err := url.QueryUnescape(name); err == nil {
+				name = plain
+			}
+		}
+		name = strings.Join(strings.Fields(strings.ReplaceAll(html.UnescapeString(name), "\u00a0", " ")), " ")
+		if len(name) > 140 {
+			return ""
+		}
+		return name
+	}
+	defer func() {
+		for i := range out {
+			if employer != nil {
+				out[i].Company = near(employer, i)
+			}
+			if titled != nil {
+				// Not found beside the link: no title, and the posting is dropped.
+				out[i].Title = near(titled, i)
+			}
+		}
+	}()
 	isLink := func(t token) bool { return t.name == "a" && t.attr("href") != "" }
 	for i := d.find(0, len(d.toks), isLink); i >= 0 && len(out) < 200; i = d.find(i+1, len(d.toks), isLink) {
 		href := strings.TrimSpace(d.toks[i].attr("href"))
@@ -476,10 +546,19 @@ func linkedJobs(body string, base *url.URL, own *regexp.Regexp) []Posting {
 		}
 		title := d.text(i)
 		words := len(strings.Fields(title))
+		if titled != nil && fits {
+			title, words = "-", 1 // found beside the link, below
+		}
 		if !fits || len(title) > 140 || notTitles[strings.ToLower(title)] || words < 1 || (own == nil && (words < 2 || words > 16)) {
 			continue
 		}
 		out = append(out, Posting{Title: title, URL: u.String()})
+		end := d.closeOf(i)
+		stop := len(body)
+		if end < len(d.toks) {
+			stop = d.toks[end].end
+		}
+		at = append(at, [2]int{d.toks[i].start, stop})
 	}
 	return out
 }
@@ -567,7 +646,7 @@ func mainText(body string) string {
 
 // Finders are the places that can be searched for a job title without
 // naming an employer.
-var Finders = []string{kindLinkedIn, kindJobBank, kindFreeHire}
+var Finders = []string{kindLinkedIn, kindJobBank, kindFreeHire, kindEluta, kindHimalayas, kindWWR}
 
 // Find runs one search for a job title on a title-searched source.
 func (c *Client) Find(ctx context.Context, source string, q Query) ([]Posting, error) {
@@ -578,6 +657,12 @@ func (c *Client) Find(ctx context.Context, source string, q Query) ([]Posting, e
 		return c.findJobBank(ctx, q)
 	case kindFreeHire:
 		return c.findFreeHire(ctx, q)
+	case kindEluta:
+		return c.findEluta(ctx, q)
+	case kindHimalayas:
+		return c.findHimalayas(ctx, q)
+	case kindWWR:
+		return c.findWWR(ctx, q)
 	}
 	return nil, fmt.Errorf("sources: %q cannot be searched by title", source)
 }

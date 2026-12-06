@@ -220,10 +220,10 @@ func TestKeyedSourcesAreSearched(t *testing.T) {
 		rows[r.ID] = r
 		order = append(order, r.ID)
 	}
-	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,freehire,sites,adzuna,jooble,jsearch,apify,indeed,alerts" {
+	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,eluta,freehire,himalayas,wwr,sites,adzuna,jooble,jsearch,apify,indeed,alerts" {
 		t.Errorf("sources listed: %s", got)
 	}
-	for id, want := range map[string]string{"boards": "working", "jobbank": "off", "freehire": "off", "sites": "none", "adzuna": "working", "jooble": "working", "jsearch": "working", "alerts": "none"} {
+	for id, want := range map[string]string{"boards": "working", "jobbank": "off", "freehire": "off", "eluta": "off", "himalayas": "off", "wwr": "off", "sites": "none", "adzuna": "working", "jooble": "working", "jsearch": "working", "alerts": "none"} {
 		if rows[id].State != want {
 			t.Errorf("%s: state %q, want %q (%+v)", id, rows[id].State, want, rows[id])
 		}

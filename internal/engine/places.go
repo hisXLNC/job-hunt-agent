@@ -14,7 +14,8 @@ import (
 )
 
 // Places are where Job Hunt looks besides employers' own boards: the title
-// searches (LinkedIn, Job Bank, FreeHire) and the job sites and recruiters
+// searches (LinkedIn, Job Bank, Eluta, FreeHire, Himalayas, We Work Remotely)
+// and the job sites and recruiters
 // the person has it watch.
 
 const placesKey = "places"
@@ -32,7 +33,13 @@ type PlaceSite struct {
 }
 
 func (s PlaceSite) site() sources.Site {
-	return sources.Site{ID: s.ID, Name: s.Name, URL: s.URL, Link: s.Link, Browser: s.Browser}
+	site := sources.Site{ID: s.ID, Name: s.Name, URL: s.URL, Link: s.Link, Browser: s.Browser}
+	// What Job Hunt knows about reading a suggested site is not the person's
+	// to keep: it follows the site, so a fix reaches sites already watched.
+	if k, ok := sources.KnownByID(s.ID); ok {
+		site.Employer, site.Title, site.Before, site.Remote = k.Employer, k.Title, k.Before, k.Remote
+	}
+	return site
 }
 
 // PlaceRest is a place left alone for a while because it asked, or broke.
@@ -72,9 +79,12 @@ func (ps placeSet) off(id string) bool {
 }
 
 var finderNames = map[string][2]string{
-	"linkedin": {"LinkedIn", "Its public job search, every title, newest first. Checked every 20 minutes for postings under two hours old."},
-	"jobbank":  {"Job Bank", "The Government of Canada's job board. Many employers must post there."},
-	"freehire": {"FreeHire", "A free index of postings gathered from employers' own job systems."},
+	"linkedin":  {"LinkedIn", "Its public job search, every title, newest first. Checked every 20 minutes for postings under two hours old."},
+	"jobbank":   {"Job Bank", "The Government of Canada's job board. Many employers must post there."},
+	"freehire":  {"FreeHire", "A free index of postings gathered from employers' own job systems."},
+	"eluta":     {"Eluta", "A Canadian search engine that takes jobs straight from employers' own websites. You apply on the employer's career page."},
+	"himalayas": {"Himalayas", "Remote roles open to people in your country. Everyone without a key shares one allowance, so two titles are asked each search, and it rests when it says so."},
+	"wwr":       {"We Work Remotely", "Remote roles, from its public list of everything it has. Roles limited to another part of the world are left out."},
 }
 
 // countryCode gives the two letters for the countries Job Hunt knows sources for.
@@ -192,9 +202,9 @@ func provinceOf(p store.Profile) string {
 func finders(p store.Profile) []string {
 	out := []string{"linkedin"}
 	if countryCode(p.Country) == "CA" || p.Country == "" {
-		out = append(out, "jobbank")
+		out = append(out, "jobbank", "eluta")
 	}
-	return append(out, "freehire")
+	return append(out, "freehire", "himalayas", "wwr")
 }
 
 // Place is one row of the list the person sees.
@@ -266,7 +276,7 @@ func (e *Engine) Places() PlacesView {
 	}
 	cc := countryCode(p.Country)
 	for _, k := range sources.Known {
-		if have[k.ID] || (cc != "" && k.Country != cc) {
+		if have[k.ID] || (cc != "" && k.Country != "" && k.Country != cc) {
 			continue
 		}
 		view.Suggested = append(view.Suggested, Place{ID: k.ID, Name: k.Name, Kind: k.Kind, About: k.About, URL: k.URL})
@@ -455,7 +465,8 @@ func restFor(err error, haveBrowser bool) (time.Duration, string) {
 	case errors.Is(err, sources.ErrPrivateAddress):
 		return 24 * time.Hour, "is not an address on the public internet"
 	case errors.As(err, &he) && (he.Status == 429 || he.Status == 403 || he.Status == 503 || he.Status == 999):
-		return 3 * time.Hour, "asked Job Hunt to slow down"
+		// As long as the site asked for, when it said; never less than 3 hours.
+		return max(3*time.Hour, he.Wait.Round(time.Hour)), "asked Job Hunt to slow down"
 	case errors.As(err, &he) && he.Status == 404:
 		return 24 * time.Hour, "has moved its search page"
 	}
@@ -588,13 +599,26 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 			all, most = pairs(sources.JobBankTitles(titles, 6), provinces), 6
 			w = max(within, 3*24*time.Hour)
 		}
+		if id == "eluta" {
+			// One page of results a title, and Eluta dates them by the day.
+			most, w = 6, max(within, 2*24*time.Hour)
+		}
+		if id == "wwr" {
+			// One download serves every title: all are asked, plainly worded
+			// so "Senior Tax Manager" also finds "Tax Manager, Indirect".
+			all, most = pairs(sources.JobBankTitles(titles, 0), places[:1]), len(titles)
+		}
+		if id == "himalayas" {
+			// Without a key it shares one allowance with everyone who asks.
+			most = 2
+		}
 		asked := turnOf(all, ps.Turn[id], most)
 		ok, n := false, 0
 		for i, a := range asked {
 			if ctx.Err() != nil {
 				break
 			}
-			if i > 0 {
+			if i > 0 && id != "wwr" {
 				pause(2 * time.Second)
 			}
 			stats.Looked++

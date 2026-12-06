@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -131,6 +132,7 @@ type Client struct {
 	paceMu   sync.Mutex
 	paced    map[string]time.Time
 	liRest   time.Time // no LinkedIn requests before this
+	feeds    feedCache
 
 	// pageDelay is the pause between the pages of one listing. Zero means
 	// defaultPageDelay against a real host and no pause against a Base
@@ -149,6 +151,9 @@ type HTTPError struct {
 	Status int
 	URL    string
 	Body   string // the start of what came back, to tell a refusal's kind; never shown
+	// Wait is how long the site asked to be left alone (its Retry-After),
+	// zero when it did not say.
+	Wait time.Duration
 }
 
 func (e *HTTPError) Error() string {
@@ -206,7 +211,9 @@ func (c *Client) Detail(ctx context.Context, p *Posting) error {
 		return c.detailBambooHR(ctx, p)
 	case kindJobBank:
 		return c.detailJobBank(ctx, p)
-	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch:
+	case kindEluta:
+		return c.detailEluta(ctx, p)
+	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindHimalayas, kindWWR:
 		return c.detailPage(ctx, p)
 	case alertPrefix + kindLinkedIn:
 		return c.detailLinkedIn(ctx, p)
@@ -375,7 +382,7 @@ func (c *Client) do(ctx context.Context, method, rawURL, accept string, body []b
 		if linkedIn && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == 999) {
 			c.restLinkedIn(linkedInRest)
 		}
-		return nil, nil, &HTTPError{Status: resp.StatusCode, URL: rawURL, Body: string(head)}
+		return nil, nil, &HTTPError{Status: resp.StatusCode, URL: rawURL, Body: string(head), Wait: retryAfter(resp.Header.Get("Retry-After"), c.clock())}
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
@@ -403,7 +410,8 @@ type Tunnel interface {
 }
 
 // SourceOf names the source a host belongs to, for the ones a VPN can be
-// chosen for: "linkedin", "jobbank", "freehire", "adzuna", "jooble",
+// chosen for: "linkedin", "jobbank", "freehire", "eluta", "himalayas",
+// "wwr", "adzuna", "jooble",
 // "jsearch", "apify". Anything else is "".
 func SourceOf(host string) string {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
@@ -415,6 +423,12 @@ func SourceOf(host string) string {
 		return kindJobBank
 	case in("freehire.me"):
 		return kindFreeHire
+	case in("eluta.ca"):
+		return kindEluta
+	case in("himalayas.app"):
+		return kindHimalayas
+	case in("weworkremotely.com"):
+		return kindWWR
 	case in("adzuna.com"):
 		return kindAdzuna
 	case in("jooble.org"):
@@ -451,7 +465,7 @@ func (c *Client) through(t Tunnel) *http.Client {
 		}
 		return nil, ErrPrivateAddress
 	}
-	tr := &http.Transport{DialContext: dial, ForceAttemptHTTP2: true, DisableKeepAlives: true,
+	tr := &http.Transport{DialContext: dial, ForceAttemptHTTP2: true, DisableKeepAlives: true, TLSClientConfig: olderSitesTLS(),
 		TLSHandshakeTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second}
 	return &http.Client{Timeout: base.Timeout + 20*time.Second, Transport: traced{tr}, CheckRedirect: base.CheckRedirect}
 }
@@ -644,4 +658,23 @@ func (c *Client) linkedInResting() bool {
 	c.paceMu.Lock()
 	defer c.paceMu.Unlock()
 	return time.Now().Before(c.liRest)
+}
+
+// retryAfter reads a Retry-After header: seconds, or a date. Anything
+// unreadable, past or over two days away is zero.
+func retryAfter(v string, now time.Time) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	var d time.Duration
+	if n, err := strconv.Atoi(v); err == nil {
+		d = time.Duration(n) * time.Second
+	} else if t, err := http.ParseTime(v); err == nil {
+		d = t.Sub(now)
+	}
+	if d <= 0 || d > 48*time.Hour {
+		return 0
+	}
+	return d
 }

@@ -19,7 +19,7 @@ var hostsOfMany = []string{"myworkdayjobs.com", "myworkdaysite.com", "icims.com"
 	"smartrecruiters.com", "workable.com", "bamboohr.com", "successfactors.", "oraclecloud.com", "ultipro.com", "adp.com", "jobvite.com", "breezy.hr",
 	"recruitee.com", "teamtailor.com", "applytojob.com", "paylocity.com", "dayforcehcm.com", "csod.com", "eightfold.ai", "avature.net", "phenompeople.com",
 	"jazz.co", "jazzhr.com", "njoyn.com", "hrmdirect.com", "pinpointhq.com", "rippling.com", "gusto.com", "freehire.", "linkedin.com", "indeed.", "glassdoor.",
-	"jobbank.gc.ca", "t.me", "telegram.", "wa.me", "facebook.com", "twitter.com", "x.com", "instagram.com", "reddit.com", "workday.com", "builtin.com", "wellfound.com", "dice.com", "simplyhired.", "careerjet.", "jobillico.", "careerbeacon.", "hiring.cafe", "jobright.", "otta.com", "welcometothejungle.", "remoteok.", "weworkremotely.", "ziprecruiter.", "monster.", "workopolis.", "eluta.", "talent.com", "jooble.", "adzuna.", "google.", "bit.ly", "lnkd.in"}
+	"jobbank.gc.ca", "t.me", "telegram.", "wa.me", "facebook.com", "twitter.com", "x.com", "instagram.com", "reddit.com", "workday.com", "builtin.com", "wellfound.com", "dice.com", "simplyhired.", "careerjet.", "jobillico.", "careerbeacon.", "hiring.cafe", "jobright.", "otta.com", "welcometothejungle.", "remoteok.", "weworkremotely.", "ziprecruiter.", "monster.", "workopolis.", "eluta.", "talent.com", "himalayas.app", "jobgether.com", "nodesk.co", "skipthedrive.com", "careerbuilder.", "flexjobs.com", "jooble.", "adzuna.", "google.", "bit.ly", "lnkd.in"}
 
 // OwnSite is the employer's own site a link is on, without the part that
 // names its careers pages ("careers.bmo.com" is bmo.com); "" for a job board
