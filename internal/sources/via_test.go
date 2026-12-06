@@ -13,7 +13,7 @@ import (
 func TestSourceOf(t *testing.T) {
 	for host, want := range map[string]string{"www.linkedin.com": "linkedin", "ca.linkedin.com": "linkedin", "api.adzuna.com": "adzuna",
 		"jooble.org": "jooble", "jsearch.p.rapidapi.com": "jsearch", "api.openwebninja.com": "jsearch", "api.apify.com": "apify",
-		"www.jobbank.gc.ca": "jobbank", "freehire.me": "freehire", "boards-api.greenhouse.io": "", "notlinkedin.com": "", "api.anthropic.com": ""} {
+		"www.jobbank.gc.ca": "jobbank", "freehire.me": "freehire", "www.eluta.ca": "eluta", "himalayas.app": "himalayas", "weworkremotely.com": "wwr", "boards-api.greenhouse.io": "", "notlinkedin.com": "", "api.anthropic.com": ""} {
 		if got := SourceOf(host); got != want {
 			t.Errorf("SourceOf(%q) = %q, want %q", host, got, want)
 		}

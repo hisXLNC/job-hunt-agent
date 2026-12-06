@@ -2,6 +2,17 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.24
+
+- **Eluta covers the whole GTA.** Eluta searches about 50 km around a town, so for your first two
+  titles Job Hunt now also asks it about Oshawa and Burlington, the edges of the Toronto area.
+- **Jobgether and NoDesk show jobs open to people in Canada.** The suggestions now read each
+  site's "Remote jobs in Canada" page, and Jobgether names each job's employer.
+- **Talent.com shows each job's own town**, so ones outside your area are set aside before Claude
+  reads them.
+- Hiring Cafe is no longer suggested: its search can't be limited to Toronto and showed mostly
+  United States jobs.
+
 ## 26.12.23
 
 - **Eluta waits when it asks.** When Eluta shows its "User Verification" check instead of results,

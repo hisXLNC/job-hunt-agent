@@ -58,9 +58,7 @@ func otherPlaces(t *testing.T, e *Engine) *elsewhere {
 				"public_slug": "polar-1", "location": "Toronto, ON, Canada", "description": long, "posted_at": time.Now().Add(-3 * time.Hour).Format(time.RFC3339)}}})
 		case r.URL.Path == "/search":
 			w.hits["eluta"]++
-			if r.URL.Query().Get("l") != "Toronto ON" {
-				t.Errorf("Eluta was not asked about Toronto: %s", r.URL.RawQuery)
-			}
+			w.hits["eluta "+r.URL.Query().Get("l")]++
 			rw.Write([]byte(`<div id="organic-jobs"><div data-url="spl/tax-technology-manager-57e58f97eebef021?imo=12" class="organic-job odd"><h2 class="title"><a class="lk-job-title" href="#!" title="x">Tax Technology Manager</a></h2>
 <a class="employer lk-employer" href="#!">Birch Bank</a><span class="location"><span>Toronto ON</span></span><span class="description">...short</span><a class="lk lastseen" href="#!">2 hours ago</a></div>
 <div data-url="spl/line-cook-11?imo=12" class="organic-job even"><h2 class="title"><a class="lk-job-title" href="#!">Line Cook</a></h2><a class="employer lk-employer" href="#!">Corner Diner</a><span class="location"><span>Toronto ON</span></span><a class="lk lastseen" href="#!">1 hour ago</a></div></div>`))
@@ -198,6 +196,10 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 		if r.Title == "Line Cook" && r.Closed == "" {
 			t.Errorf("a loose match was not set aside: %+v", r)
 		}
+	}
+	// Eluta: Toronto, and the GTA's edges for the top titles.
+	if w.count("eluta Toronto ON") == 0 || w.count("eluta Oshawa ON") == 0 || w.count("eluta Burlington ON") == 0 {
+		t.Errorf("Eluta asked: Toronto %d, Oshawa %d, Burlington %d", w.count("eluta Toronto ON"), w.count("eluta Oshawa ON"), w.count("eluta Burlington ON"))
 	}
 	view = e.Places()
 	for _, p := range view.Places {

@@ -45,8 +45,10 @@ type Site struct {
 	// not carry the job's title.
 	Employer string
 	Title    string
+	Place    string // the same, for where the job is
 	Before   bool
-	Remote   bool // every posting here is a remote role
+	Remote   bool   // every posting here is a remote role
+	Where    string // where every posting here may be done from, e.g. "Remote, Canada"
 }
 
 // Searches reports whether the address has a place for a job title.
@@ -196,11 +198,11 @@ func parsePage(body string, base *url.URL, s Site, link *regexp.Regexp, place st
 		return out
 	}
 	for _, p := range linkedJobsBy(body, base, link, s) {
-		if strings.Contains(s.URL, "{place") {
+		if p.Location == "" && strings.Contains(s.URL, "{place") {
 			p.Location = place // where it was searched for, until its own page says
 		}
 		if s.Remote {
-			p.Location, p.Workplace = "Remote", "remote"
+			p.Location, p.Workplace = firstNonEmpty(s.Where, "Remote"), "remote"
 		}
 		add(p, "")
 	}
@@ -486,7 +488,7 @@ func linkedJobsBy(body string, base *url.URL, own *regexp.Regexp, s Site) []Post
 		re, _ := regexp.Compile("(?is)" + p)
 		return re
 	}
-	employer, titled := pattern(s.Employer), pattern(s.Title)
+	employer, titled, placed := pattern(s.Employer), pattern(s.Title), pattern(s.Place)
 	near := func(re *regexp.Regexp, i int) string {
 		name := ""
 		if s.Before {
@@ -524,6 +526,9 @@ func linkedJobsBy(body string, base *url.URL, own *regexp.Regexp, s Site) []Post
 			if titled != nil {
 				// Not found beside the link: no title, and the posting is dropped.
 				out[i].Title = near(titled, i)
+			}
+			if placed != nil {
+				out[i].Location = near(placed, i)
 			}
 		}
 	}()

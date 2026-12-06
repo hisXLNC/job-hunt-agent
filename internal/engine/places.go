@@ -37,7 +37,8 @@ func (s PlaceSite) site() sources.Site {
 	// What Job Hunt knows about reading a suggested site is not the person's
 	// to keep: it follows the site, so a fix reaches sites already watched.
 	if k, ok := sources.KnownByID(s.ID); ok {
-		site.Employer, site.Title, site.Before, site.Remote = k.Employer, k.Title, k.Before, k.Remote
+		site.Employer, site.Title, site.Place, site.Before, site.Remote, site.Where = k.Employer, k.Title, k.Place, k.Before, k.Remote, k.Where
+		site.URL, site.Link = k.URL, k.Link // the address Job Hunt knows best, e.g. a board's Canada page
 	}
 	return site
 }
@@ -601,7 +602,12 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 		}
 		if id == "eluta" {
 			// One page of results a title, and Eluta dates them by the day.
+			// It searches about 50 km around a town, so the person's first
+			// two titles are also asked about towns at the edge of their area.
 			most, w = 4, max(within, 2*24*time.Hour)
+			top := min(2, len(titles))
+			edges := pairs(titles[:top], elutaEdges(p, places[0]))
+			all = append(append(append([]ask{}, all[:top]...), edges...), all[top:]...)
 		}
 		if id == "wwr" {
 			// One download serves every title: all are asked, plainly worded
@@ -624,7 +630,7 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 			stats.Looked++
 			n++
 			stats.reading(id, a.title)
-			if a.at.Province != places[0].Province {
+			if a.at.Town != places[0].Town {
 				stats.from += " in " + a.at.Town
 			}
 			q := sources.Query{Keywords: a.title, Location: a.at.Loc, Province: a.at.Province, Country: searchCountry(p), Within: w}
@@ -637,7 +643,7 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 			}
 			ok = true
 			label := a.title
-			if a.at.Province != places[0].Province {
+			if a.at.Town != places[0].Town {
 				label += " in " + a.at.Town
 			}
 			note(name+": "+label, len(posts), take(id, posts, name))
@@ -717,4 +723,18 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 	cur := e.placeSet()
 	cur.Rest, cur.Turn = ps.Rest, ps.Turn
 	e.S.Set(placesKey, cur)
+}
+
+// metroEdges are towns at the edge of a city's area, beyond the 50 km Eluta
+// searches around the city itself.
+var metroEdges = map[string][]string{
+	"toronto": {"Oshawa", "Burlington"},
+}
+
+func elutaEdges(p store.Profile, home where) []where {
+	var out []where
+	for _, t := range metroEdges[cityOf(p)] {
+		out = append(out, where{Town: t, Loc: t + ", " + strings.TrimSpace(p.Country), Province: home.Province})
+	}
+	return out
 }
