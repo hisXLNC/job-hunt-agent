@@ -43,9 +43,10 @@ type SourceKeys struct {
 	OldVPN      string         `json:"adzuna_vpn,omitempty"` // 26.11.55 kept the file for Adzuna alone
 	JSearch     string         `json:"jsearch,omitempty"`
 	JSearchFrom string         `json:"jsearch_from,omitempty"` // "rapidapi" or "openwebninja"
+	SerpApi     string         `json:"serpapi,omitempty"`      // a SerpApi private key, for Google for Jobs
 	Apify       string         `json:"apify,omitempty"`        // an Apify API token
 	ApifyActor  string         `json:"apify_actor,omitempty"`  // the scraper; empty means the default
-	Off         []string       `json:"off,omitempty"`          // sources switched off: "adzuna", "jooble", "jsearch", "alerts"
+	Off         []string       `json:"off,omitempty"`          // sources switched off: "adzuna", "jooble", "jsearch", "serpapi", "alerts"
 	Limit       map[string]int `json:"limit,omitempty"`        // most requests a day, where the person set one
 	// Indeed: search Indeed through the person's Claude connector. Off
 	// unless the person turns it on (see indeed.go).
@@ -53,7 +54,7 @@ type SourceKeys struct {
 }
 
 func (k SourceKeys) forSources() sources.Keys {
-	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, Apify: k.Apify, ApifyActor: k.ApifyActor}
+	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, SerpApi: k.SerpApi, Apify: k.Apify, ApifyActor: k.ApifyActor}
 }
 
 func (k SourceKeys) off(id string) bool {
@@ -105,6 +106,12 @@ var keyedSources = map[string]keyedSource{
 		about: "What Google shows when you search for jobs: postings from LinkedIn, Indeed, Glassdoor, ZipRecruiter and employers' own sites, read through a service called JSearch.",
 		get:   "Subscribe to JSearch on RapidAPI (the free plan gives about 200 requests a month) and copy the key it shows as X-RapidAPI-Key. A key bought from OpenWeb Ninja works too.",
 		link:  "https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch"},
+	// 250 searches a month on SerpApi's free plan: 8 a day keeps inside it. Google
+	// for Jobs can't be asked for today's postings only, so quick checks leave it alone.
+	"serpapi": {name: "Google for Jobs through SerpApi", perDay: 8,
+		about: "The same Google for Jobs listings (LinkedIn, Indeed, Glassdoor, ZipRecruiter and employers' own sites), read through SerpApi instead of JSearch. Use either, or both.",
+		get:   "SerpApi's free plan gives 250 searches a month; a search SerpApi already has from the last hour isn't counted. Sign up, then copy the private API key from your dashboard.",
+		link:  "https://serpapi.com/manage-api-key"},
 	"apify": {name: "LinkedIn through Apify", perDay: 24,
 		about: "LinkedIn's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and LinkedIn never sees Job Hunt asking. One request is one title on a full search; quick checks stay on LinkedIn's free public search.",
 		get:   "Apify charges per posting after its free monthly credit (about $1 for 1,000 with the usual scraper). Sign up, then copy your API token from Settings, API & Integrations.",
@@ -214,6 +221,8 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 			}
 		case "jooble":
 			k.Jooble = firstOf(key, k.Jooble)
+		case "serpapi":
+			k.SerpApi = firstOf(key, k.SerpApi)
 		case "apify":
 			k.Apify = firstOf(key, k.Apify)
 			if appID != "" {
@@ -324,6 +333,8 @@ func (e *Engine) ForgetSource(id string) error {
 		k.Jooble = ""
 	case "jsearch":
 		k.JSearch, k.JSearchFrom = "", ""
+	case "serpapi":
+		k.SerpApi = ""
 	case "apify":
 		k.Apify, k.ApifyActor = "", ""
 	}
@@ -348,6 +359,8 @@ func keyedPlain(id string, err error) (string, time.Duration) {
 			hint = "The Application ID and the Application Key go together: copy both again"
 		} else if id == "apify" {
 			hint = "Copy the API token again from Apify's Settings, API & Integrations"
+		} else if id == "serpapi" {
+			hint = "Copy the private API key again from SerpApi's dashboard"
 		} else if id == "jsearch" {
 			hint = "Check that you are subscribed to JSearch, and that the right place is chosen under \"Key from\""
 		}
@@ -813,7 +826,7 @@ func (e *Engine) Sources() []SourceRow {
 				r.At, r.Seen, r.New = l.At, l.Seen, l.New
 			}
 			if m.State == "none" {
-				r.Note = "Needs a key, which is free."
+				r.Note = "Needs a key."
 			}
 			if m.State == "waiting" {
 				r.Note = "Asked on the next full search."

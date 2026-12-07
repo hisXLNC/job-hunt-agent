@@ -62,6 +62,13 @@ func keyedPlaces(t *testing.T, e *Engine) *keyed {
 			json.NewDecoder(r.Body).Decode(&ask)
 			answer("jooble", ask["keywords"], map[string]any{"jobs": []map[string]any{{"id": 601, "title": "Senior Tax Technology Manager", "snippet": long, "location": "Toronto, ON",
 				"link": "https://jooble.org/desc/601", "company": "Lakeshore Mutual", "updated": recent}}})
+		case r.URL.Path == "/search" && r.URL.Query().Get("engine") == "google_jobs":
+			if r.URL.Query().Get("api_key") != "serp-secret-1" {
+				t.Errorf("SerpApi was asked without its key")
+			}
+			answer("serpapi", r.URL.Query().Get("q"), map[string]any{"jobs_results": []map[string]any{{"job_id": "s-801", "company_name": "Birch Insurance",
+				"title": "Tax Technology Manager", "description": long, "location": "Toronto, ON", "detected_extensions": map[string]any{"posted_at": "2 hours ago"},
+				"apply_options": []map[string]string{{"title": "Birch Careers", "link": "https://careers.birch.example/jobs/801"}}}}})
 		case r.URL.Path == "/search":
 			if r.Header.Get("X-RapidAPI-Key") != "rapid-secret-1" {
 				t.Errorf("JSearch was asked without its key")
@@ -74,7 +81,7 @@ func keyedPlaces(t *testing.T, e *Engine) *keyed {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	for _, k := range []string{"adzuna", "jooble", "jsearch"} {
+	for _, k := range []string{"adzuna", "jooble", "jsearch", "serpapi"} {
 		e.Src.Base[k] = srv.URL
 	}
 	return w
@@ -163,7 +170,7 @@ func TestKeyedSourcesAreSearched(t *testing.T) {
 		t.Fatalf("test of a refused key: %v", err)
 	}
 	for _, m := range e.MoreSources() {
-		want := map[string]string{"adzuna": "working", "jooble": "problem", "jsearch": "working", "apify": "none", "indeed": "none", "alerts": "none"}[m.ID]
+		want := map[string]string{"adzuna": "working", "jooble": "problem", "jsearch": "working", "serpapi": "none", "apify": "none", "indeed": "none", "alerts": "none"}[m.ID]
 		if m.State != want {
 			t.Errorf("%s: state %q, want %q (%s)", m.ID, m.State, want, m.Note)
 		}
@@ -220,7 +227,7 @@ func TestKeyedSourcesAreSearched(t *testing.T) {
 		rows[r.ID] = r
 		order = append(order, r.ID)
 	}
-	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,eluta,freehire,himalayas,wwr,sites,adzuna,jooble,jsearch,apify,indeed,alerts" {
+	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,eluta,freehire,himalayas,wwr,sites,adzuna,jooble,jsearch,serpapi,apify,indeed,alerts" {
 		t.Errorf("sources listed: %s", got)
 	}
 	for id, want := range map[string]string{"boards": "working", "jobbank": "off", "freehire": "off", "eluta": "off", "himalayas": "off", "wwr": "off", "sites": "none", "adzuna": "working", "jooble": "working", "jsearch": "working", "alerts": "none"} {
@@ -462,5 +469,56 @@ func TestSwitchingASourceKeepsWhereItsKeyIsFrom(t *testing.T) {
 	}
 	if got := e.sourceKeys().JSearchFrom; got != "openwebninja" {
 		t.Fatalf("the key now goes to %q", got)
+	}
+}
+
+// Google for Jobs through SerpApi: its key is tried once as it is saved, a full
+// search asks it for titles up to its daily allowance, quick checks leave it
+// alone, and forgetting the key stops it.
+func TestSerpApiIsSearched(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	w := keyedPlaces(t, e)
+	ctx := context.Background()
+	titles := len(e.S.Profile().Titles.All())
+	if _, err := e.SetSource(ctx, "serpapi", SourceKeyInput{Key: "serp-secret-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("serpapi") != 1 {
+		t.Fatalf("the key was tried %d times as it was saved", w.count("serpapi"))
+	}
+	if err := e.Search(ctx, "fast"); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("serpapi") != 1 {
+		t.Errorf("a quick check asked SerpApi")
+	}
+	if err := e.Search(ctx, "full"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := w.count("serpapi")-1, min(titles, 8, keyedSources["serpapi"].perDay-1); got != want {
+		t.Errorf("a full search asked SerpApi %d times, want %d", got, want)
+	}
+	if _, _, ok := e.S.SeenRole("serpapi:s-801"); !ok {
+		t.Error("the posting SerpApi found was not taken in")
+	}
+	var shown bool
+	for _, m := range e.MoreSources() {
+		if m.ID == "serpapi" {
+			shown = m.HasKey && m.Limit == 8
+		}
+	}
+	if !shown {
+		t.Error("SerpApi is missing from the list of sources, or its key or limit is wrong")
+	}
+	if err := e.ForgetSource("serpapi"); err != nil {
+		t.Fatal(err)
+	}
+	before := w.count("serpapi")
+	if err := e.Search(ctx, "full"); err != nil {
+		t.Fatal(err)
+	}
+	if w.count("serpapi") != before {
+		t.Error("SerpApi was asked after its key was forgotten")
 	}
 }

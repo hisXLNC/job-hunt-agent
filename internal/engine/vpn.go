@@ -34,6 +34,7 @@ var vpnChoices = []struct{ ID, Name string }{
 	{"adzuna", "Adzuna"},
 	{"jooble", "Jooble"},
 	{"jsearch", "Google for Jobs"},
+	{"serpapi", "Google for Jobs through SerpApi"},
 	{"apify", "LinkedIn through Apify"},
 	{"logos", "Employers' logos (their websites, icons and the company lookup)"},
 }

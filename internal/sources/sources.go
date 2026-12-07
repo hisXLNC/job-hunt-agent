@@ -49,6 +49,7 @@ const (
 	kindAdzuna          = "adzuna"
 	kindJooble          = "jooble"
 	kindJSearch         = "jsearch" // "Google for Jobs"
+	kindSerpApi         = "serpapi" // Google for Jobs through SerpApi
 	kindApify           = "apify"   // LinkedIn, through a scraper on Apify
 )
 
@@ -213,7 +214,7 @@ func (c *Client) Detail(ctx context.Context, p *Posting) error {
 		return c.detailJobBank(ctx, p)
 	case kindEluta:
 		return c.detailEluta(ctx, p)
-	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindHimalayas, kindWWR:
+	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindHimalayas, kindWWR:
 		return c.detailPage(ctx, p)
 	case alertPrefix + kindLinkedIn:
 		return c.detailLinkedIn(ctx, p)
@@ -412,7 +413,7 @@ type Tunnel interface {
 // SourceOf names the source a host belongs to, for the ones a VPN can be
 // chosen for: "linkedin", "jobbank", "freehire", "eluta", "himalayas",
 // "wwr", "adzuna", "jooble",
-// "jsearch", "apify". Anything else is "".
+// "jsearch", "serpapi", "apify". Anything else is "".
 func SourceOf(host string) string {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	in := func(d string) bool { return h == d || strings.HasSuffix(h, "."+d) }
@@ -435,6 +436,8 @@ func SourceOf(host string) string {
 		return kindJooble
 	case h == "jsearch.p.rapidapi.com", in("openwebninja.com"):
 		return kindJSearch
+	case in("serpapi.com"):
+		return kindSerpApi
 	case in("apify.com"):
 		return kindApify
 	}

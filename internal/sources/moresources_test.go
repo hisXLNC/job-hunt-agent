@@ -183,8 +183,8 @@ func TestKeyedRefusalsAndSecrets(t *testing.T) {
 			w.Header().Set("Location", "/moved")
 		}
 		w.WriteHeader(status)
-	}), "adzuna", "jooble", "jsearch")
-	keys := Keys{AdzunaID: "app-id-77", AdzunaKey: "adzuna-secret-77", Jooble: "jooble-secret-77", JSearch: "rapid-secret-77"}
+	}), "adzuna", "jooble", "jsearch", "serpapi")
+	keys := Keys{AdzunaID: "app-id-77", AdzunaKey: "adzuna-secret-77", Jooble: "jooble-secret-77", JSearch: "rapid-secret-77", SerpApi: "serp-secret-77"}
 	q := Query{Keywords: "manager", Country: "CA", Location: "Toronto"}
 	var said []string
 	for _, tc := range []struct {
@@ -194,6 +194,7 @@ func TestKeyedRefusalsAndSecrets(t *testing.T) {
 	}{
 		{"adzuna", 401, ErrKeyRefused}, {"adzuna", 429, ErrOutOfRequests}, {"jooble", 403, ErrKeyRefused}, {"jooble", 404, ErrKeyRefused},
 		{"jsearch", 403, ErrKeyRefused}, {"jsearch", 429, ErrOutOfRequests}, {"adzuna", 500, nil}, {"jsearch", 302, nil}, {"jooble", 302, nil},
+		{"serpapi", 401, ErrKeyRefused}, {"serpapi", 429, ErrOutOfRequests}, {"serpapi", 500, nil},
 	} {
 		status = tc.status
 		_, err := c.FindKeyed(context.Background(), tc.source, keys, q)
@@ -219,7 +220,7 @@ func TestKeyedRefusalsAndSecrets(t *testing.T) {
 	}
 	said = append(said, trace.Tail(200)...)
 	for _, line := range said {
-		for _, secret := range []string{"adzuna-secret-77", "jooble-secret-77", "rapid-secret-77", "app-id-77"} {
+		for _, secret := range []string{"adzuna-secret-77", "jooble-secret-77", "rapid-secret-77", "serp-secret-77", "app-id-77"} {
 			if strings.Contains(line, secret) {
 				t.Errorf("a key was written down: %s", line)
 			}
@@ -231,5 +232,72 @@ func TestKeyedRefusalsAndSecrets(t *testing.T) {
 	}
 	if !traced {
 		t.Error("the request to Jooble is missing from the debugging record")
+	}
+}
+
+// SerpApi's answer for Google for Jobs, cut down: one posting with an
+// employer's own page among the places to apply, one remote one known only
+// through a job board, and one with no title.
+const serpApiSample = `{"search_metadata":{"id":"6566","status":"Success"},"search_parameters":{"engine":"google_jobs","q":"tax technology manager in Toronto","gl":"ca","hl":"en"},
+ "jobs_results":[
+  {"title":"Tax Technology Manager","company_name":"Maple Bank","location":"Toronto, ON","via":"LinkedIn","share_link":"https://www.google.com/search?ibp=htl;jobs&htidocid=abc",
+   "thumbnail":"https://logos.example/maple.png","extensions":["3 days ago","Full-time","CA$120K–CA$140K a year"],
+   "detected_extensions":{"posted_at":"3 days ago","schedule_type":"Full-time","salary":"CA$120K–CA$140K a year","health_insurance":true},
+   "description":"Lead the <b>tax</b> engine.","job_highlights":[{"title":"Qualifications","items":["Ten years in indirect tax"]},{"title":"Responsibilities","items":["Own the tax engine"]}],
+   "apply_options":[{"title":"LinkedIn","link":"https://www.linkedin.com/jobs/view/4012345678"},{"title":"Maple Bank Careers","link":"https://careers.maplebank.example/jobs/881"}],
+   "job_id":"eyJqb2JfdGl0bGUiOiJUYXgi"},
+  {"title":"Remote Tax Lead","company_name":"Polar Freight","location":"Anywhere","via":"Indeed","share_link":"https://www.google.com/search?ibp=htl;jobs&htidocid=zz9",
+   "extensions":["5 hours ago","Work from home"],"detected_extensions":{"posted_at":"5 hours ago","work_from_home":true},"description":"Lead.",
+   "apply_options":[{"title":"Indeed","link":"https://ca.indeed.com/viewjob?jk=77"}],"job_id":"zz9"},
+  {"title":"","company_name":"Nobody","share_link":"https://www.google.com/search?htidocid=none"}
+ ],
+ "serpapi_pagination":{"next_page_token":"eyJmYyI6"}}`
+
+func TestSerpApi(t *testing.T) {
+	var got *http.Request
+	answer := serpApiSample
+	c := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		io.WriteString(w, answer)
+	}), "serpapi")
+	posts, err := c.FindKeyed(context.Background(), "serpapi", Keys{SerpApi: "serp-secret-1"}, Query{Keywords: "tax technology manager", Location: "Toronto", Country: "CA"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := got.URL.Query()
+	for k, want := range map[string]string{"engine": "google_jobs", "q": "tax technology manager in Toronto", "gl": "ca", "hl": "en", "api_key": "serp-secret-1"} {
+		if q.Get(k) != want {
+			t.Errorf("%s = %q, want %q", k, q.Get(k), want)
+		}
+	}
+	if got.URL.Path != "/search" {
+		t.Errorf("asked %s", got.URL.Path)
+	}
+	checkPostings(t, posts, []Posting{
+		{Source: "serpapi", Key: "serpapi:eyJqb2JfdGl0bGUiOiJUYXgi", Company: "Maple Bank", Title: "Tax Technology Manager", Location: "Toronto, ON",
+			URL: "https://www.linkedin.com/jobs/view/4012345678", ApplyURL: "https://careers.maplebank.example/jobs/881", Site: "maplebank.example",
+			Description: "Lead the tax engine.\n\nQualifications\n- Ten years in indirect tax\n\nResponsibilities\n- Own the tax engine",
+			Pay:         "CA$120K–CA$140K a year", PostedAt: testNow.AddDate(0, 0, -3), Applicants: -1, Logo: "https://logos.example/maple.png", NeedsDetail: true},
+		{Source: "serpapi", Key: "serpapi:zz9", Company: "Polar Freight", Title: "Remote Tax Lead", Location: "Anywhere", Workplace: "remote",
+			URL: "https://ca.indeed.com/viewjob?jk=77", Description: "Lead.", PostedAt: testNow.Add(-5 * time.Hour), Applicants: -1, NeedsDetail: true},
+	})
+
+	// Some answers wrap the list; Google finding nothing is not a problem; anything else SerpApi says is.
+	answer = `{"jobs_results":{"jobs":[{"title":"Tax Analyst","company_name":"Lakeshore","share_link":"https://www.google.com/search?htidocid=w1","job_id":"w1"}]}}`
+	if posts, err := c.FindKeyed(context.Background(), "serpapi", Keys{SerpApi: "serp-secret-1"}, Query{Keywords: "tax analyst"}); err != nil || len(posts) != 1 || posts[0].URL != "https://www.google.com/search?htidocid=w1" {
+		t.Errorf("wrapped list: %v, %+v", err, posts)
+	}
+	answer = `{"search_metadata":{"status":"Success"},"error":"Google hasn't returned any results for this query."}`
+	if posts, err := c.FindKeyed(context.Background(), "serpapi", Keys{SerpApi: "serp-secret-1"}, Query{Keywords: "nothing"}); err != nil || len(posts) != 0 {
+		t.Errorf("no results: %v, %d postings", err, len(posts))
+	}
+	answer = `{"error":"Unsupported value for gl parameter."}`
+	if _, err := c.FindKeyed(context.Background(), "serpapi", Keys{SerpApi: "serp-secret-1"}, Query{Keywords: "x"}); err == nil || strings.Contains(err.Error(), "serp-secret-1") {
+		t.Errorf("an error SerpApi gave: %v", err)
+	}
+	for _, line := range trace.Tail(50) {
+		if strings.Contains(line, "serp-secret-1") {
+			t.Errorf("the key was written down: %s", line)
+		}
 	}
 }

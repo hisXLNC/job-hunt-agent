@@ -352,7 +352,7 @@ type RunStats struct {
 	ClearedBy map[string]int    `json:"cleared_by"` // reason → count
 	// BySource is the same search seen by kind of source ("boards",
 	// "linkedin", "jobbank", "freehire", "eluta", "himalayas", "wwr", "sites", "adzuna", "jooble",
-	// "jsearch"): what Radar's list of sources is drawn from.
+	// "jsearch", "serpapi"): what Radar's list of sources is drawn from.
 	BySource map[string]SourceRun `json:"by_source,omitempty"`
 
 	// What was decided about each posting, by kind of source: kept apart
@@ -614,7 +614,7 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 		e.Report(ctx, look-2, look, "Job Bank, Eluta, FreeHire, the remote boards and the job sites you watch")
 		e.searchPlaces(ctx, p, sinceLast, &stats, &fresh, note)
 	}
-	// 3b. The searches that take a key (Adzuna, Jooble, Google for Jobs), for
+	// 3b. The searches that take a key (Adzuna, Jooble, Google for Jobs, SerpApi), for
 	// those who set one up. Each has a daily allowance, so a quick check asks
 	// them sparingly, and only those that can be asked for today's postings.
 	if ctx.Err() == nil {

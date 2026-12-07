@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.30
+
+- **Google for Jobs through SerpApi**, a new source under Settings, Searching, More job sources.
+  It reads the same Google for Jobs listings as JSearch, on a SerpApi key. SerpApi's free plan
+  gives 250 searches a month, so Job Hunt asks it at most 8 times a day, on full searches only.
+  Use it instead of JSearch or beside it: a job found through both is one role.
+- Sources that need a key are no longer all called free; each says what its plan allows.
+
 ## 26.12.29
 
 - **Adzuna is no longer called free.** Its developer key is for testing: a few hundred requests,

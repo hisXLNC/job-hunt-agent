@@ -77,7 +77,7 @@ const SETTINGS = [
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
   ['debug', 'calls', '', 'Claude, lately: calls and cost', 'usage calls cost spent tokens'],
   ['itself', 'profile', 'letter_style', 'Letters and follow-ups: style, how you sign, when to follow up, weekly goal', 'letter letters style sign signature signing follow up chase goal weekly notes a day handwritten'],
-  ['search', 'sources', '', 'More job sources: keys for Adzuna, Jooble and others', 'sources source more boards adzuna jooble apify google jobs key keys indeed alerts'],
+  ['search', 'sources', '', 'More job sources: keys for Adzuna, Jooble, SerpApi and others', 'sources source more boards adzuna jooble apify serpapi serp google jobs key keys indeed alerts'],
 ].map(([tab, set, field, label, words], i) => ({ id: 's' + i, tab, set, field, label, hay: (label + ' ' + words).toLowerCase() }));
 
 function findSettings(text) {
@@ -545,7 +545,7 @@ function moreSources(d) {
         <span class="grow"></span>${s.at ? html`<span class="xs m">Last answered ${ago(s.at)}: ${s.seen} posting${s.seen === 1 ? '' : 's'}${alerts || s.new ? `, ${s.new} new` : ''}</span>` : ''}</div></form>`;
   };
   return html`<div class="card col" style="gap:12px" data-set="sources"><div><h3>More job sources</h3>
-    <p class="s m" style="margin-top:4px">Other places Job Hunt can search with your titles and city. Each needs a key that you get yourself, free. A new key is tried with one small search before it is saved. A key is kept only in Job Hunt's data file on this computer and is sent only to the service it is for.</p></div>
+    <p class="s m" style="margin-top:4px">Other places Job Hunt can search with your titles and city. Each needs a key that you get yourself; what each plan allows is said under it. A new key is tried with one small search before it is saved. A key is kept only in Job Hunt's data file on this computer and is sent only to the service it is for.</p></div>
     ${(d.more || []).map(row)}</div>`;
 }
 

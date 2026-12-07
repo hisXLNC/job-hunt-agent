@@ -11,11 +11,13 @@ import (
 	"time"
 )
 
-// Three job searches that need a key the person gets for themselves:
+// The job searches that need a key the person gets for themselves:
 //
 //   - Adzuna, a job search engine whose developer key is for testing, then paid (an app ID and a key);
 //   - Jooble, which gathers listings from many job sites (one key);
-//   - JSearch, which reads Google for Jobs (a key from RapidAPI or OpenWeb Ninja).
+//   - JSearch, which reads Google for Jobs (a key from RapidAPI or OpenWeb Ninja);
+//   - SerpApi, which reads Google for Jobs too, on its own key;
+//   - Apify, which runs a LinkedIn scraper.
 //
 // A key is only ever sent to the service it belongs to. It never appears in
 // an error or in the debugging record: where the address itself holds the
@@ -26,6 +28,7 @@ const (
 	joobleHost       = "https://jooble.org"
 	jsearchRapidHost = "https://jsearch.p.rapidapi.com"
 	jsearchNinjaHost = "https://api.openwebninja.com"
+	serpapiHost      = "https://serpapi.com"
 
 	// Where a JSearch key was bought.
 	FromRapidAPI     = "rapidapi"
@@ -36,7 +39,7 @@ const (
 )
 
 // Keyed lists the searches that need a key.
-var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindApify}
+var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindApify}
 
 var (
 	// ErrNoKey means a search was asked for without its key.
@@ -59,6 +62,7 @@ type Keys struct {
 	Jooble      string
 	JSearch     string
 	JSearchFrom string // FromRapidAPI (the default) or FromOpenWebNinja
+	SerpApi     string // a SerpApi private key, for Google for Jobs
 	Apify       string // an Apify API token, for LinkedIn through a scraper there
 	ApifyActor  string // the scraper, as "user/name"; empty means ApifyActor
 }
@@ -72,6 +76,8 @@ func (k Keys) Has(source string) bool {
 		return strings.TrimSpace(k.Jooble) != ""
 	case kindJSearch:
 		return strings.TrimSpace(k.JSearch) != ""
+	case kindSerpApi:
+		return strings.TrimSpace(k.SerpApi) != ""
 	case kindApify:
 		return strings.TrimSpace(k.Apify) != ""
 	}
@@ -94,6 +100,8 @@ func (c *Client) FindKeyed(ctx context.Context, source string, k Keys, q Query) 
 		out, err = c.findJooble(ctx, k, q)
 	case kindJSearch:
 		out, err = c.findJSearch(ctx, k, q)
+	case kindSerpApi:
+		out, err = c.findSerpApi(ctx, k, q)
 	case kindApify:
 		out, err = c.findApify(ctx, k, q)
 	default:
@@ -433,6 +441,145 @@ func jsearchText(desc string, highlights map[string][]string) string {
 		}
 	}
 	return joinSections(blocks...)
+}
+
+// ---- SerpApi (Google for Jobs) ----
+
+// serpApiJobs is one posting as SerpApi gives it.
+type serpApiJob struct {
+	ID       string   `json:"job_id"`
+	Title    string   `json:"title"`
+	Company  string   `json:"company_name"`
+	Location string   `json:"location"`
+	Via      string   `json:"via"`
+	Share    string   `json:"share_link"`
+	Link     string   `json:"link"`
+	Thumb    string   `json:"thumbnail"`
+	Ext      []string `json:"extensions"`
+	Detected struct {
+		PostedAt string `json:"posted_at"`
+		Salary   string `json:"salary"`
+		Schedule string `json:"schedule_type"`
+		Remote   bool   `json:"work_from_home"`
+	} `json:"detected_extensions"`
+	Description string `json:"description"`
+	Highlights  []struct {
+		Title string   `json:"title"`
+		Items []string `json:"items"`
+	} `json:"job_highlights"`
+	Apply []struct {
+		Title string `json:"title"`
+		Link  string `json:"link"`
+	} `json:"apply_options"`
+}
+
+type serpApiAnswer struct {
+	Error string `json:"error"`
+	// A list of postings; some answers wrap it as {"jobs": [...]}.
+	Jobs json.RawMessage `json:"jobs_results"`
+}
+
+// serpApiEmpty is what SerpApi says, with a 200, when Google found nothing.
+const serpApiEmpty = "hasn't returned any results"
+
+// findSerpApi asks Google for Jobs, through SerpApi, for a title in a city.
+// SerpApi takes its key in the address, so the address is never written
+// down as it is: a stand-in takes the key's place.
+func (c *Client) findSerpApi(ctx context.Context, k Keys, q Query) ([]Posting, error) {
+	query := strings.TrimSpace(q.Keywords)
+	if where := strings.TrimSpace(q.Location); where != "" {
+		query += " in " + where
+	}
+	v := url.Values{}
+	v.Set("engine", "google_jobs")
+	v.Set("q", query)
+	v.Set("hl", "en")
+	if cc := strings.ToLower(strings.TrimSpace(q.Country)); len(cc) == 2 {
+		v.Set("gl", cc)
+	}
+	shown := "serpapi.com/search?" + v.Encode() + "&api_key=[key]"
+	v.Set("api_key", strings.TrimSpace(k.SerpApi))
+	var res serpApiAnswer
+	if err := c.keyedJSON(withVia(ctx, kindSerpApi), http.MethodGet, c.base(kindSerpApi, serpapiHost)+"/search?"+v.Encode(), shown, nil, nil, &res); err != nil {
+		return nil, err
+	}
+	if res.Error != "" {
+		if strings.Contains(res.Error, serpApiEmpty) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("sources: SerpApi said: %s", plainLine(res.Error))
+	}
+	var jobs []serpApiJob
+	if len(res.Jobs) > 0 && res.Jobs[0] == '{' {
+		var wrapped struct {
+			Jobs []serpApiJob `json:"jobs"`
+		}
+		if err := json.Unmarshal(res.Jobs, &wrapped); err != nil {
+			return nil, fmt.Errorf("sources: SerpApi's answer could not be read: %w", err)
+		}
+		jobs = wrapped.Jobs
+	} else if len(res.Jobs) > 0 {
+		if err := json.Unmarshal(res.Jobs, &jobs); err != nil {
+			return nil, fmt.Errorf("sources: SerpApi's answer could not be read: %w", err)
+		}
+	}
+	now := c.clock()
+	var out []Posting
+	for _, j := range jobs {
+		title := plainLine(j.Title)
+		// The first place to apply is the posting itself; Google's own page is the fallback.
+		link := ""
+		for _, o := range j.Apply {
+			if link = webURL(o.Link); link != "" {
+				break
+			}
+		}
+		link = firstNonEmpty(link, webURL(j.Link), webURL(j.Share))
+		if title == "" || link == "" {
+			continue
+		}
+		p := Posting{
+			Source:     kindSerpApi,
+			Key:        kindSerpApi + ":" + firstNonEmpty(strings.TrimSpace(j.ID), link),
+			Company:    plainLine(j.Company),
+			Title:      title,
+			Location:   plainLine(j.Location),
+			URL:        link,
+			Applicants: -1,
+			Logo:       LogoURL(j.Thumb),
+			Pay:        plainLine(j.Detected.Salary),
+		}
+		hl := map[string][]string{}
+		for _, h := range j.Highlights {
+			hl[plainLine(h.Title)] = append(hl[plainLine(h.Title)], h.Items...)
+		}
+		p.Description = jsearchText(j.Description, hl)
+		posted := j.Detected.PostedAt
+		for _, x := range j.Ext {
+			if posted == "" && strings.Contains(strings.ToLower(x), "ago") {
+				posted = x
+			}
+		}
+		p.PostedAt, _ = parseAgo(posted, now)
+		// The employer's own page, when Google lists one among the places to apply.
+		for _, o := range j.Apply {
+			if a := webURL(o.Link); a != "" && OwnSite(a) != "" {
+				if a != link {
+					p.ApplyURL = a
+				}
+				p.Site = OwnSite(a)
+				break
+			}
+		}
+		if j.Detected.Remote {
+			p.Workplace = "remote"
+		} else {
+			p.Workplace = firstNonEmpty(workplaceOf(p.Title), workplaceOf(p.Location), workplaceOf(strings.Join(j.Ext, " ")))
+		}
+		p.NeedsDetail = len(strings.Fields(p.Description)) < 40
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // pageSize is how many results to ask for: what the caller wants, within
