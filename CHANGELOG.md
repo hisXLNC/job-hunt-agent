@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.32
+
+- **A bigger plan reaches further in each search.** How many of your titles and places a search
+  asks a keyed source now follows its daily number: half the day's number is shared among the
+  full searches (at least 8 each) and quick checks ask up to a fortieth of it (at least 3). On
+  Adzuna's paid licence at 200 a day that is 33 per full search and 5 per quick check, where it
+  was 8 and 3. Put in what your licence allows and the searches follow.
+
 ## 26.12.31
 
 - **Adzuna has a Plan: Test key or Paid licence.** On a paid licence Job Hunt asks Adzuna up to

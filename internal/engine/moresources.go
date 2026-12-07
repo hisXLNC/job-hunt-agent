@@ -507,8 +507,19 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 	return len(posts), nil
 }
 
+// perSearch is how many titles (each in one place) one search asks a source
+// for: a share of its daily allowance, so a bigger plan reaches further. Quick
+// checks may spend half the day's allowance, so the full searches share the
+// other half; never fewer than 8 on a full search or 3 on a quick check.
+func perSearch(limit, fullSearches int, fast bool) int {
+	if fast {
+		return max(3, limit/40)
+	}
+	return max(8, limit/(2*max(fullSearches, 1)))
+}
+
 // searchKeyed asks the keyed searches for the person's titles. A full search
-// asks each for as many titles as its daily allowance leaves; a quick check
+// asks each for its share of the daily allowance (perSearch); a quick check
 // asks only those that can be told "today's postings only", at most once an
 // hour, and never spends more than half the day's allowance, so the full
 // searches always have some left. When the titles do not all fit, the next
@@ -524,6 +535,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 	}
 	now := e.Now()
 	slow := e.Src.Base == nil // tests answer at once
+	fulls := len(e.Schedule().Full)
 	for _, id := range sources.Keyed {
 		src := keyedSources[id]
 		if !keys.Has(id) || k.off(id) || ctx.Err() != nil {
@@ -541,12 +553,12 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 			continue
 		}
 		limit := k.limit(id)
-		n, w := min(len(titles), 8, limit-st.Used), within
+		n, w := min(len(titles), perSearch(limit, fulls, false), limit-st.Used), within
 		if kind == "fast" {
 			if now.Unix()-st.FastAt < 3600 {
 				continue
 			}
-			n, w = min(len(titles), 3, limit/2-st.Used), 2*time.Hour
+			n, w = min(len(titles), perSearch(limit, fulls, true), limit/2-st.Used), 2*time.Hour
 		}
 		if n <= 0 {
 			continue // today's allowance is spent; not a problem
@@ -672,7 +684,7 @@ func (e *Engine) MoreSources() []MoreSource {
 			m.From = "test"
 			if k.AdzunaPaid {
 				m.From = "paid"
-				m.Get = fmt.Sprintf("On your paid licence, Job Hunt asks Adzuna at most %d times a day unless you change the number below; keep it inside what your licence allows. The Application ID and Key are on Adzuna's developer page.", adzunaPaidPerDay)
+				m.Get = fmt.Sprintf("On your paid licence, Job Hunt asks Adzuna up to %d times a day unless you change the number below. Put in what your licence allows: each search then covers more of your titles and places. The Application ID and Key are on Adzuna's developer page.", adzunaPaidPerDay)
 			}
 		}
 		switch {

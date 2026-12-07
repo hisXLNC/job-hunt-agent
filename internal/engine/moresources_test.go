@@ -564,3 +564,16 @@ func TestAdzunaPlan(t *testing.T) {
 		t.Errorf("back to the test key with the person's own number: %d, %q", n, from)
 	}
 }
+
+func TestPerSearch(t *testing.T) {
+	for _, tc := range []struct{ limit, fulls, full, fast int }{
+		{25, 3, 8, 3}, {200, 3, 33, 5}, {1000, 3, 166, 25}, {6, 3, 8, 3}, {200, 0, 100, 5},
+	} {
+		if got := perSearch(tc.limit, tc.fulls, false); got != tc.full {
+			t.Errorf("full search, %d a day, %d searches: %d, want %d", tc.limit, tc.fulls, got, tc.full)
+		}
+		if got := perSearch(tc.limit, tc.fulls, true); got != tc.fast {
+			t.Errorf("quick check, %d a day: %d, want %d", tc.limit, got, tc.fast)
+		}
+	}
+}
