@@ -13,7 +13,7 @@ import (
 
 // Three job searches that need a key the person gets for themselves:
 //
-//   - Adzuna, a job search engine with a free developer plan (an app ID and a key);
+//   - Adzuna, a job search engine whose developer key is for testing, then paid (an app ID and a key);
 //   - Jooble, which gathers listings from many job sites (one key);
 //   - JSearch, which reads Google for Jobs (a key from RapidAPI or OpenWeb Ninja).
 //

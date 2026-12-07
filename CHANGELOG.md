@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.29
+
+- **Adzuna is no longer called free.** Its developer key is for testing: a few hundred requests,
+  then Adzuna asks for a paid licence. Job Hunt now asks it at most 25 times a day instead of 200,
+  so a test key lasts. A limit you set yourself stays as it is.
+
 ## 26.12.28
 
 - **Stop Job Hunt is a row of its own** under Settings, This computer, Running here, no longer

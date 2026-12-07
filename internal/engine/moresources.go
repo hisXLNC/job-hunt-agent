@@ -92,9 +92,10 @@ type keyedSource struct {
 }
 
 var keyedSources = map[string]keyedSource{
-	"adzuna": {name: "Adzuna", perDay: 200, fast: true,
+	// The developer key is for testing: a few hundred requests, then Adzuna asks for a paid licence.
+	"adzuna": {name: "Adzuna", perDay: 25, fast: true,
 		about: "A job search engine that gathers postings from job boards and employers' sites in 19 countries.",
-		get:   "Free. Sign up on Adzuna's developer page, then copy the Application ID and the Application Key it shows you.",
+		get:   "Free to try, not free to keep: the developer key gives a few hundred requests for testing, then Adzuna asks for a paid licence. Sign up on Adzuna's developer page and copy the Application ID and the Application Key. Job Hunt asks it at most 25 times a day unless you change the limit.",
 		link:  "https://developer.adzuna.com/signup"},
 	"jooble": {name: "Jooble", perDay: 60,
 		about: "Gathers listings from thousands of job sites. It shows a few lines of each posting; Job Hunt opens the posting for the rest.",
