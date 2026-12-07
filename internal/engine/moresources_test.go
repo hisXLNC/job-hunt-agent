@@ -522,3 +522,45 @@ func TestSerpApiIsSearched(t *testing.T) {
 		t.Error("SerpApi was asked after its key was forgotten")
 	}
 }
+
+// A paid Adzuna licence is asked more often than the test key; the number
+// the page showed for the other plan is not kept as the person's own, and a
+// number the person chose stays through a change of plan.
+func TestAdzunaPlan(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	keyedPlaces(t, e)
+	ctx := context.Background()
+	limit := func() (int, string) {
+		for _, m := range e.MoreSources() {
+			if m.ID == "adzuna" {
+				return m.Limit, m.From
+			}
+		}
+		return 0, ""
+	}
+	if _, err := e.SetSource(ctx, "adzuna", SourceKeyInput{AppID: "app-1", Key: "adzuna-secret-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, from := limit(); n != 25 || from != "test" {
+		t.Fatalf("test key: %d a day, plan %q", n, from)
+	}
+	if _, err := e.SetSource(ctx, "adzuna", SourceKeyInput{From: "paid", Limit: num(25), On: on(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if n, from := limit(); n != adzunaPaidPerDay || from != "paid" {
+		t.Errorf("paid licence: %d a day, plan %q", n, from)
+	}
+	if _, err := e.SetSource(ctx, "adzuna", SourceKeyInput{From: "paid", Limit: num(500)}); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := limit(); n != 500 {
+		t.Errorf("the person's own number: %d", n)
+	}
+	if _, err := e.SetSource(ctx, "adzuna", SourceKeyInput{From: "test", Limit: num(500)}); err != nil {
+		t.Fatal(err)
+	}
+	if n, from := limit(); n != 500 || from != "test" {
+		t.Errorf("back to the test key with the person's own number: %d, %q", n, from)
+	}
+}

@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.31
+
+- **Adzuna has a Plan: Test key or Paid licence.** On a paid licence Job Hunt asks Adzuna up to
+  200 times a day, as it did before; on the test key, 25. Choose it under Settings, Searching,
+  More job sources, Adzuna. A number you typed yourself stays whichever plan you choose.
+
 ## 26.12.30
 
 - **Google for Jobs through SerpApi**, a new source under Settings, Searching, More job sources.

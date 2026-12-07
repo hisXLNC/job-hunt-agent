@@ -37,6 +37,7 @@ const (
 type SourceKeys struct {
 	AdzunaID    string         `json:"adzuna_id,omitempty"`
 	AdzunaKey   string         `json:"adzuna_key,omitempty"`
+	AdzunaPaid  bool           `json:"adzuna_paid,omitempty"` // a paid licence, not the test key
 	Jooble      string         `json:"jooble,omitempty"`
 	VPN         string         `json:"vpn,omitempty"`        // a WireGuard file (vpn.go)
 	Through     []string       `json:"through,omitempty"`    // the sources whose requests go through it
@@ -70,6 +71,18 @@ func (k SourceKeys) limit(id string) int {
 	if n := k.Limit[id]; n > 0 {
 		return n
 	}
+	return k.usual(id)
+}
+
+// adzunaPaidPerDay is how often Adzuna is asked on a paid licence, unless the
+// person says otherwise: what it was asked before its test key was known to run out.
+const adzunaPaidPerDay = 200
+
+// usual is how often a source is asked a day when the person set no number.
+func (k SourceKeys) usual(id string) int {
+	if id == "adzuna" && k.AdzunaPaid {
+		return adzunaPaidPerDay
+	}
 	return keyedSources[id].perDay
 }
 
@@ -96,7 +109,7 @@ var keyedSources = map[string]keyedSource{
 	// The developer key is for testing: a few hundred requests, then Adzuna asks for a paid licence.
 	"adzuna": {name: "Adzuna", perDay: 25, fast: true,
 		about: "A job search engine that gathers postings from job boards and employers' sites in 19 countries.",
-		get:   "Free to try, not free to keep: the developer key gives a few hundred requests for testing, then Adzuna asks for a paid licence. Sign up on Adzuna's developer page and copy the Application ID and the Application Key. Job Hunt asks it at most 25 times a day unless you change the limit.",
+		get:   "Free to try, not free to keep: the developer key gives a few hundred requests for testing, then Adzuna asks for a paid licence. Sign up on Adzuna's developer page and copy the Application ID and the Application Key. On the test key Job Hunt asks it at most 25 times a day; if you bought a licence, choose Paid licence under Plan.",
 		link:  "https://developer.adzuna.com/signup"},
 	"jooble": {name: "Jooble", perDay: 60,
 		about: "Gathers listings from thousands of job sites. It shows a few lines of each posting; Job Hunt opens the posting for the rest.",
@@ -215,6 +228,17 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 		changed := key != "" || appID != ""
 		switch id {
 		case "adzuna":
+			// The plan: a paid licence is asked more often than the test key.
+			// The number the page showed for the other plan is not taken as the person's own.
+			if in.From == "paid" || in.From == "test" {
+				if was := k.usual(id); (in.From == "paid") != k.AdzunaPaid {
+					k.AdzunaPaid = in.From == "paid"
+					if in.Limit != nil && *in.Limit == was {
+						in.Limit = nil
+						delete(k.Limit, id)
+					}
+				}
+			}
 			k.AdzunaID, k.AdzunaKey = firstOf(appID, k.AdzunaID), firstOf(key, k.AdzunaKey)
 			if k.AdzunaID == "" || k.AdzunaKey == "" {
 				return false, errors.New("Adzuna needs both its Application ID and its Application Key")
@@ -262,7 +286,7 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 				k.Limit = map[string]int{}
 			}
 			delete(k.Limit, id)
-			if n := *in.Limit; n > 0 && n != keyedSources[id].perDay {
+			if n := *in.Limit; n > 0 && n != k.usual(id) {
 				k.Limit[id] = min(n, 5000)
 			}
 		}
@@ -609,7 +633,7 @@ type MoreSource struct {
 	Get    string `json:"get,omitempty"`
 	Link   string `json:"link,omitempty"`
 	HasKey bool   `json:"has_key"`
-	From   string `json:"from,omitempty"`  // jsearch: where the key is from
+	From   string `json:"from,omitempty"`  // jsearch: where the key is from; adzuna: "test" or "paid"
 	Actor  string `json:"actor,omitempty"` // apify: the scraper chosen, if not the usual one
 	On     bool   `json:"on"`
 	State  string `json:"state"` // "working" | "problem" | "off" | "none" | "waiting"
@@ -643,6 +667,13 @@ func (e *Engine) MoreSources() []MoreSource {
 		m.VPN = vpnName(k, id)
 		if id == "jsearch" {
 			m.From = firstOf(k.JSearchFrom, sources.FromRapidAPI)
+		}
+		if id == "adzuna" {
+			m.From = "test"
+			if k.AdzunaPaid {
+				m.From = "paid"
+				m.Get = fmt.Sprintf("On your paid licence, Job Hunt asks Adzuna at most %d times a day unless you change the number below; keep it inside what your licence allows. The Application ID and Key are on Adzuna's developer page.", adzunaPaidPerDay)
+			}
 		}
 		switch {
 		case !m.HasKey:
