@@ -302,7 +302,7 @@ function googleCard(g) {
   return html`<form data-act="savegoogle" class="card col g4" data-set="google"><div class="row"><h3 class="grow">Google Calendar, both ways</h3><span class="chip ${tone}">${word}</span></div>
     <p class="s m">Signed in, Job Hunt puts each interview into your Google Calendar with a prep block before it and reminders the evening before and half an hour before, and changes it there when it changes here. Move or delete one in Google Calendar and Job Hunt follows, with a note on the role. Entries you made yourself that name an employer you applied to are offered under Interviews with <b>Link to application</b>. What it reads stays on this computer and is never given to Claude.</p>
     ${g.note ? html`<p class="s c-crit">${g.note}</p>` : ''}
-    ${g.signed_in ? html`<p class="s">${g.syncing ? 'Syncing now' : g.at ? 'Synced ' + rel(g.at) : 'Not synced yet'} · ${g.pushed} ${g.pushed === 1 ? 'conversation' : 'conversations'} kept in Google Calendar${g.lookalikes ? html` · <a href="#/interviews">${g.lookalikes} to link under Interviews</a>` : ''}. Synced every half hour, and within two minutes of a change here.</p>` : html`
+    ${g.signed_in ? html`<p class="s">${g.syncing ? 'Syncing now' : g.at ? html`Synced ${rel(g.at)}` : 'Not synced yet'} · ${g.pushed} ${g.pushed === 1 ? 'conversation' : 'conversations'} kept in Google Calendar${g.lookalikes ? html` · <a href="#/interviews">${g.lookalikes} to link under Interviews</a>` : ''}. Synced every half hour, and within two minutes of a change here.</p>` : html`
     <details ${g.has_client ? '' : 'open'}><summary class="s"><b>Once: make your own sign-in key in Google Cloud Console</b> (about ten minutes, free)</summary><ol class="steps s mt2">
       <li>Open ${a(GCC + '/projectcreate', 'Google Cloud Console')} and sign in with the Google account whose calendar you use. Make a new project named <b>Job Hunt</b> and press <b>Create</b>.</li>
       <li>Open the ${a(GCC + '/apis/library/calendar-json.googleapis.com', 'Google Calendar API')} page for that project and press <b>Enable</b>.</li>
@@ -383,11 +383,11 @@ function connRows(d) {
     ['otherai', 'Another AI', oa.on ? (oa.ok ? ['good', 'On'] : ['warn', 'Resting']) : ['', 'Off'],
       oa.on ? `${(d.other_services || []).find(x => x.Base === oa.base)?.Name || oa.base} · ${oa.model} · ${oa.use === 'all' ? 'everything it can do' : 'searching only'}${oa.note ? ' · ' + oa.note : ''}` : 'ChatGPT, Grok, Gemini or a model on this computer, for the searching or for more', otherAI(d)],
     ['mail', 'Watching for replies', m.on ? (m.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
-      m.on ? (m.note || `${m.host || 'Mail'} · ${m.last_at ? 'checked ' + rel(m.last_at) : 'not checked yet'}${m.every ? `, every ${m.every} minutes` : ''}`) : 'Notices replies the moment they arrive; reads only unless you switch more on', mail],
+      m.on ? (m.note || html`${m.host || 'Mail'} · ${m.last_at ? html`checked ${rel(m.last_at)}` : 'not checked yet'}${m.every ? `, every ${m.every} minutes` : ''}`) : 'Notices replies the moment they arrive; reads only unless you switch more on', mail],
     ['owncal', 'Your calendar', cal.on ? (cal.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
       `${cal.on ? (cal.note || 'Read only') : 'Not connected'} · interviews ${ts.from ?? 9} to ${ts.to ?? 17}, ${ts.minutes ?? 60} minutes each, ${ts.offer ?? 3} times offered`, ownCalendar(d.owncal)],
     ['google', 'Google Calendar, both ways', googleState(gg),
-      gg?.signed_in ? (gg.note || `${gg.pushed} kept in Google Calendar${gg.at ? ' · synced ' + rel(gg.at) : ''}`) : gg?.has_client ? 'Key saved; press Sign in with Google' : 'Interviews into Google Calendar, and moves made there back here', googleCard(gg)],
+      gg?.signed_in ? (gg.note || html`${gg.pushed} kept in Google Calendar${gg.at ? html` · synced ${rel(gg.at)}` : ''}`) : gg?.has_client ? 'Key saved; press Sign in with Google' : 'Interviews into Google Calendar, and moves made there back here', googleCard(gg)],
     ['phone', 'Phone notices', ph.on ? ['good', 'On'] : ['', 'Off'],
       ph.on ? `For fit ${ph.min_fit} and up${ph.quiet_from !== ph.quiet_to ? ` · quiet ${ph.quiet_from}:00 to ${ph.quiet_to}:00` : ''}${ph.only === 'urgent' ? ' · interviews and offers only' : ''}` : 'A buzz on your phone when a strong role is posted, through the free ntfy app', phone],
     ['phoneaccess', 'Job Hunt on your phone', pa?.on ? (pa.problem ? ['crit', 'Not working'] : ['good', 'On']) : ['', 'Off'],
@@ -399,7 +399,7 @@ function connRows(d) {
     ['schedule', 'Search times', ['good', 'On'], `Full searches at ${sc.full.length ? sc.full.map(hhmm).join(', ') : 'no set times'} · quick checks every ${sc.fast_minutes || 20} minutes`, schedule(d)],
     ['tidy', 'Ratings, old roles and budget', !ss.ratings_off || ss.min_rating || ss.clear_days || ss.budget ? ['good', 'On'] : ['', 'Off'], tidySum(d), tidyCard(d)],
   ];
-  if (ext) rows.push(['panel', 'Getting it and pairing', ext.paired_at ? ['good', 'Connected'] : ['', 'Off'], ext.paired_at ? `Connected ${rel(ext.paired_at)}${d.ext_pending ? ' · another is asking to connect' : ''}` : d.ext_pending ? 'A side panel is asking to connect' : 'Fills application forms in Chrome or Edge; you press Submit', panel(d)]);
+  if (ext) rows.push(['panel', 'Getting it and pairing', ext.paired_at ? ['good', 'Connected'] : ['', 'Off'], ext.paired_at ? html`Connected ${rel(ext.paired_at)}${d.ext_pending ? ' · another is asking to connect' : ''}` : d.ext_pending ? 'A side panel is asking to connect' : 'Fills application forms in Chrome or Edge; you press Submit', panel(d)]);
   return Object.fromEntries(rows.map(r => [r[0], r]));
 }
 

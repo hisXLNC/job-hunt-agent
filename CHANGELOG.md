@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.39
+
+- **Settings no longer shows the page's own markings as text.** Under Connections, a connected side
+  panel read "Connected <span class="rel" title=…>11 days ago</span>". The same mistake was in the
+  inbox and Google Calendar lines there, and in "What holds your fit back" on Career path. All five
+  now read as they should ("Connected 11 days ago"), and a new check stops it coming back anywhere.
+
 ## 26.12.38
 
 These change screens you approved earlier, so they now differ from the pictures in `design/mockups`.

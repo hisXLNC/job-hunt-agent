@@ -48,7 +48,7 @@ function heldBack(g) {
   const btn = g.busy ? html`<span class="btn sm" disabled><span class="spin"></span>Looking</span>`
     : g.can_look && g.enough ? html`<button class="btn sm" data-act="gaps" data-busy title="Claude groups what the readings of the last 60 days' roles found missing. One request, about a minute.">${g.has ? 'Look again' : 'Find what holds my fit back'}</button><span class="xs m" style="align-self:center">One request to Claude, about a minute</span>` : '';
   const head = html`<div class="row wrap g3" style="padding:14px 16px 6px"><div class="grow"><h3>What holds your fit back</h3><p class="s m mt1">${g.has
-    ? `From ${g.roles} roles Job Hunt read in the last 60 days, ${rel(g.at)}. The count is how many of them ask for it.`
+    ? html`From ${g.roles} roles Job Hunt read in the last 60 days, ${rel(g.at)}. The count is how many of them ask for it.`
     : g.enough ? 'What the roles Job Hunt read for you keep asking for that your CV doesn\'t show, and whether it is a matter of words or a real gap.' : 'Once Job Hunt has read a few more roles for you, this shows what they keep asking for that your CV doesn\'t show.'}</p></div>${btn}</div>`;
   if (!g.has) return html`<div class="card p0">${head}<div style="height:8px"></div></div>`;
   return html`<div class="card p0">${head}
