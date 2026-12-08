@@ -82,7 +82,7 @@ export const rel = ts => (ts ? html`<span class="rel" title="${exact(ts)}">${ago
 export const soon = ts => (ts ? html`<span class="rel" title="${exact(ts)}">${until(ts)}</span>` : '');
 
 // A fit score's colour, as the old Job Hunt had it: green from 80, amber from 60, red below.
-// The shades themselves are in app.css, one set for light and one for dark.
+// The shades themselves are in tokens.css, one set for light and one for dark.
 export const fitColor = v => (v >= 80 ? 'var(--fit-good)' : v >= 60 ? 'var(--fit-ok)' : 'var(--fit-low)');
 const ringColor = v => (v >= 80 ? 'var(--fit-good)' : v >= 60 ? 'var(--fit-ok-ring)' : 'var(--fit-low)');
 export function ring(v, label) {

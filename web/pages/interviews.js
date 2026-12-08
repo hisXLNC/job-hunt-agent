@@ -7,7 +7,7 @@ const local = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-
 
 function tileDay(ts, past) {
   const d = new Date(ts * 1000);
-  return html`<div class="tile" style="${past ? 'background:var(--s2);color:var(--muted)' : ''}"><div class="xs" style="font-weight:700">${d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase()}</div><div class="d">${d.getDate()}</div></div>`;
+  return html`<div class="tile" style="${past ? 'background:var(--s2);color:var(--muted)' : ''}"><div class="xs" style="font-weight:700">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</div><div class="d">${d.getDate()}</div></div>`;
 }
 
 function row(t, past) {

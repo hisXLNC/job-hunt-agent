@@ -54,9 +54,10 @@ h4{font-size:14px;font-weight:600;letter-spacing:-.01em}
 a.chip:hover,button.chip:hover{text-decoration:none;filter:brightness(.96)}
 button.chip{cursor:pointer}
 .chip.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.stick a.chip,.stick button.chip{border-radius:var(--r-m);padding:5px 10px;background:none;color:var(--muted);font-size:var(--t-s)}
-.stick a.chip:hover,.stick button.chip:hover{background:var(--s2);color:var(--ink);filter:none}
-.stick a.chip.on,.stick button.chip.on{background:var(--accent-soft);color:var(--accent)}
+/* Filters: in the bar that stays in view over a list (.stick), or a row of them inside a card (.filters). */
+.stick a.chip,.stick button.chip,.filters a.chip{border-radius:var(--r-m);padding:5px 10px;background:none;color:var(--muted);font-size:var(--t-s)}
+.stick a.chip:hover,.stick button.chip:hover,.filters a.chip:hover{background:var(--s2);color:var(--ink);filter:none}
+.stick a.chip.on,.stick button.chip.on,.filters a.chip.on{background:var(--accent-soft);color:var(--accent)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--h);padding:0 12px;border-radius:var(--r-m);border:1px solid var(--edge);background:var(--raised);box-shadow:var(--sh-1);font:500 var(--t-m) var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
 .btn:hover{border-color:var(--edge-h);text-decoration:none}
 .btn.p{background:var(--btn-p);border-color:var(--btn-p-edge);box-shadow:var(--btn-p-sh);color:#fff;font-weight:600}.btn.p:hover{background:var(--btn-p-h);border-color:var(--btn-p-edge)}

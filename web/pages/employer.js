@@ -22,7 +22,7 @@ function postings(d, route) {
   const sel = (name, label, opts) => html`<select name="${name}" aria-label="${label}" data-on="change" data-act="filter" class="mini"><option value="">${label}: any</option>${opts.map(([v, t]) => html`<option value="${v}" ${q[name] == v ? 'selected' : ''}>${t}</option>`)}</select>`;
   const types = [...new Set(all.map(r => (r.job_type || '').split(',')[0]).filter(Boolean))];
   return html`<div class="card span" style="padding:0">
-    <div class="row wrap" style="padding:8px 14px;gap:6px"><h4 class="grow">Postings</h4>${chip('', 'All', all.length)}${chip('open', 'Open', open.length)}${chip('applied', 'Applied', applied.length)}${chip('earlier', 'Earlier', earlier.length)}
+    <div class="row wrap filters" style="padding:8px 14px;gap:6px"><h4 class="grow">Postings</h4>${chip('', 'All', all.length)}${chip('open', 'Open', open.length)}${chip('applied', 'Applied', applied.length)}${chip('earlier', 'Earlier', earlier.length)}
       ${sel('where', 'Where', Object.entries(WHERE))}${types.length ? sel('type', 'Type', types.map(t => [t, t])) : ''}</div>
     <table class="tbl today long"><thead><tr>${th('role', 'Role')}${wide ? html`<th style="width:15%">Part of the company</th>` : ''}<th style="width:68px">Where</th><th style="width:104px">Type</th>${th('pay', 'Pay', payWidth(all.map(r => r.pay)) + 'px')}${th('fit', 'Fit', '94px')}${th('posted', 'Posted', '70px')}${th('applicants', 'Applicants', '90px')}<th style="width:158px">Where it stands</th></tr></thead>
       <tbody>${shown.length ? shown.map(r => html`<tr><td><a class="t" href="#/roles/${r.id}" title="${r.title}">${r.title}</a></td>${wide ? html`<td class="ink2" title="${r.division}">${r.division || ''}</td>` : ''}
