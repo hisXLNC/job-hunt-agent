@@ -502,3 +502,10 @@ svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-wi
 .tabs .tabnote{align-self:center;font-weight:600;font-size:12.5px;color:var(--warn);border:0;padding:0 4px;margin:0}
 /* The side panel's third card (a bookmark instead of the panel) takes the whole row inside its settings row. */
 .foldbody>.grid2>.card:nth-child(3){grid-column:1/-1}
+
+/* ---- Names for the spaces, weights and state colours in tokens.css, for a page to put on an element instead of writing a style into it.
+   They always win, as a written-in style did, so moving a style onto a name changes nothing on screen. ---- */
+.g1{gap:var(--sp-1)!important}.g2{gap:var(--sp-2)!important}.g3{gap:var(--sp-3)!important}.g4{gap:var(--sp-4)!important}.g5{gap:var(--sp-5)!important}.g6{gap:var(--sp-6)!important}.g7{gap:var(--sp-7)!important}
+.mt1{margin-top:var(--sp-1)!important}.mt2{margin-top:var(--sp-2)!important}.mt3{margin-top:var(--sp-3)!important}.mt4{margin-top:var(--sp-4)!important}.mt5{margin-top:var(--sp-5)!important}.mt6{margin-top:var(--sp-6)!important}.mt7{margin-top:var(--sp-7)!important}
+.c-crit{color:var(--crit)!important}.c-warn{color:var(--warn)!important}.c-good{color:var(--good)!important}.c-accent{color:var(--accent)!important}.c-hot{color:var(--hot)!important}
+.w5{font-weight:500!important}.w6{font-weight:600!important}.nw{white-space:nowrap!important}.fn{flex:none!important}.p0{padding:0!important}.ml-auto{margin-left:auto!important}

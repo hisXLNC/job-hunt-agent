@@ -12,8 +12,8 @@ export const toField = to => (canOut() ? html`<label class="field">To<input type
 export const outButtons = (kind, id) => html`${can().drafts ? html`<button type="button" class="btn sm" data-act="gdraft" data-kind="${kind}" data-id="${id}" data-busy="Saving…" title="Puts it in the Drafts of your own mail, in the thread of their message. Nothing is sent.">Save as a Gmail draft</button>` : ''}${can().send ? html`<button type="button" class="btn sm p" data-act="sendmail" data-kind="${kind}" data-id="${id}" data-busy="Sending…" title="Sends this one message from your own address. You are asked once more first.">Send</button>` : ''}`;
 
 // A whole message to change and send: for text Job Hunt wrote that had no form of its own.
-export const outForm = (kind, id, m, mailto) => html`<form data-act="outhold" class="col" style="gap:6px">${toField(m.to)}<label class="field">Subject<input type="text" name="subject" value="${m.subject || ''}"></label><textarea name="body" rows="8" aria-label="The message">${m.body || ''}</textarea>
-  <div class="row wrap" style="gap:6px"><button type="button" class="btn sm" data-act="outcopy">Copy</button><button type="button" class="btn sm" data-act="outmail" data-to="${mailto || ''}" title="Opens a new message in your mail program. You press Send.">Open in my mail</button>${outButtons(kind, id)}</div></form>`;
+export const outForm = (kind, id, m, mailto) => html`<form data-act="outhold" class="col g2">${toField(m.to)}<label class="field">Subject<input type="text" name="subject" value="${m.subject || ''}"></label><textarea name="body" rows="8" aria-label="The message">${m.body || ''}</textarea>
+  <div class="row wrap g2"><button type="button" class="btn sm" data-act="outcopy">Copy</button><button type="button" class="btn sm" data-act="outmail" data-to="${mailto || ''}" title="Opens a new message in your mail program. You press Send.">Open in my mail</button>${outButtons(kind, id)}</div></form>`;
 
 function read(el) {
   const form = el.closest('form');

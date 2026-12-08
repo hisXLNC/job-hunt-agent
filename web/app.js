@@ -380,7 +380,7 @@ function pilot() {
   if (jobs.length) {
     const many = jobs.length > 1;
     return html`${up}<h6><span class="dot busy"></span><span class="grow">Working now</span>${many ? html`<button class="stop" data-stop="" title="Stops everything Job Hunt is doing right now. It will not start again by itself for half an hour.">Stop all</button>` : ''}</h6>
-      ${jobs.slice(0, 3).map(j => html`<div class="job" title="${j.doing}${j.step ? ': ' + j.step : ''}"><div class="row" style="gap:6px"><b class="grow">${j.doing}</b><span>${j.percent}%</span><button class="stop" data-stop="${j.name}" title="Stops this now. What is already done stays. Job Hunt will not start it again by itself for half an hour.">Stop</button></div>
+      ${jobs.slice(0, 3).map(j => html`<div class="job" title="${j.doing}${j.step ? ': ' + j.step : ''}"><div class="row g2"><b class="grow">${j.doing}</b><span>${j.percent}%</span><button class="stop" data-stop="${j.name}" title="Stops this now. What is already done stays. Job Hunt will not start it again by itself for half an hour.">Stop</button></div>
         ${j.step ? html`<div class="step">${j.step}</div>` : ''}<div class="bar" role="progressbar" aria-label="${j.doing}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${j.percent}"><i style="width:${j.percent}%"></i></div></div>`)}
       ${jobs.length > 3 ? html`<div class="step">and ${jobs.length - 3} more</div>` : ''}${foot}`;
   }
@@ -498,10 +498,10 @@ function whatsNew() {
 export function carryOn(o) {
   if (!o) return '';
   const since = o.since ? exact(o.since) : 'the last time the two were in step';
-  return html`<div class="col" style="gap:8px"><b class="s">Your work on ${o.computer} is newer: ${o.handed ? 'handed over' : 'saved'} ${ago(o.at)}.</b>
+  return html`<div class="col g3"><b class="s">Your work on ${o.computer} is newer: ${o.handed ? 'handed over' : 'saved'} ${ago(o.at)}.</b>
     ${o.both ? html`<p class="s" style="background:var(--warn-soft);padding:9px 11px;border-radius:var(--r-m)"><b>Job Hunt was used on this computer too</b> since ${since}. Only one computer works at a time: nothing is merged. Carrying on puts ${o.computer}'s copy in place of what is here, and what is here is saved first as a copy of its own, so you can come back to it.</p>`
       : html`<p class="s m">Job Hunt puts that copy in place of what is here and starts again. What is here is saved first, as a copy of its own.</p>`}
-    <div class="row wrap" style="gap:8px"><button class="btn sm p" data-carry="go" data-copy="${o.copy}">Continue where you left off on ${o.computer}</button><button class="btn sm" data-carry="stay" title="Keeps working with what is on this computer. A newer copy from ${o.computer} is offered again.">Keep working here</button></div></div>`;
+    <div class="row wrap g3"><button class="btn sm p" data-carry="go" data-copy="${o.copy}">Continue where you left off on ${o.computer}</button><button class="btn sm" data-carry="stay" title="Keeps working with what is on this computer. A newer copy from ${o.computer} is offered again.">Keep working here</button></div></div>`;
 }
 let carryShown = '';
 function carryBox() {
@@ -524,7 +524,7 @@ async function carryGo(el) {
     document.getElementById('carryon')?.remove();
     if (!b.can_restart) { toast('Ready. Stop Job Hunt and start it again to carry on.'); return refreshState(); }
     await post('restart');
-    document.body.innerHTML = '<div class="setup"><div class="card empty"><span class="spin" style="display:inline-block"></span><h3 style="margin-top:10px">Job Hunt is starting again with your other computer\'s work</h3><p>A few seconds. This page comes back by itself.</p></div></div>';
+    document.body.innerHTML = '<div class="setup"><div class="card empty"><span class="spin" style="display:inline-block"></span><h3 class="mt4">Job Hunt is starting again with your other computer\'s work</h3><p>A few seconds. This page comes back by itself.</p></div></div>';
     const began = Date.now();
     let gone = false;
     const look = async () => {

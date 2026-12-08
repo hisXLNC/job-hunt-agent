@@ -45,9 +45,9 @@ function attachment(f, pending) {
 function heldCard(turn, h, i) {
   const state = { done: html`<span class="chip good">Done</span>`, declined: html`<span class="chip">Not done</span>`, failed: html`<span class="chip crit">Didn't work</span>` }[h.state];
   return html`<div class="held ${h.state}"><div class="eb">${h.state === 'waiting' ? 'Needs your OK' : 'You decided'}</div><b>${h.label}</b>
-    ${h.why ? html`<span class="xs m">Claude: ${h.why}</span>` : ''}${h.note ? html`<span class="xs" style="color:var(--warn)">${h.note}</span>` : ''}
-    ${h.to ? html`<div class="mailcard"><div><span class="m">To</span> <b>${h.to}</b></div><div><span class="m">Subject</span> ${h.about || '(none)'}</div><div class="mailtext">${h.text}</div></div>` : ''}${h.result ? html`<span class="xs" style="color:var(--crit)">${h.result}</span>` : ''}
-    <div class="row" style="gap:8px;margin-top:4px">${state || html`<button type="button" class="btn sm p" data-chat="ok" data-turn="${turn.id}" data-i="${i}">${h.to ? 'Send' : 'Do it'}</button><button type="button" class="btn sm" data-chat="no" data-turn="${turn.id}" data-i="${i}">${h.to ? "Don't send" : "Don't"}</button>`}</div></div>`;
+    ${h.why ? html`<span class="xs m">Claude: ${h.why}</span>` : ''}${h.note ? html`<span class="xs c-warn">${h.note}</span>` : ''}
+    ${h.to ? html`<div class="mailcard"><div><span class="m">To</span> <b>${h.to}</b></div><div><span class="m">Subject</span> ${h.about || '(none)'}</div><div class="mailtext">${h.text}</div></div>` : ''}${h.result ? html`<span class="xs c-crit">${h.result}</span>` : ''}
+    <div class="row g3 mt1">${state || html`<button type="button" class="btn sm p" data-chat="ok" data-turn="${turn.id}" data-i="${i}">${h.to ? 'Send' : 'Do it'}</button><button type="button" class="btn sm" data-chat="no" data-turn="${turn.id}" data-i="${i}">${h.to ? "Don't send" : "Don't"}</button>`}</div></div>`;
 }
 
 function turnView(t) {
@@ -67,7 +67,7 @@ function ideas() {
     : ['What should I do first today?', 'Which roles have the fewest applicants right now?', 'Prepare the three best roles I have not applied to', 'Add this posting (attach a screenshot or paste it)'];
   return html`<div class="hello"><div class="mark">${new Safe(SPARK)}</div><h3>Ask, or say what to do</h3>
     <p class="s m">Claude sees what you see in Job Hunt and can do what the screens do: find, prepare, draft, file, change. It asks before removing anything, and it never sends or submits.</p>
-    <div class="col" style="gap:6px;margin-top:12px">${list.map(x => html`<button type="button" class="idea" data-chat="idea">${x}</button>`)}</div></div>`;
+    <div class="col g2" style="margin-top:12px">${list.map(x => html`<button type="button" class="idea" data-chat="idea">${x}</button>`)}</div></div>`;
 }
 
 function renderLog(stick) {
@@ -171,7 +171,7 @@ export const assistantFrame = () => html`<aside class="chat" id="chat" aria-labe
   <div class="chat-log" id="chat-log" aria-live="polite"></div>
   <form class="chat-box" id="chat-form"><div class="atts" id="chat-atts" hidden></div>
     <textarea id="chat-text" rows="2" placeholder="Ask anything, or say what to do" aria-label="Message to Claude"></textarea>
-    <div class="row" style="gap:8px"><label class="btn sm" title="Attach a document or a picture"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg>Attach<input type="file" id="chat-file" multiple hidden accept=".docx,.pdf,.txt,.md,.csv,.eml,.html,.json,.ics,image/png,image/jpeg,image/gif,image/webp"></label>
+    <div class="row g3"><label class="btn sm" title="Attach a document or a picture"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg>Attach<input type="file" id="chat-file" multiple hidden accept=".docx,.pdf,.txt,.md,.csv,.eml,.html,.json,.ics,image/png,image/jpeg,image/gif,image/webp"></label>
       <span class="xs m grow">Enter sends</span><button class="btn sm p" id="chat-send">Send</button></div></form></aside>`;
 
 export function mountAssistant() {

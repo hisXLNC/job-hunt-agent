@@ -16,13 +16,13 @@ document.addEventListener('click', async ev => {
 
 function beside(d) {
   const r = d.role, rd = d.reading || {}, url = safeUrl(r.url), ready = !!d.cv?.doc || !!d.letter;
-  return html`<div class="card col" style="gap:10px;position:sticky;top:8px">
-    <div class="row top-al" style="gap:10px">${tile(r.company, false, r.company_id)}<div class="grow"><b style="font-size:15.5px;display:block">${r.title}</b><span class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}</span></div><button class="btn sm ghost" data-act="unsee" aria-label="Close" title="Close">✕</button></div>
-    <div class="row wrap" style="gap:8px">${rings(r.fit, r.fit_tailored, true, r.fit_reach)}<span>${stageChip(r)}${d.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}</span></div>
+  return html`<div class="card col g4" style="position:sticky;top:8px">
+    <div class="row top-al g4">${tile(r.company, false, r.company_id)}<div class="grow"><b style="font-size:15.5px;display:block">${r.title}</b><span class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}</span></div><button class="btn sm ghost" data-act="unsee" aria-label="Close" title="Close">✕</button></div>
+    <div class="row wrap g3">${rings(r.fit, r.fit_tailored, true, r.fit_reach)}<span>${stageChip(r)}${d.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}</span></div>
     ${rd.summary ? html`<p class="s">${rd.summary}</p>` : html`<p class="s m">${d.reading_now ? 'Claude is reading it.' : 'Not read yet.'}</p>`}
     ${(rd.concerns || []).length ? html`<ul class="s ink2" style="margin:0 0 0 18px">${rd.concerns.slice(0, 3).map(c => html`<li>${c}</li>`)}</ul>` : ''}
-    ${ready ? html`<div class="row wrap" style="gap:6px"><span class="xs m">CV</span><a class="btn sm" href="/api/roles/${r.id}/cv.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/cv.pdf">PDF</a><span class="xs m">Letter</span><a class="btn sm" href="/api/roles/${r.id}/letter.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/letter.pdf">PDF</a></div>` : ''}
-    <div class="row wrap" style="gap:6px">
+    ${ready ? html`<div class="row wrap g2"><span class="xs m">CV</span><a class="btn sm" href="/api/roles/${r.id}/cv.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/cv.pdf">PDF</a><span class="xs m">Letter</span><a class="btn sm" href="/api/roles/${r.id}/letter.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/letter.pdf">PDF</a></div>` : ''}
+    <div class="row wrap g2">
       ${!r.closed && r.stage === 'found' && !d.preparing ? html`<button class="btn sm p" data-act="seedo" data-id="${r.id}" data-do="prepare" data-busy="Starting…" title="Tailors your CV and writes the letter. About a minute.">Prepare</button>` : ''}
       ${url ? html`<a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="${url}" target="_blank" rel="noopener noreferrer">${fillName(r.stage)}${OUT}</a>` : ''}
       ${!r.closed && !r.applied_at ? html`<button class="btn sm" data-act="seedo" data-id="${r.id}" data-do="applied">I applied</button>` : ''}
@@ -43,8 +43,8 @@ function filters(d, route) {
   const open = STAGES.reduce((n, s) => n + (c[s] || 0), 0);
   const chip = (label, n, patch, on) => html`<a class="chip ${on ? 'on' : ''}" href="${with_(route, { stage: '', closed: '', later: '', ...patch })}">${label}${n !== undefined ? html` <span style="opacity:.7">${n}</span>` : ''}</a>`;
   const closedOn = q.closed && q.closed !== 'all', ended = q.closed === 'rejected,expired,withdrawn', down = c.taken_down || 0;
-  return html`<div class="stick"><div class="card col" style="gap:10px;padding:12px 14px">
-    <div class="row wrap" style="gap:6px">
+  return html`<div class="stick"><div class="card col g4" style="padding:12px 14px">
+    <div class="row wrap g2">
       ${chip('All open', open, {}, !q.stage && !q.closed && !q.later)}
       ${STAGES.map(s => chip(STAGE[s], c[s] || 0, { stage: s }, q.stage === s))}
       ${c.later || q.later ? chip('Saved for later', c.later || 0, { later: 1 }, !!q.later) : ''}
@@ -56,7 +56,7 @@ function filters(d, route) {
       ${ended ? html`<span class="grow"></span><button class="btn sm" data-act="tidy" ${down ? '' : 'disabled'} data-confirm="Close ${down} role${down === 1 ? '' : 's'} whose posting is gone? Only roles you never prepared or applied to. Nothing is deleted: they are kept here, under Ended."
         title="Closes open roles whose posting was taken down, or that no search has seen for a month, and that you never prepared or applied to. Roles you applied to or prepared keep everything. ${down ? '' : 'There is nothing to clear right now.'}">Clear taken-down roles${down ? html` <span style="opacity:.7">${down}</span>` : ''}</button>` : ''}
     </div>
-    <form data-act="filter" class="row wrap" style="gap:8px">
+    <form data-act="filter" class="row wrap g3">
       <input type="text" name="q" value="${q.q || ''}" placeholder="Filter by title, employer or place" aria-label="Filter by title, employer or place" style="max-width:300px;min-width:200px;flex:1 1 200px">
       <select name="band" aria-label="Level" style="width:150px" data-on="change" data-act="filterchange"><option value="">Any level</option>${Object.entries(BAND).map(([k, v]) => html`<option value="${k}" ${q.band === k ? 'selected' : ''}>${v}</option>`)}</select>
       <select name="minfit" aria-label="Fit" style="width:130px" data-on="change" data-act="filterchange"><option value="">Any fit</option>${[60, 70, 80, 90].map(n => html`<option value="${n}" ${q.minfit == n ? 'selected' : ''}>Fit ${n} and up</option>`)}</select>
@@ -66,7 +66,7 @@ function filters(d, route) {
       <span class="grow"></span>
       <a class="btn sm" href="/api/roles.csv" download title="Every role Job Hunt knows, as a file a spreadsheet opens.">Save as a spreadsheet</a><a class="btn sm" href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn, as a file a spreadsheet opens.">Recruiters as a spreadsheet</a><button type="button" class="btn sm" data-act="showadd">Add a role yourself</button>
     </form></div>${bulk(d)}</div>
-    <form data-act="add" id="addrole" hidden class="card col" style="gap:8px;padding:12px 14px">
+    <form data-act="add" id="addrole" hidden class="card col g3" style="padding:12px 14px">
       <div class="grid3"><label class="field">Employer<input type="text" name="company" required></label><label class="field">Job title<input type="text" name="title" required></label><label class="field">Place<input type="text" name="location"></label></div>
       <label class="field">Link to the posting<input type="url" name="url" placeholder="https://"></label>
       <label class="field">The posting's text <span class="h">Paste it so Job Hunt can read it against your CV.</span><textarea name="description" rows="4"></textarea></label>
@@ -93,7 +93,7 @@ function bulk(d) {
   const mine = (d.roles || []).filter(r => !r.closed && picked.has(String(r.id)));
   if (!mine.length) return '';
   const toPrepare = mine.filter(r => r.stage === 'found' && !r.preparing).length;
-  return html`<div class="bulk" style="margin-top:8px"><b>${mine.length} ticked</b>
+  return html`<div class="bulk mt3"><b>${mine.length} ticked</b>
       ${toPrepare ? html`<button class="btn sm p" data-act="bulk" data-do="prepare" data-busy="Starting…" title="Tailors your CV and writes the letter for each ticked role that isn't prepared yet.">Prepare ${toPrepare}</button>` : ''}
       <button class="btn sm" data-act="bulk" data-do="applied" title="Marks every ticked role as applied.">I applied</button>
       <button class="btn sm danger" data-act="bulk" data-do="no" data-confirm="Not interested in these ${mine.length} roles? They will never be shown again.">Not for me</button>
@@ -109,7 +109,7 @@ function age(r) {
 function table(d, route) {
   if (!d.roles.length) return html`<div class="card empty"><h3>No roles here</h3><p>${route.q.later ? 'Nothing is saved for later.' : route.q.q || route.q.band || route.q.minfit || route.q.minpay ? 'Nothing matches these filters.' : 'Roles appear as Job Hunt finds them. The freshest come first.'}</p></div>`;
   const open = d.roles.filter(r => !r.closed);
-  return html`    <div class="card" style="padding:0"><table class="tbl long roles">
+  return html`    <div class="card p0"><table class="tbl long roles">
     <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${open.length && open.every(r => picked.has(String(r.id))) ? 'checked' : ''} ${open.length ? '' : 'disabled'} aria-label="Tick every open role in this list" title="Tick every open role in this list"></th><th>${sortHead('Role', 'title', route, 'age')} · ${sortHead('Employer', 'company', route, 'age')}</th><th style="width:94px" title="Your CV as it is, then with your tailored CV. ≈ is an estimate before tailoring.">${sortHead('Fit', 'fit', route, 'age')}</th><th title="Highest first; roles that name no pay come last. Hourly pay is counted over a year.">${sortHead('Pay', 'pay', route, 'age')}</th><th>${sortHead('Posted', 'age', route, 'age')}</th><th>${sortHead('Applicants', 'applicants', route, 'age')}</th><th>${sortHead('Stage', 'stage', route, 'age')}</th><th></th></tr></thead>
     <tbody>${d.roles.map(r => html`<tr class="${picked.has(String(r.id)) || String(r.id) === String(d.seeing?.role?.id) ? 'sel' : ''}"><td class="pick">${r.closed ? '' : html`<input type="checkbox" data-on="change" data-act="pick" data-id="${r.id}" ${picked.has(String(r.id)) ? 'checked' : ''} aria-label="Tick ${r.title}">`}</td>
       <td><div class="row">${tile(r.company, true, r.company_id)}<div class="grow"><a class="t" href="#/roles/${r.id}" data-see="${r.id}">${r.title}</a><span class="s m">${employer(r.company, r.company_id)}${r.rating ? html` <span class="xs" title="What employees rate ${r.company}, out of 5">★ ${r.rating.toFixed(1)}</span>` : ''}${r.location ? html` · ${r.location}` : ''}${r.workplace ? html` · ${r.workplace}` : ''}${BAND[r.band] && r.band !== 'level' ? html` · <b>${BAND[r.band]}</b>` : ''}${r.path ? html` <span class="chip ${r.path === 'on' ? 'good' : ''}" style="padding:0 7px" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</span>` : ''}</span></div></div></td>
@@ -131,7 +131,7 @@ function rowMenu(r, now) {
 
 function board(d) {
   return html`<div class="kan">${STAGES.map(s => html`<div><div class="colh"><h4>${STAGE[s]}</h4><span class="chip">${d.counts[s] || 0}</span></div>
-    ${(d[s] || []).map(r => html`<a class="kc" href="#/roles/${r.id}"><b class="s" style="display:block">${r.title}</b><span class="xs m">${r.company}</span><div class="row" style="margin-top:6px;justify-content:space-between">${freshness(r)}<b class="s" style="color:${fitColor(Math.max(r.fit, r.fit_tailored))}">${Math.max(r.fit, r.fit_tailored) >= 0 ? Math.max(r.fit, r.fit_tailored) : ''}</b></div></a>`)}
+    ${(d[s] || []).map(r => html`<a class="kc" href="#/roles/${r.id}"><b class="s" style="display:block">${r.title}</b><span class="xs m">${r.company}</span><div class="row mt2" style="justify-content:space-between">${freshness(r)}<b class="s" style="color:${fitColor(Math.max(r.fit, r.fit_tailored))}">${Math.max(r.fit, r.fit_tailored) >= 0 ? Math.max(r.fit, r.fit_tailored) : ''}</b></div></a>`)}
     ${(d.counts[s] || 0) > (d[s] || []).length ? html`<a class="s" href="${href('roles', { stage: s })}" style="padding-left:4px">${(d.counts[s] || 0) - d[s].length} more</a>` : ''}
     ${!(d[s] || []).length ? html`<p class="xs m" style="padding:0 4px">Nothing here yet.</p>` : ''}</div>`)}</div>`;
 }

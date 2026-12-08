@@ -29,7 +29,7 @@ function line(it, past) {
 function days(items, today, past) {
   const by = new Map();
   for (const it of items) by.set(it.day, [...(by.get(it.day) || []), it]);
-  return [...by].map(([day, list]) => html`<div style="padding:10px 0;border-top:1px solid var(--line2)"><div class="row" style="gap:8px"><h4>${new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>${day === today ? html`<span class="chip good">Today</span>` : ''}</div>${list.map(it => line(it, past))}</div>`);
+  return [...by].map(([day, list]) => html`<div style="padding:10px 0;border-top:1px solid var(--line2)"><div class="row g3"><h4>${new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>${day === today ? html`<span class="chip good">Today</span>` : ''}</div>${list.map(it => line(it, past))}</div>`);
 }
 
 export default {
@@ -45,13 +45,13 @@ export default {
     const soon = d.near.filter(it => it.day >= today && it.day <= last), recent = d.near.filter(it => it.day < today).reverse();
     const feed = location.origin + '/api/calendar.ics';
     return html`<div class="body">
-      <div class="row wrap" style="gap:8px"><span class="s m grow" style="min-width:240px">Job Hunt puts these here by itself. An interview or a coffee you arranged yourself is added under Interviews.</span>
+      <div class="row wrap g3"><span class="s m grow" style="min-width:240px">Job Hunt puts these here by itself. An interview or a coffee you arranged yourself is added under Interviews.</span>
         <a class="btn sm p" href="#/interviews">Add an interview</a><a class="btn sm" href="/api/calendar.ics" download>Download for Outlook or Apple</a><button type="button" class="btn sm" data-act="copyfeed" data-text="${feed}">Copy the calendar's address</button></div>
       <div class="card"><div class="row"><h3 class="grow">Coming up</h3><span class="s m">the next 30 days</span></div>
-        ${soon.length ? html`<div style="margin-top:8px">${days(soon, today, false)}</div>` : html`<p class="s m" style="margin-top:8px">Nothing coming up. Interviews and conversations you add, follow-ups that fall due and postings that name a closing date show up here.</p>`}</div>
+        ${soon.length ? html`<div class="mt3">${days(soon, today, false)}</div>` : html`<p class="s m mt3">Nothing coming up. Interviews and conversations you add, follow-ups that fall due and postings that name a closing date show up here.</p>`}</div>
       ${monthCard(d, route)}
       <p class="xs m" style="padding:0 4px">“Download” gives one calendar file with everything dated in the next 90 days; open it and your calendar program adds the lot. A calendar program on this computer can also read the address, so it stays up to date; nothing outside this computer can.</p>
-      ${recent.length ? html`<div class="card"><details><summary>The last two weeks <span class="s m">· ${recent.length}</span></summary><div style="margin-top:8px">${days(recent, today, true)}</div></details></div>` : ''}</div>`;
+      ${recent.length ? html`<div class="card"><details><summary>The last two weeks <span class="s m">· ${recent.length}</span></summary><div class="mt3">${days(recent, today, true)}</div></details></div>` : ''}</div>`;
   },
   actions: {
     copyfeed: ({ d }) => copy(d.text).then(() => false),
