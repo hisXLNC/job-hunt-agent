@@ -382,7 +382,7 @@ function frame() {
     <div class="sp"></div>
     <nav class="col navfoot g0" aria-label="You and settings">${FOOT.map(n => navItem(n, active))}</nav>
     <div class="pilot" id="pilot">${pilot()}</div></aside>
-    <div class="main"><div class="top"><a class="back" id="back" hidden></a><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
+    <div class="main"><div class="top"><div class="what"><a class="back" id="back" hidden></a><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div></div>
       <div class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg><input id="find" type="text" placeholder="Find a role, employer or person" aria-label="Find a role, employer or person" autocomplete="off" style="height:32px;padding:0;border:0;box-shadow:none"><kbd>Ctrl K</kbd><div class="found" id="found" hidden></div></div>
       ${lookFrame()}${bellFrame()}${assistantButton()}</div>
       <div class="page" id="page" tabindex="-1"></div></div>${assistantFrame()}</div>`;

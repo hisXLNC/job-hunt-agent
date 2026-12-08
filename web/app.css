@@ -25,7 +25,10 @@ b,strong{font-weight:650}
 @keyframes pulse{50%{opacity:.35}}
 .main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .top{height:64px;flex:none;display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line2);background:var(--surface)}
-.top .head{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:20px;row-gap:30px;height:24px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;margin-left:8px}.top .head:empty{display:none}.top .head>div{flex:none;height:24px}
+/* The words along the top stand on one line: the title, what is under it and the numbers share a baseline, whatever their sizes. */
+.top .what{display:flex;align-items:baseline;gap:inherit;flex:1;min-width:0}
+.top .head>div{align-items:baseline}.top .head .bar{position:relative;bottom:1px}
+.top .head{display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;column-gap:20px;row-gap:30px;height:24px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;margin-left:8px}.top .head:empty{display:none}.top .head>div{flex:none;height:24px}
 .top:has(.head:not(:empty)) .sub{flex:none}
 @media(max-width:2400px){.top .head .hsub{display:none}}
 @media(max-width:1900px){.top:has(.head:not(:empty)) .sub{display:none}}
