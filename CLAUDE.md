@@ -71,6 +71,10 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   turns it on. A phone is paired by a one-time code shown on this computer and can make only the
   calls in `phoneCalls`: looking, a few role actions, the finished PDFs. Never settings, keys,
   connections, saved copies or the assistant. Keep `internal/api/reach_test.go` passing.
+  A paired phone can also be given a form filler: a script for a userscript add-on (`internal/api/fill.go`).
+  It has a key of its own (only the hash is stored), can make only the calls in `fillCalls`, which so far
+  say nothing about the person, and no answer to it carries a header that lets a page's own script read it.
+  Keep `internal/api/fill_test.go` passing.
 - The person's own calendar is read-only through its private address, which is never sent back to
   the pages and never given to Claude; its entries are not on the assistant's list.
 

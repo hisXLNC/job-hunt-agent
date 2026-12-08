@@ -33,6 +33,7 @@ type PhoneDevice struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Hash  string `json:"hash,omitempty"`
+	Fill  string `json:"fill,omitempty"` // the hash of its form filler's key, when it has one (fill.go)
 	Added int64  `json:"added"`
 	Seen  int64  `json:"seen"`
 }
@@ -50,6 +51,7 @@ type phoneState struct {
 	code   string
 	codeAt time.Time
 	misses int
+	offers map[string]fillOffer // form filler scripts waiting to be fetched
 }
 
 const (
@@ -252,6 +254,22 @@ func (s *Server) phoneHandler() http.Handler {
 				return
 			}
 			writeJSON(w, 200, map[string]any{"name": d.Name, "version": Version, "now": s.E.Now().Unix()})
+		case r.URL.Path == "/api/phone/fill" && r.Method == http.MethodPost:
+			// A paired phone asks for its form filler: a new script, and the link to fetch it by.
+			d := s.phoneDevice(r)
+			if d == nil {
+				writeJSON(w, 401, map[string]string{"error": "This phone isn't paired with Job Hunt."})
+				return
+			}
+			if site := r.Header.Get("Sec-Fetch-Site"); r.Header.Get("X-JobHunt") != "1" || site != "" && site != "same-origin" && site != "none" {
+				http.Error(w, "not allowed", http.StatusForbidden)
+				return
+			}
+			writeJSON(w, 200, map[string]any{"path": s.fillMake(d, r.Host), "minutes": int(fillOfferFor / time.Minute)})
+		case strings.HasPrefix(r.URL.Path, "/api/fill/"):
+			s.fillCall(w, r)
+		case strings.HasPrefix(r.URL.Path, "/fill/") && r.Method == http.MethodGet:
+			s.fillFetch(w, r)
 		case strings.HasPrefix(r.URL.Path, "/api/"):
 			if s.phoneDevice(r) == nil {
 				writeJSON(w, 401, map[string]string{"error": "This phone isn't paired with Job Hunt."})
@@ -341,7 +359,7 @@ func (s *Server) reachRoutes(h func(string, handler)) {
 		p := s.phoneAccess()
 		devices := []PhoneDevice{}
 		for _, d := range p.Devices {
-			d.Hash = ""
+			d.Hash, d.Fill = "", ""
 			devices = append(devices, d)
 		}
 		s.phone.mu.Lock()

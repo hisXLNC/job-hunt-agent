@@ -1,5 +1,5 @@
-// Job Hunt on the phone: Today, a role, replies, interviews, people and
-// adding a role from a link. A small
+// Job Hunt on the phone: Today, a role, replies, interviews, people,
+// adding a role from a link, and getting the form filler. A small
 // page of its own, because the phone can only make a few calls (see
 // internal/api/reach.go). Everything shown is put in as text, never as HTML.
 import { tidyPlace, shortPay, applicantsText, KIND } from '/say.js';
@@ -44,7 +44,20 @@ async function call(method, path, body) {
   return d;
 }
 const get = p => call('GET', p), post = (p, b) => call('POST', p, b || {}), put = (p, b) => call('PUT', p, b || {});
-const copyText = t => navigator.clipboard?.writeText(t).then(() => toast('Copied'), () => toast('Couldn\'t copy. Select the text instead.')) ?? toast('Couldn\'t copy. Select the text instead.');
+// A phone reaches Job Hunt by a plain address, where a browser gives a page no clipboard of the
+// newer kind: the older way, through a box that is there only for the moment, still works.
+function copyText(t) {
+  const older = () => {
+    const box = el('textarea', { readonly: true }, t), at = scrollY;
+    document.body.append(box);
+    box.focus({ preventScroll: true }); box.select(); box.setSelectionRange(0, t.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove(); scrollTo(0, at);
+    toast(ok ? 'Copied' : 'Couldn\'t copy. Select the text instead.');
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Copied'), older); else older();
+}
 
 // A button that does one thing, says so, and draws the page again.
 const doing = (label, fn, cls = 'btn') => el('button', { class: cls, type: 'button', on: { click: async ev => {
@@ -309,7 +322,49 @@ function add() {
       box.defaultValue = box.value;
       location.hash = 'role/' + r.id;
     }, 'btn p'),
-    el('p', { class: 'm' }, 'A role you said no to stays closed. Some sites can only be read on your computer, with the side panel.')));
+    el('p', { class: 'm' }, 'A role you said no to stays closed. Some sites can only be read on your computer, with the side panel.')),
+    el('a', { class: 'card col', href: '#fill' }, el('h2', {}, 'Fill in forms on this phone'),
+      el('p', { class: 's' }, 'Being tried: an add-on for Safari on an iPhone or iPad, or for Firefox on Android. The first step is a test that it can reach your computer.')));
+}
+
+// The form filler for a phone: a script for a userscript add-on. This page gives the steps for this
+// phone and makes the link the add-on installs it from. So far the script only tests the way to the computer.
+function fill() {
+  top('Fill in forms', 'add');
+  nav('add');
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const steps = (...list) => el('ol', { class: 'steps s' }, list.map(x => el('li', {}, x)));
+  const out = el('div', { class: 'col' });
+  const make = doing('Make my link', async () => {
+    const r = await post('phone/fill');
+    const link = location.origin + r.path;
+    const box = el('textarea', { rows: 3, readonly: true, 'aria-label': 'The link to the form filler' }, link);
+    out.replaceChildren(box,
+      el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(link) } }, 'Copy the link'), el('a', { class: 'btn', href: r.path }, 'Open it here')),
+      el('p', { class: 'm' }, `The link works for ${r.minutes} minutes and is for this phone only: don't pass it on. Making another ends the one before.`));
+  }, 'btn p');
+  const iphone = el('div', { class: 'card col' }, el('h2', {}, 'On an iPhone or iPad'),
+    el('p', { class: 's' }, 'Apple lets only Safari take add-ons, so applications are filled in from Safari. Your usual browser stays as it is for everything else.'),
+    steps(
+      el('span', {}, 'Get the app called ', el('a', { href: 'https://apps.apple.com/app/userscripts/id1463298887', rel: 'noopener noreferrer' }, 'Userscripts'), ' from the App Store, and open it once.'),
+      'In the phone\'s Settings, find Safari, then Extensions, then Userscripts. Switch it on, and under it choose Allow for All Websites.',
+      'Press Make my link below, copy the link, and open it in Safari. In Safari already? Press Open it here.',
+      'In Safari, tap the button at the left end of the address bar, then Userscripts. It offers to install Job Hunt: tap Install.',
+      'Still in Safari, open https://example.com. A box at the foot of that page says whether the form filler reached your computer.'));
+  const droid = el('div', { class: 'card col' }, el('h2', {}, 'On an Android phone'),
+    el('p', { class: 's' }, 'Firefox takes add-ons on Android, so applications are filled in from Firefox.'),
+    steps(
+      'Install Firefox from the Play Store.',
+      'In Firefox, open the menu, then Extensions, find Tampermonkey and add it.',
+      'Press Make my link below, copy the link, and open it in Firefox. In Firefox already? Press Open it here. Tampermonkey shows the script: press Install.',
+      'In Firefox, open https://example.com. A box at the foot of that page says whether the form filler reached your computer. If Tampermonkey asks whether the script may reach your computer\'s address, allow it.'));
+  page.replaceChildren(
+    el('div', { class: 'card col' },
+      el('p', { class: 's' }, 'On your computer the side panel fills in application forms. A phone\'s browser can\'t take the side panel, so here a small add-on is to do the same job.'),
+      el('p', { class: 's' }, 'This first version is a test. It only shows whether the add-on can reach Job Hunt on your computer from a job site\'s page, and it fills nothing in. Whether that works decides how the rest is built.')),
+    ...(apple ? [iphone] : android ? [droid] : [iphone, droid]),
+    el('div', { class: 'card col' }, make, out));
 }
 
 async function replies() {
@@ -359,6 +414,7 @@ async function show() {
     else if (who) await person(who[1], !fresh);
     else if (h === 'people') await people();
     else if (h === 'add') add();
+    else if (h === 'fill') fill();
     else if (h === 'replies') await replies();
     else if (h === 'interviews') await interviews();
     else await today();

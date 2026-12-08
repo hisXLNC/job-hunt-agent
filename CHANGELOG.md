@@ -2,6 +2,29 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.45
+
+- **A first step towards filling in forms on a phone.** A phone's browser can't take the side panel, so
+  an add-on is to do the same job: Userscripts in Safari on an iPhone or iPad (Apple lets only Safari
+  take add-ons), Tampermonkey in Firefox on Android. On the phone, Add now has "Fill in forms on this
+  phone": the steps for the phone in your hand, and a button that makes its link to install Job Hunt's
+  script from.
+- **This version is a test and fills nothing in.** Once installed, the script puts a box at the foot of
+  example.com, and of the hiring systems' pages, saying whether it reached Job Hunt on your computer,
+  whether a file came through whole, whether it could send something back, and whether the browser lets
+  a file be attached to a form. Nobody could say beforehand whether a phone's add-on is allowed to
+  do that from a job site's page, and the answer decides how the filling is built, so it comes first.
+- **What the script can ask Job Hunt for:** a hello, a test file and a count of what it sent, and
+  nothing of yours. It has a key
+  of its own, of which Job Hunt keeps only a fingerprint. Making another link, removing the phone or
+  switching phone access off ends it, and a page's own script can't read what it is sent.
+- **Copy works on the phone's pages.** A phone reaches Job Hunt by a plain address, where browsers give
+  a page no clipboard of the newer kind, so every Copy button said it couldn't. They now copy the older way.
+
+Tried in a desktop browser dressed as an iPhone and as an Android phone, with a stand-in for the add-on,
+on a page with the strictest rules about scripts. Not on a real phone, and not with the real add-ons:
+that is what the test is for.
+
 ## 26.12.44
 
 - **One "Sign in with Google" for your inbox and your calendar**, as the old Job Hunt had. Under
