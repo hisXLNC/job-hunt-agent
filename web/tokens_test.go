@@ -60,7 +60,7 @@ func TestTheLookIsNamedOnce(t *testing.T) {
 		{"text sizes written out in app.css", len(rawSize.FindAllString(css, -1)) + len(rawFont.FindAllString(css, -1)), 12},
 		{"colours written out in the pages", len(hexColour.FindAllString(js, -1)), 12},
 		{"text sizes written into the pages", len(rawSize.FindAllString(js, -1)), 6},
-		{"styles written into the pages one at a time", len(inline.FindAllString(js, -1)), 371},
+		{"styles written into the pages one at a time", len(inline.FindAllString(js, -1)), 369},
 		{"colours written out in the phone's pages", len(hexColour.FindAllString(phone, -1)) + len(ownShade.FindAllString(phone, -1)), 0},
 		{"text sizes written out in the phone's pages", len(rawSize.FindAllString(phone, -1)) + len(rawFont.FindAllString(phone, -1)), 0},
 		{"styles written into the phone's pages one at a time", strings.Count(phoneCode, "style:") + strings.Count(phoneCode, ".style."), 0},

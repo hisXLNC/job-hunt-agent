@@ -2,6 +2,44 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.41
+
+- **The inbox and Google Calendar you set up in the old Job Hunt come over.** Job Hunt looks in the old
+  app's folder once and brings what it can: the inbox's address and how often it was read, the hours
+  you take interviews in, and, if you made your own Google sign-in key for the old app, that key.
+  Interviews the old app already put in Google Calendar are taken over where they stand, so nothing
+  is entered twice. A notice under the bell says what came and what is left for you. Two things cannot
+  come: the inbox is now read with an app password, which only you can make (Settings, Connections,
+  "Your inbox"), and it stays off until you do; and Google asks you to press "Sign in with Google"
+  once more, because this Job Hunt asks for the calendar only. If the old app signed in with the key
+  that was built into it, that key cannot come, and the notice says so.
+- **What you are typing stays when the page draws itself again.** Opening the Claude panel, changing
+  the window's size, or something arriving in the background drew the page afresh and emptied any box
+  you were typing in; a section you had opened closed again. Both now stay as you left them. A box
+  you have just sent is drawn fresh.
+- **Settings said things that weren't so.** With searching paused, "Search times" said On; it now says
+  Paused. With sample answers instead of Claude, the Claude row and the first-run page said
+  Connected; they say Sample answers.
+- **The side panel named a screen that no longer exists** when pairing ("open You, then Connections").
+  It now says Settings, Connections, "Getting it and pairing".
+- The numbered instructions under Settings, Connections were drawn as a box with a border; they are a
+  plain numbered list again.
+- On a role, the "Your CV" heading was squeezed to one word a line with the Claude panel open; the
+  buttons now go under it instead.
+- The notices and what the find box found could lie on top of each other; opening one closes the other.
+- An empty stage or closed list under Roles says so and offers "Show every open role", instead of
+  "Roles appear as Job Hunt finds them".
+- On the board, "Posted 2 h ago" and "3 applicants" each stay whole when the card is narrow.
+- "Searching these titles" under Career path looked like a button but did nothing; it is a tag. The
+  link beside each coming entry in the calendar was drawn as the main button on every line; it is an
+  ordinary button.
+- The first-run page shows its fourth step from the start, faded until your CV is read, so "Four
+  things" is four.
+- Settings, Debugging no longer runs off the side of a narrow window. A switch that is on, and the
+  count beside Roles in the light menu, use the same solid colours as the rest.
+
+The bring-over was tested with a made-up old folder, not with your real one. Nothing was tried on Windows.
+
 ## 26.12.40
 
 - **Job Hunt on the phone has the same look as on the computer.** The phone's pages had their own

@@ -23,7 +23,7 @@ function line(it, past) {
   return html`<div class="row wrap" style="gap:10px;padding:7px 0;${past ? 'opacity:.7' : ''}"><span class="s m" style="width:64px">${it.at ? clock(it.at) : 'All day'}</span>
     <span class="chip ${CHIP[it.kind] || ''}" style="min-width:104px;justify-content:center">${it.kind === 'own' ? 'Your calendar' : WHAT[it.kind] || it.kind}</span>
     <div class="grow" style="min-width:200px">${go ? html`<a href="${go}"><b>${it.title}</b></a>` : html`<b>${it.title}</b>`}${it.sub ? html`<div class="s m">${it.sub}</div>` : ''}</div>
-    ${it.id && !past && (it.kind === 'interview' || it.kind === 'chat') ? html`<a class="btn sm" href="/api/talks/${it.id}/invite.ics">Add to my calendar</a>` : ''}${go ? html`<a class="btn sm ${past ? '' : 'p'}" href="${go}">${past && it.id ? 'Notes' : DO[it.kind] || 'Open'}</a>` : ''}</div>`;
+    ${it.id && !past && (it.kind === 'interview' || it.kind === 'chat') ? html`<a class="btn sm" href="/api/talks/${it.id}/invite.ics">Add to my calendar</a>` : ''}${go ? html`<a class="btn sm" href="${go}">${past && it.id ? 'Notes' : DO[it.kind] || 'Open'}</a>` : ''}</div>`;
 }
 
 function days(items, today, past) {

@@ -181,7 +181,8 @@ export function stageChip(r) {
 export function freshness(r, timeOnly) {
   const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at;
   const hot = age < 86400, few = r.applicants >= 0 && r.applicants < 10;
-  return html`<span class="s m">${r.posted_at ? 'Posted' : 'Seen'} <b style="${hot ? 'color:var(--hot)' : ''}">${rel(at)}</b>${!timeOnly && r.applicants >= 0 ? html` · <b style="${few ? 'color:var(--hot)' : ''}">${applicantsText(r.applicants)} applicant${r.applicants === 1 ? '' : 's'}</b>` : ''}</span>`;
+  const more = !timeOnly && r.applicants >= 0;   // each half stays whole when the line has to break
+  return html`<span class="s m"><span class="nw">${r.posted_at ? 'Posted' : 'Seen'} <b class="${hot ? 'c-hot' : ''}">${rel(at)}</b>${more ? ' ·' : ''}</span>${more ? html` <b class="nw ${few ? 'c-hot' : ''}">${applicantsText(r.applicants)} applicant${r.applicants === 1 ? '' : 's'}</b>` : ''}</span>`;
 }
 
 // ---- routing ----------------------------------------------------------------------
@@ -438,6 +439,7 @@ function bellShow(open) {
   if (!box) return;
   bell.open = open;
   box.hidden = !open;
+  if (open) document.getElementById('found')?.setAttribute('hidden', '');   // not on top of what the find box found
   document.getElementById('bell-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) { bell.page = 1; bellDraw(); bellLoad(); }
 }
@@ -644,13 +646,15 @@ export async function reload(quiet) {
     const data = await page.load(route);
     if (seq !== loadSeq || !root.isConnected) return;
     app.data = data;
-    const keep = root.scrollTop;
+    const keep = root.scrollTop, was = quiet ? held(root) : null;
     root.innerHTML = page.view(data, route).s;
     if (quiet) root.scrollTop = keep;
+    giveBack(root, was || {});
     document.getElementById('title').textContent = typeof page.title === 'function' ? page.title(data, route) : page.title;
     document.getElementById('sub').textContent = page.sub ? page.sub(data, route) : '';
     wayBack(page, route, root);
-    document.getElementById('head').innerHTML = page.head ? page.head(data, route).s : '';
+    const head = document.getElementById('head');   // the welcome screen has none
+    if (head) head.innerHTML = page.head ? page.head(data, route).s : '';
     page.after?.(root, data, route);
     stickHeight(root); watchEnd(root); noFill(document.getElementById('app') || document);
     if (cursor >= 0) { if (quiet) moveCursor(cursor); else cursor = -1; }
@@ -658,18 +662,49 @@ export async function reload(quiet) {
     if (seq !== loadSeq || !root.isConnected) return;
     document.getElementById('title').textContent = typeof page.title === 'string' ? page.title : 'Job Hunt';
     document.getElementById('sub').textContent = '';
-    document.getElementById('head').innerHTML = '';
+    if (document.getElementById('head')) document.getElementById('head').innerHTML = '';
     root.innerHTML = html`<div class="body"><div class="card empty"><h3>This page couldn't load</h3><p>${e.message}</p><p class="mt4"><button class="btn" data-act="_retry">Try again</button></p></div></div>`.s;
   }
+}
+
+// What the person typed and has not saved, and the folds they opened or shut, stay as they are when the page is
+// drawn again under them: the window changed size, the Claude panel opened, something arrived, another button was
+// pressed. Left out: what was just sent (data-sent, set by act) and what a page keeps itself (data-own).
+// What the page drew in a field is part of its name: in a list that shifted, the words follow their own item.
+const eachHeld = (root, fn) => {
+  const seen = {};
+  const name = (x, kind) => { const k = [kind, x.name || x.id || x.getAttribute('aria-label') || '', x.closest('form')?.dataset.act || '', x.closest('[data-id]')?.dataset.id || '', (x.defaultValue || '').slice(0, 80)].join('|'); seen[k] = (seen[k] || 0) + 1; return k + '|' + seen[k]; };
+  for (const x of root.querySelectorAll('textarea,select,input:not([type=file]):not([type=hidden])')) fn(name(x, x.tagName), x);
+  for (const d of root.querySelectorAll('details:not(.menu)')) fn(name(d, 'fold ' + (d.querySelector('summary')?.textContent || '').trim().slice(0, 60)), d);
+};
+function held(root) {
+  const was = {};
+  eachHeld(root, (k, x) => {
+    if (x.closest('[data-sent],[data-own]')) return;
+    if (x.tagName === 'DETAILS') { if (x.open !== x.hasAttribute('data-open0')) was[k] = x.open; }
+    else if (x.type === 'checkbox' || x.type === 'radio') { if (x.checked !== x.defaultChecked) was[k] = x.checked; }
+    else if (x.tagName === 'SELECT') { if ([...x.options].some(o => o.selected !== o.defaultSelected)) was[k] = x.value; }
+    else if (x.value !== x.defaultValue) was[k] = x.value;
+  });
+  return was;
+}
+function giveBack(root, was) {
+  eachHeld(root, (k, x) => {
+    if (x.tagName === 'DETAILS') { x.toggleAttribute('data-open0', x.open); if (k in was) x.open = was[k]; }   // data-open0: how the page drew it
+    else if (!(k in was)) return;
+    else if (x.type === 'checkbox' || x.type === 'radio') x.checked = was[k];
+    else x.value = was[k];
+  });
 }
 
 // Draws the page again from what is already loaded: after ticking rows, or when the window changes size.
 export function redraw() {
   const root = document.getElementById('page');
   if (!root || !app.page || !app.data) return;
-  const keep = root.scrollTop;
+  const keep = root.scrollTop, was = held(root);
   root.innerHTML = app.page.view(app.data, app.route).s;
   root.scrollTop = keep;
+  giveBack(root, was);
   wayBack(app.page, app.route, root);   // the heading it watched was drawn again
   app.page.after?.(root, app.data, app.route);
   stickHeight(root); watchEnd(root); noFill(document.getElementById('app') || document);
@@ -787,7 +822,8 @@ async function act(el, ev, name, extra = {}) {
   if (btn && btn.tagName === 'BUTTON') { btn.disabled = true; if (el.dataset.busy || btn.dataset.busy) btn.textContent = el.dataset.busy || btn.dataset.busy; }
   try {
     const res = await fn({ el, d: el.dataset, ev, route: app.route, data: app.data, ...extra });
-    if (res !== false) { await refreshState(); await reload(true); }
+    // What was just sent is drawn fresh; anything else typed on the page stays.
+    if (res !== false) { (el.closest('form') || el.closest('.card') || el).setAttribute('data-sent', ''); await refreshState(); await reload(true); }
   } catch (e) {
     toast(e.message, true);
   } finally {
@@ -812,6 +848,7 @@ document.addEventListener('change', ev => {
 
 // The find box.
 let findTimer;
+document.addEventListener('focusin', ev => { if (ev.target.id === 'find' && bell.open) bellShow(false); });
 document.addEventListener('input', ev => {
   if (ev.target.id !== 'find') return;
   clearTimeout(findTimer);

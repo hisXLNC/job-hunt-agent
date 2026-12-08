@@ -129,7 +129,7 @@ input.secret{-webkit-text-security:disc}
 .tile .d{font-weight:700;font-size:var(--t-l);line-height:1}
 .switch{position:relative;width:34px;height:20px;border-radius:var(--r-pill);background:var(--line);border:0;cursor:pointer;flex:none}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .12s}
-.switch.on{background:var(--accent)}.switch.on::after{left:16px}
+.switch.on{background:var(--accent-solid)}.switch.on::after{left:16px}
 .del{background:var(--crit-soft);text-decoration:line-through;color:var(--crit);border-radius:3px;padding:0 2px}
 .ins{background:var(--good-soft);color:var(--good);border-radius:3px;padding:0 2px}
 .kan{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;align-items:start}
@@ -139,9 +139,9 @@ input.secret{-webkit-text-security:disc}
 .sheet{background:#fff;border:1px solid var(--line);border-radius:var(--r-s);padding:26px 30px;font-family:Calibri,"Segoe UI",sans-serif;font-size:12.5px;line-height:1.4;color:#111}
 .sheet h5{font-size:18px;font-weight:700}.sheet h6{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #999;margin:12px 0 5px;padding-bottom:2px}
 .sheet ul{margin:2px 0 6px 18px}.sheet .ih{display:flex;justify-content:space-between;font-weight:700;margin-top:6px}
-.setup{max-width:760px;margin:40px auto;display:grid;gap:16px}
+.setup{max-width:760px;margin:40px auto;display:grid;gap:16px}.setup .card.next{opacity:.6}
 .step{display:flex;gap:14px;align-items:flex-start}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}
 .vbars{display:flex;align-items:flex-end;gap:10px;height:120px}
 .vbars .vb{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%}
 .vbars .vb i{width:100%;max-width:38px;border-radius:var(--r-s) var(--r-s) 0 0;background:var(--accent);min-height:2px;display:block}
@@ -343,7 +343,7 @@ time.rel,span.rel{cursor:default}
 .seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .tbl.today th .top5{font-size:var(--t-2xs);padding:1px 7px;margin-right:6px;text-transform:none;letter-spacing:0;vertical-align:1px;color:var(--accent);background:var(--accent-soft);border-color:transparent}
 @media(max-width:1180px){.tabs{flex-wrap:wrap}.tabs .setfind{width:200px}}
-ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;color:var(--ink2)}ol.steps b{color:var(--ink)}
+ol.numbered{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;color:var(--ink2)}ol.numbered b{color:var(--ink)}
 .mono{font-family:var(--mono);font-size:var(--t-s);background:var(--s2);border-radius:var(--r-s);padding:1px 5px;user-select:all}
 .cal .ev.k-own{background:var(--s2);color:var(--ink2);border-left:3px solid var(--muted)}.key i.k-own{background:var(--muted)}
 
@@ -458,7 +458,7 @@ svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-wi
 :root[data-menu=light] .nav svg{color:var(--muted)}:root[data-menu=light] .nav.on svg{color:var(--accent)}
 :root[data-menu=light] .nav.on{background:var(--raised);color:var(--ink);font-weight:600;box-shadow:var(--ring)}
 :root[data-menu=light] .nav b{background:none;padding:0;font-weight:500;font-size:var(--t-s);color:var(--muted);font-variant-numeric:tabular-nums}
-:root[data-menu=light] .nav b.hot{background:var(--crit-solid);color:#fff;padding:0 6px;font-weight:600;font-size:var(--t-xs)}
+:root[data-menu=light] .nav b.hot{background:var(--hot-solid);color:#fff;padding:0 6px;font-weight:600;font-size:var(--t-xs)}
 /* In the icon rail a count sits on the corner of its icon, so it keeps a ground of its own. */
 @media(max-width:1180px){:root[data-menu=light] .nav b:not(.hot){background:var(--line);padding:0 5px;font-size:var(--t-2xs);color:var(--ink2)}}
 @media(min-width:1320px) and (max-width:1619px){:root[data-menu=light] .app.chat-open .nav b:not(.hot){background:var(--line);padding:0 5px;font-size:var(--t-2xs);color:var(--ink2)}}
@@ -518,6 +518,8 @@ svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-wi
 .g0{gap:var(--sp-0)!important}.g1{gap:var(--sp-1)!important}.g2{gap:var(--sp-2)!important}.g3{gap:var(--sp-3)!important}.g4{gap:var(--sp-4)!important}.g5{gap:var(--sp-5)!important}.g6{gap:var(--sp-6)!important}.g7{gap:var(--sp-7)!important}
 .mt0{margin-top:var(--sp-0)!important}.mt1{margin-top:var(--sp-1)!important}.mt2{margin-top:var(--sp-2)!important}.mt3{margin-top:var(--sp-3)!important}.mt4{margin-top:var(--sp-4)!important}.mt5{margin-top:var(--sp-5)!important}.mt6{margin-top:var(--sp-6)!important}.mt7{margin-top:var(--sp-7)!important}
 .c-crit{color:var(--crit)!important}.c-warn{color:var(--warn)!important}.c-good{color:var(--good)!important}.c-accent{color:var(--accent)!important}.c-hot{color:var(--hot)!important}
+/* A heading beside buttons keeps room for its words; the buttons go under it when the page is narrow. */
+.grow.roomy{min-width:260px}
 .w5{font-weight:500!important}.w6{font-weight:600!important}.nw{white-space:nowrap!important}.fn{flex:none!important}.p0{padding:0!important}.ml-auto{margin-left:auto!important}
 .mb1{margin-bottom:var(--sp-1)!important}.mb3{margin-bottom:var(--sp-3)!important}
 .t-l{font-size:var(--t-l)!important}.t-xl{font-size:var(--t-xl)!important}.ta-r{text-align:right!important}

@@ -24,7 +24,7 @@ export default {
         <label class="row top-al s g3"><input type="radio" name="engine" value="api" ${cl.engine === 'api' || (!cl.engine && !c.cli_found) ? 'checked' : ''}> <span class="grow"><b>Use an API key</b><br><span class="m">From console.anthropic.com. You pay for what is used; a few dollars on a busy day.</span>
           <input type="password" name="key" style="margin-top:6px;max-width:420px" placeholder="${cl.has_key ? 'Saved. Paste to replace.' : 'sk-ant-…'}" autocomplete="off" aria-label="API key"></span></label>
         <label class="row top-al s g3"><input type="radio" name="engine" value="demo" ${cl.engine === 'demo' ? 'checked' : ''}> <span><b>Just look around</b><br><span class="m">Sample answers instead of Claude. The writing is crude; switch later under Settings, Connections.</span></span></label>
-        <div class="row"><button class="btn ${has1 ? '' : 'p'}" data-busy="Checking…">${has1 ? 'Change' : 'Connect'}</button>${has1 ? html`<span class="chip good">Connected</span>` : ''}</div></form>
+        <div class="row"><button class="btn ${has1 ? '' : 'p'}" data-busy="Checking…">${has1 ? 'Change' : 'Connect'}</button>${has1 ? html`<span class="chip ${cl.engine === 'demo' ? '' : 'good'}">${cl.engine === 'demo' ? 'Sample answers' : 'Connected'}</span>` : ''}</div></form>
 
       <form data-act="where" class="card col" style="gap:10px;${has1 ? '' : 'opacity:.5'}">${head(2, 'Where do you want to work?', has2)}
         <div class="grid3"><label class="field">City<input type="text" name="city" value="${p.city}" placeholder="Toronto" required></label><label class="field">Country<input type="text" name="country" value="${p.country}" placeholder="Canada"></label>
@@ -42,7 +42,7 @@ export default {
         <label class="field">Words that mark your field <span class="h">A title with one of these is always read.</span><input type="text" name="domain" value="${(p.domain || []).join(', ')}"></label>
         <label class="field">Never show <span class="h">Titles or employers, comma-separated. Optional.</span><input type="text" name="avoid" value="${(p.avoid || []).join(', ')}"></label>
         <p class="xs m">Job Hunt writes; you send. It never submits an application or messages anyone.</p>
-        <div class="row"><button class="btn p">Start looking</button></div></form>` : ''}
+        <div class="row"><button class="btn p">Start looking</button></div></form>` : html`<div class="card next">${head(4, 'Is this what to look for?', false, 'Job Hunt reads the titles to search for from your CV. You check them here.')}</div>`}
 
       ${o && !(o.old?.found || o.old?.last || o.old?.busy) ? oldCard(o, true) : ''}
     </div>`;

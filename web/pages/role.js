@@ -13,7 +13,7 @@ const letterView = t => new Safe(String(t || '').split('\n').map(boldLine).join(
 function letterBox(d, r) {
   const editing = (draft && draft.id === r.id) || !d.letter;
   return html`<div class="letter pre" ${editing ? 'hidden' : ''}>${letterView(d.letter)}</div>
-    <form data-act="saveletter" id="letteredit" class="col g2" ${editing ? '' : 'hidden'}><textarea name="text" rows="12" aria-label="Your letter">${draft && draft.id === r.id ? draft.text : d.letter || ''}</textarea>
+    <form data-act="saveletter" id="letteredit" class="col g2" ${editing ? '' : 'hidden'}><textarea name="text" rows="12" aria-label="Your letter" data-own>${draft && draft.id === r.id ? draft.text : d.letter || ''}</textarea>
       <div class="row g2"><span class="xs m grow">Words between two asterisks print in bold; a line that starts with a dash is a bullet.</span>${d.letter ? html`<button type="button" class="btn sm ghost" data-act="letteredit" data-off="1">Cancel</button>` : ''}<button class="btn sm">Save letter</button></div></form>
     ${editing ? '' : html`<div class="row"><span class="xs m grow">This is what the download contains.</span><button type="button" class="btn sm" data-act="letteredit">Edit the letter</button></div>`}`;
 }
@@ -118,7 +118,7 @@ function sent(d) {
   }
   const doc = d.cv.doc, on = doc.changes.filter(c => !c.off).length;
   return html`<div class="card col" id="s-cv" style="gap:14px">
-    <div class="row"><div class="grow"><div class="eb">What gets sent</div><h3 class="mt1">Your CV · ${on} of ${doc.changes.length} changes on, all from your own facts</h3></div>
+    <div class="row wrap"><div class="grow roomy"><div class="eb">What gets sent</div><h3 class="mt1">Your CV · ${on} of ${doc.changes.length} changes on, all from your own facts</h3></div>
       <select aria-label="CV to start from" data-on="change" data-act="switchcv" style="width:220px">${d.cvs.map(c => html`<option value="${c.id}" ${c.id === doc.cv_id ? 'selected' : ''}>From: ${c.name}</option>`)}</select>
       ${d.own_cv ? '' : files(r, 'cv', 'Your CV with the changes that are switched on.')}</div>
     ${earlierNote(d)}${ownFiles(d)}

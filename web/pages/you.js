@@ -254,7 +254,7 @@ function phoneAccess(p) {
     <p class="s m">See Today, open a role, read your letter, download the CV and letter, and mark a role applied, not for you or saved for later, from your phone's browser. Nothing is installed on the phone. Your data stays on this computer, so <b>this computer has to be on with Job Hunt running</b>.</p>
     ${p.problem ? html`<p class="s c-crit">${p.problem}</p>` : ''}
     <label class="row s w5"><input type="checkbox" data-on="change" data-act="phoneon" ${p.on ? 'checked' : ''}> Let my phone connect</label>
-    ${p.on ? html`<ol class="steps s">
+    ${p.on ? html`<ol class="numbered s">
         <li>Put your phone on <b>the same Wi-Fi</b> as this computer.</li>
         <li>Press <b>Add a phone</b> and point the phone's camera at the code. It opens Job Hunt in the phone's browser and stays paired.</li>
         <li>The first time, Windows may ask whether Job Hunt may be reached on your network. Choose <b>Allow</b> (private networks).</li>
@@ -275,7 +275,7 @@ function ownCalendar(c) {
   return html`<form data-act="savecal" data-busy="Reading…" class="card col g4" data-set="owncal"><div class="row"><h3 class="grow">Your Google Calendar</h3><span class="chip ${c.on ? (c.note ? 'crit' : 'good') : ''}">${c.on ? (c.note ? 'Problem' : 'Connected') : 'Off'}</span></div>
     <p class="s m">Job Hunt reads your calendar so it knows when you are busy: your own entries show on the month under Interviews, an interview that lands on one is flagged, and the times you are free are listed here, ready to copy into a reply. It reads only. What it reads stays on this computer and is never given to Claude.</p>
     ${c.note ? html`<p class="s c-crit">${c.note}</p>` : ''}
-    ${c.on ? html`<p class="s">Read ${rel(c.at)} · ${c.count} ${c.count === 1 ? 'entry' : 'entries'} in the next four months. Read again every half hour.</p>` : html`<ol class="steps s">
+    ${c.on ? html`<p class="s">Read ${rel(c.at)} · ${c.count} ${c.count === 1 ? 'entry' : 'entries'} in the next four months. Read again every half hour.</p>` : html`<ol class="numbered s">
       <li>On a computer, open <b>calendar.google.com</b>. Press the cog at the top right, then <b>Settings</b>.</li>
       <li>On the left, under <b>Settings for my calendars</b>, press your calendar's name.</li>
       <li>Scroll down to <b>Integrate calendar</b>. Copy the address under <b>Secret address in iCal format</b> (press the eye or the copy sign beside it).</li>
@@ -303,7 +303,7 @@ function googleCard(g) {
     <p class="s m">Signed in, Job Hunt puts each interview into your Google Calendar with a prep block before it and reminders the evening before and half an hour before, and changes it there when it changes here. Move or delete one in Google Calendar and Job Hunt follows, with a note on the role. Entries you made yourself that name an employer you applied to are offered under Interviews with <b>Link to application</b>. What it reads stays on this computer and is never given to Claude.</p>
     ${g.note ? html`<p class="s c-crit">${g.note}</p>` : ''}
     ${g.signed_in ? html`<p class="s">${g.syncing ? 'Syncing now' : g.at ? html`Synced ${rel(g.at)}` : 'Not synced yet'} · ${g.pushed} ${g.pushed === 1 ? 'conversation' : 'conversations'} kept in Google Calendar${g.lookalikes ? html` · <a href="#/interviews">${g.lookalikes} to link under Interviews</a>` : ''}. Synced every half hour, and within two minutes of a change here.</p>` : html`
-    <details ${g.has_client ? '' : 'open'}><summary class="s"><b>Once: make your own sign-in key in Google Cloud Console</b> (about ten minutes, free)</summary><ol class="steps s mt2">
+    <details ${g.has_client ? '' : 'open'}><summary class="s"><b>Once: make your own sign-in key in Google Cloud Console</b> (about ten minutes, free)</summary><ol class="numbered s mt2">
       <li>Open ${a(GCC + '/projectcreate', 'Google Cloud Console')} and sign in with the Google account whose calendar you use. Make a new project named <b>Job Hunt</b> and press <b>Create</b>.</li>
       <li>Open the ${a(GCC + '/apis/library/calendar-json.googleapis.com', 'Google Calendar API')} page for that project and press <b>Enable</b>.</li>
       <li>Open ${a(GCC + '/auth/overview', 'Google Auth Platform')} and press <b>Get started</b>. App name <b>Job Hunt</b>, your own address for support and contact, audience <b>External</b>. Agree and press <b>Create</b>.</li>
@@ -341,7 +341,7 @@ function connRows(d) {
       ${usage.length ? html`<details><summary class="s">What Claude was used for this week</summary><table class="tbl mt2"><tbody>${usage.map(([k, u]) => html`<tr><td class="s">${k.replace(/_/g, ' ')}</td><td class="s">${u.calls} calls</td><td class="s">${u.cost ? '$' + u.cost.toFixed(2) : ''}</td><td class="s m">${u.errors ? u.errors + ' failed' : ''}</td></tr>`)}</tbody></table></details>` : ''}</form>`;
   const phone = html`<form data-act="savephone" class="card col g4" data-set="phone"><div class="row"><h3 class="grow">Phone notices</h3><span class="chip ${ph.on ? 'good' : ''}">${ph.on ? 'On' : 'Off'}</span></div>
       <p class="s m">A buzz on your phone when a strong role is still fresh, so you can apply inside the first hour. It uses ntfy, a free app that only delivers notices: no account, nothing to pay.</p>
-      <ol class="steps s">
+      <ol class="numbered s">
         <li><b>On your phone</b>, install the app called <b>ntfy</b> from the App Store or Google Play. Open it and allow notifications when it asks.</li>
         <li><b>Here</b>, press <b>Make a topic for me</b>, then <b>Save</b>. A topic is the name of your private channel. Anyone who knows the name could read your notices, which is why it is long and random.</li>
         <li><b>On your phone</b>, in ntfy press <b>+</b> (Subscribe to topic) and type the topic exactly as it is written below${ph.topic ? html`: <b class="mono">${ph.topic}</b>` : ''}. Leave everything else as it is and press <b>Subscribe</b>.</li>
@@ -378,7 +378,7 @@ function connRows(d) {
   const model = (d.models || []).find(x => x.ID === cl.model)?.Name || '';
   const ts = cal.talkset || {}, ss = d.searchset?.set || {};
   const rows = [
-    ['claude', 'Sign-in, model and limit', cl.engine ? (cl.ok ? ['good', 'Connected'] : ['warn', 'Resting']) : ['warn', 'Not connected'],
+    ['claude', 'Sign-in, model and limit', cl.engine === 'demo' ? ['', 'Sample answers'] : cl.engine ? (cl.ok ? ['good', 'Connected'] : ['warn', 'Resting']) : ['warn', 'Not connected'],
       cl.engine ? `${{ 'claude-code': 'Your Claude subscription', api: 'An API key', demo: 'Sample answers (no Claude)' }[cl.engine] || cl.engine}${model ? ' · ' + model : ''} · ${cl.calls} calls today${cl.note && !cl.ok ? ' · ' + cl.note : ''}` : 'Claude does the reading and writing', claude],
     ['otherai', 'Another AI', oa.on ? (oa.ok ? ['good', 'On'] : ['warn', 'Resting']) : ['', 'Off'],
       oa.on ? `${(d.other_services || []).find(x => x.Base === oa.base)?.Name || oa.base} · ${oa.model} · ${oa.use === 'all' ? 'everything it can do' : 'searching only'}${oa.note ? ' · ' + oa.note : ''}` : 'ChatGPT, Grok, Gemini or a model on this computer, for the searching or for more', otherAI(d)],
@@ -396,7 +396,7 @@ function connRows(d) {
       keyed.length ? (setUp.length ? `${setUp.map(x => x.name).join(', ')} set up` + (keyed.length > setUp.length ? ` · ${keyed.filter(x => !setUp.includes(x)).map(x => x.name).join(', ')} need${keyed.length - setUp.length === 1 ? 's' : ''} a key` : '') : `${keyed.map(x => x.name).join(', ')}: each needs a key`) : '', moreSources(d)],
     ['vpn', 'VPN for blocked sources', d.vpn?.server ? ['good', 'On'] : ['', 'Off'],
       d.vpn?.server ? `${d.vpn.server} · ${d.vpn.through.length ? vpnSum(d.vpn) : 'no source goes through it yet'}` : 'For job sources that turn away the country you are in, such as Adzuna', vpnCard(d)],
-    ['schedule', 'Search times', ['good', 'On'], `Full searches at ${sc.full.length ? sc.full.map(hhmm).join(', ') : 'no set times'} · quick checks every ${sc.fast_minutes || 20} minutes`, schedule(d)],
+    ['schedule', 'Search times', app.state?.status?.paused ? ['warn', 'Paused'] : ['good', 'On'], `Full searches at ${sc.full.length ? sc.full.map(hhmm).join(', ') : 'no set times'} · quick checks every ${sc.fast_minutes || 20} minutes`, schedule(d)],
     ['tidy', 'Ratings, old roles and budget', !ss.ratings_off || ss.min_rating || ss.clear_days || ss.budget ? ['good', 'On'] : ['', 'Off'], tidySum(d), tidyCard(d)],
   ];
   if (ext) rows.push(['panel', 'Getting it and pairing', ext.paired_at ? ['good', 'Connected'] : ['', 'Off'], ext.paired_at ? html`Connected ${rel(ext.paired_at)}${d.ext_pending ? ' · another is asking to connect' : ''}` : d.ext_pending ? 'A side panel is asking to connect' : 'Fills application forms in Chrome or Edge; you press Submit', panel(d)]);
@@ -718,7 +718,7 @@ function computerRows(d, route) {
   const rows = [
     ['version', 'Updates', d.update ? ['warn', 'New version'] : ['good', 'Up to date'], [`Job Hunt ${d.version}`, d.update ? `${d.update.version} is ready` : '', st.auto_update ? 'installs new versions by itself' : 'you install new versions'].filter(Boolean).join(' · '), version],
     ['data', 'Data folder', ['', 'This computer'], `Everything is kept in ${d.dir}`, data, '', 'Show'],
-    ['stop', 'Stop Job Hunt', ['good', 'Running'], 'It keeps searching while its window is closed', stop, '', 'Show'],
+    ['stop', 'Stop Job Hunt', ['good', 'Running'], app.state?.status?.paused ? 'It keeps running while its window is closed; searching is paused' : 'It keeps searching while its window is closed', stop, '', 'Show'],
     ['theme', 'Colour, lists and menu', ['', word('colour', 2)], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
     fl && ['files', 'CVs and letters as files', fl.off ? ['', 'Off'] : ['good', 'On'], fl.off ? 'Each CV and letter can also be saved as Word and PDF, in a folder for each role' : `Word and PDF, a folder for each role, in ${fl.dir || fl.default || 'Documents'}`, filesCard(fl)],
     b && ['copies', 'Saved copies of your data', b.staged ? ['warn', 'Waiting'] : n ? ['good', plural(n, 'copy', 'copies')] : ['', 'None yet'], [b.staged ? 'A copy is waiting to be put back' : 'A copy every day', `the newest ${b.keep} kept`, `in ${b.dir}`].join(' · '), copies(b, route, fl?.pick)],
@@ -736,7 +736,7 @@ function computerRows(d, route) {
 // what Claude was used for, and changes Job Hunt made to settings by itself.
 function debugging(d) {
   return html`<div class="grid2" style="align-items:start"><div class="col g5">
-    ${d.debug ? html`<div class="card col g3" data-set="debug"><div class="row"><h4 class="grow">Debugging</h4><button class="btn sm p" data-act="copydebug" title="Copies the report below so you can paste it when reporting a problem. It leaves out your name, e-mail addresses and keys.">Copy debug details</button><a class="btn sm" href="/api/debug/report" download title="Saves a longer report (the newest 4,000 lines) as a text file.">Save as a file</a><button class="btn sm" data-act="openfolder" data-what="data" title="Opens the folder that holds your data and debug.log.">Open the folder</button></div>
+    ${d.debug ? html`<div class="card col g3" data-set="debug"><div class="row wrap"><h4 class="grow">Debugging</h4><button class="btn sm p" data-act="copydebug" title="Copies the report below so you can paste it when reporting a problem. It leaves out your name, e-mail addresses and keys.">Copy debug details</button><a class="btn sm" href="/api/debug/report" download title="Saves a longer report (the newest 4,000 lines) as a text file.">Save as a file</a><button class="btn sm" data-act="openfolder" data-what="data" title="Opens the folder that holds your data and debug.log.">Open the folder</button></div>
       <p class="xs m">Job Hunt writes down everything it does: each search and page it fetches, each call to Claude, each background job, each error in the program or in a page. Your name, e-mail addresses and keys are left out. The file is debug.log in your data folder.</p>
       <pre class="xs" style="margin:0;background:var(--s2);border-radius:var(--r-m);padding:9px 10px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;line-height:1.45">${d.debug.report.split('\n').slice(-45).join('\n')}</pre>
       <p class="xs m">The newest 45 lines. Copy or save for the rest.</p></div>` : ''}

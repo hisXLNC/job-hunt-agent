@@ -827,7 +827,7 @@ function render() {
     kids = [h('section', { class: 'card' }, h('h2', {}, state === 'off' ? 'Job Hunt is not running' : 'Looking for Job Hunt'), h('p', { class: 's m' }, 'Start Job Hunt on this computer. This panel connects by itself.'))];
   } else if (state === 'pair') {
     kids = [h('section', { class: 'card ask' }, h('h2', {}, 'Approve this panel in Job Hunt'), h('div', { class: 'code', 'aria-label': 'Code ' + code.split('').join(' ') }, code),
-      h('p', { class: 's' }, 'In Job Hunt open You, then Connections. Check that it shows this code and press Approve.'),
+      h('p', { class: 's' }, 'In Job Hunt open Settings, then Connections, then "Getting it and pairing". Check that it shows this code and press Approve.'),
       h('a', { class: 'btn wide', href: `${APP}#/settings/connections`, target: '_blank', rel: 'noopener' }, 'Open Job Hunt'))];
   } else {
     kids = [newCard(), versionCard(), applyingCard(), flashCard(), submitCard(), offersCard(), pageCard(), nextCard(), logLink()];
