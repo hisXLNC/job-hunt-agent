@@ -106,6 +106,15 @@ export const fitPair = (fit, tailored, reach) => {
   return html`<span class="fitpair"><b style="color:${fitColor(fit)}" title="Your CV as it is">${fit}</b><span class="m">→</span>${second}</span>`;
 };
 
+// A place as a person would say it: "Toronto, Ontario, Canada" is "Toronto, ON", "Old Town, City of Toronto" is
+// "Old Town, Toronto". Sources each write places their own way; the full words stay in the tooltip.
+const REGION = { ontario: 'ON', quebec: 'QC', 'québec': 'QC', 'british columbia': 'BC', alberta: 'AB', manitoba: 'MB', saskatchewan: 'SK', 'nova scotia': 'NS', 'new brunswick': 'NB', 'newfoundland and labrador': 'NL', 'prince edward island': 'PE', yukon: 'YT', 'northwest territories': 'NT', nunavut: 'NU' };
+export const tidyPlace = s => {
+  let parts = String(s || '').split(',').map(x => x.trim().replace(/^City of /i, '')).filter(Boolean);
+  if (parts.length >= 3) parts = parts.slice(0, -1);   // town, region, country: the country goes
+  parts = parts.map((x, i) => (i && REGION[x.toLowerCase()]) || x).filter((x, i, a) => !i || x.toLowerCase() !== a[i - 1].toLowerCase());
+  return parts.join(', ');
+};
 const TILE = ['#2F4FC4', '#0B7A3B', '#C2410C', '#7A3FB8', '#0E7490', '#8F5B00', '#B42D2D', '#374151'];
 // An employer's picture comes from its own site, through the program; where
 // there is none, the letters stay. Pictures that failed are not asked for again.
@@ -337,7 +346,7 @@ const $app = document.getElementById('app');
 const FIND = [['fresh', 'Fresh now', '#/radar'], ['all', 'All roles', '#/roles'], ['board', 'Board', '#/roles/board'], ['sources', 'Sources', '#/radar?tab=sources'], ['employers', 'Employers', '#/radar?tab=employers'], ['titles', 'Titles', '#/radar?tab=titles']];
 export function findTabs(on, n = {}) {
   const c = app.state?.counts || {}, count = { fresh: n.fresh ?? c.fresh, all: c.roles };
-  return html`<div class="tabs">${FIND.map(([k, v, to]) => html`<a class="${k === on ? 'on' : ''}" href="${to}">${v}${count[k] ? html` <span class="m">${count[k]}</span>` : ''}${k === 'sources' && n.problems ? html` <span class="chip crit" style="margin-left:4px;padding:1px 7px">${n.problems}</span>` : ''}</a>`)}${app.state?.status?.paused && on !== 'fresh' ? html`<span class="grow"></span><a class="tabnote" href="#/radar" title="Turn searching back on under Fresh now">Searching is paused</a>` : ''}</div>`;
+  return html`<div class="tabs">${FIND.map(([k, v, to]) => html`<a class="${k === on ? 'on' : ''}" href="${to}">${v}${count[k] ? html` <span class="m">${count[k]}</span>` : ''}${k === 'sources' && n.problems ? html` <span class="chip crit" style="margin-left:4px;padding:1px 7px">${n.problems}</span>` : ''}</a>`)}${app.state?.status?.paused && (on === 'all' || on === 'board') ? html`<span class="grow"></span><a class="tabnote" href="#/radar" title="Turn searching back on under Fresh now">Searching is paused</a>` : ''}</div>`;
 }
 
 function badge(key) {

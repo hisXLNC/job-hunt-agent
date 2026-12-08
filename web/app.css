@@ -222,7 +222,7 @@ button.link:hover{text-decoration:underline}
 .tbl.today .tags .chip{margin-right:4px}.tbl.today td.do{overflow:visible}
 .fitpair{display:inline-flex;gap:5px;align-items:baseline;font-variant-numeric:tabular-nums}.fitpair .guess{font-weight:600;opacity:.75}.rings .guess{opacity:.6}.rings .guess .ring circle:not(.track){stroke-dasharray:3 3}
 .row select.mini{flex:none;width:auto;height:var(--h-s);padding:0 24px 0 9px;font-size:var(--t-s);border-radius:var(--r-m)}
-.row select.mini.f{max-width:124px}
+.row select.mini.f{max-width:104px}
 .menu{position:relative}.menu summary{list-style:none;cursor:pointer;width:26px;height:28px;display:grid;place-items:center;border-radius:var(--r-m);color:var(--muted);font-weight:700}
 .menu summary::-webkit-details-marker{display:none}.menu summary:hover,.menu[open] summary{background:var(--s2);color:var(--ink)}
 .menu>div{position:absolute;right:0;top:30px;z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 8px 24px var(--shadow);padding:5px;min-width:170px;display:flex;flex-direction:column}

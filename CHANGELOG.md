@@ -2,6 +2,23 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.36
+
+- **Today no longer says "Send" on every row under "Ready to send".** The tag on each row repeated
+  the line above it. It is gone wherever a section line or the filter you chose already says what
+  the rows are, and the title gets the room. It stays when you sort the list by a column, because
+  then kinds are mixed and nothing else says which is which. "Tick top 5" moved beside "Role".
+- **Places read the way you would say them.** "Toronto, Ontario, Canada" shows as "Toronto, ON" and
+  "Old Town, City of Toronto" as "Old Town, Toronto", in every list and on a role. Each source
+  writes places its own way; the full words are still there when you point at one.
+- **Today's four filter drop-downs stay on one line,** and move down together in a narrow window.
+  Before, the last one could drop to a line of its own.
+- **"Searching is paused" is said once per screen.** On Sources, Employers and Titles it was in the
+  tab bar and again in the card right under it.
+- **Spacing and text sizes come from one scale.** Gaps of 3, 5, 9, 12 and 16 pixels and a dozen
+  one-off heading sizes became the nearest step, so things across the screens moved by a pixel or
+  two and now line up with each other. Of the 945 styles written into single places, 568 are gone.
+
 ## 26.12.35
 
 - **The new look, on every screen.** This is "Crisp", the one you picked from the four. Buttons,
