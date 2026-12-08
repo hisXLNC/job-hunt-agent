@@ -2,6 +2,22 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.34
+
+- **Corners match.** Every button, field, drop-down and menu button now has the same corner, every
+  card and pop-up list the next size up, and small tags and logo tiles the size below. Before, the
+  small drop-downs beside a row of buttons were rounder or squarer than the buttons, and the sizes
+  across the screens were a dozen different numbers. The small drop-downs are also the same height
+  as the small buttons.
+- **"Sources" means one thing.** The list of every job source, and how each is doing, is under
+  Roles → Sources. The row in Settings is now called "Keys for job sources", because keys are all
+  it holds, and it says where the list is.
+- **The button beside a source that isn't set up says what it needs.** "Add its key" for a source
+  that needs a key, "Connect your inbox" for job-alert e-mails (it opens the inbox setting, not the
+  keys), and "Set it up" for Indeed.
+- **All roles says "Review" too.** The last version said every list did; that list still said
+  "Review and apply" and "Open".
+
 ## 26.12.33
 
 - **The menu ends with You and Settings.** They sit at the foot of the menu under a line, and the

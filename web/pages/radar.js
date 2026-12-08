@@ -25,7 +25,7 @@ function sourcesCard(list, pv, route) {
   const sites = (pv?.places || []).filter(p => p.kind !== 'Search');
   const rank = s => (broken(s) ? 0 : resting(s) ? 1 : ORDER[s.state] ?? 6), rows = [...list].sort((a, b) => rank(a) - rank(b));
   const sw = p => p ? html`<button class="switch ${p.on ? 'on' : ''}" role="switch" aria-checked="${p.on ? 'true' : 'false'}" aria-label="Search ${p.name}" data-act="placeon" data-id="${p.id}" data-to="${p.on ? '' : '1'}"></button>` : '';
-  const act = s => html`${s.at && s.id !== 'alerts' ? html`<a class="btn sm ghost" href="${with_(route, { src: s.id, show: '' })}" title="Every posting it gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${s.setup ? html`<a class="btn sm" href="${s.setup}">Set it up</a>`
+  const act = s => html`${s.at && s.id !== 'alerts' ? html`<a class="btn sm ghost" href="${with_(route, { src: s.id, show: '' })}" title="Every posting it gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${s.setup ? html`<a class="btn sm" href="${s.setup}" title="${s.id === 'alerts' ? 'Opens Settings, where your inbox is connected.' : s.id === 'indeed' ? 'Opens Settings, where it is switched on.' : 'Opens Settings, where its key goes.'}">${s.id === 'alerts' ? 'Connect your inbox' : s.id === 'indeed' ? 'Set it up' : 'Add its key'}</a>`
     : s.failed?.length ? html`<button class="btn sm" data-act="showfailed" data-id="${s.id}" title="Shows what each one answered.">Show the ${s.failed.length}</button>`
     : broken(s) ? html`<button class="btn sm" data-act="search" data-kind="fast" title="Asks again now, with a quick check.">Try again</button>` : ''}`;
   const adding = route.q.add === '1';

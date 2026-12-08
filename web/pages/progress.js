@@ -32,7 +32,7 @@ function reading(x) {
     <p style="font-size:14.5px">${r.summary}</p>
     ${r.points?.length ? html`<ul style="margin:0 0 0 18px" class="s">${r.points.map(p => html`<li style="margin-bottom:3px">${p}</li>`)}</ul>` : ''}
     ${r.rejections?.length ? html`<div><div class="eb" style="margin:6px 0 4px">What your no's say</div><ul style="margin:0 0 0 18px" class="s">${r.rejections.map(p => html`<li style="margin-bottom:3px">${p}</li>`)}</ul></div>` : ''}
-    ${r.guidance ? html`<div class="row top-al" style="gap:12px;margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--s2)"><div class="grow"><b class="s">When tailoring</b><p class="s ink2" style="margin-top:2px">${r.guidance}</p></div>
+    ${r.guidance ? html`<div class="row top-al" style="gap:12px;margin-top:6px;padding:10px 12px;border-radius:var(--r-m);background:var(--s2)"><div class="grow"><b class="s">When tailoring</b><p class="s ink2" style="margin-top:2px">${r.guidance}</p></div>
       <label class="row xs m" style="gap:6px;white-space:nowrap"><button class="switch ${x.guidance_on ? 'on' : ''}" role="switch" aria-checked="${x.guidance_on ? 'true' : 'false'}" aria-label="Follow this when tailoring" data-act="guidance" data-to="${x.guidance_on ? '' : '1'}"></button>${x.guidance_on ? 'Used' : 'Not used'}</label></div>` : ''}
     <p class="xs m">The numbers are Job Hunt's own counts; Claude only reads them.</p></div>`;
 }

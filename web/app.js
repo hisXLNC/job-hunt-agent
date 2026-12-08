@@ -499,7 +499,7 @@ export function carryOn(o) {
   if (!o) return '';
   const since = o.since ? exact(o.since) : 'the last time the two were in step';
   return html`<div class="col" style="gap:8px"><b class="s">Your work on ${o.computer} is newer: ${o.handed ? 'handed over' : 'saved'} ${ago(o.at)}.</b>
-    ${o.both ? html`<p class="s" style="background:var(--warn-soft);padding:9px 11px;border-radius:8px"><b>Job Hunt was used on this computer too</b> since ${since}. Only one computer works at a time: nothing is merged. Carrying on puts ${o.computer}'s copy in place of what is here, and what is here is saved first as a copy of its own, so you can come back to it.</p>`
+    ${o.both ? html`<p class="s" style="background:var(--warn-soft);padding:9px 11px;border-radius:var(--r-m)"><b>Job Hunt was used on this computer too</b> since ${since}. Only one computer works at a time: nothing is merged. Carrying on puts ${o.computer}'s copy in place of what is here, and what is here is saved first as a copy of its own, so you can come back to it.</p>`
       : html`<p class="s m">Job Hunt puts that copy in place of what is here and starts again. What is here is saved first, as a copy of its own.</p>`}
     <div class="row wrap" style="gap:8px"><button class="btn sm p" data-carry="go" data-copy="${o.copy}">Continue where you left off on ${o.computer}</button><button class="btn sm" data-carry="stay" title="Keeps working with what is on this computer. A newer copy from ${o.computer} is offered again.">Keep working here</button></div></div>`;
 }

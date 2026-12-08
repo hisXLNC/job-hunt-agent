@@ -56,7 +56,7 @@ function heldBack(g) {
     ${g.gaps.map((x, i) => html`<tr><td class="s" style="min-width:170px;vertical-align:top"><b>${x.theme}</b>${x.examples.length ? html`<div class="xs m" style="margin-top:3px" title="In the postings' own words">${x.examples.join(' · ')}</div>` : ''}</td>
       <td class="s" style="vertical-align:top;white-space:nowrap"><b>${x.roles}</b> <span class="m">of ${g.roles}</span></td>
       <td class="s" style="vertical-align:top">${x.kind === 'shown'
-        ? html`<span class="chip good" style="padding:0 7px">On your CV, in other words</span> ${x.why}${x.fact ? html`<div style="margin-top:6px;padding:6px 8px;background:var(--s2);border-radius:6px">“${x.fact}”</div>` : ''}`
+        ? html`<span class="chip good" style="padding:0 7px">On your CV, in other words</span> ${x.why}${x.fact ? html`<div style="margin-top:6px;padding:6px 8px;background:var(--s2);border-radius:var(--r-s)">“${x.fact}”</div>` : ''}`
         : html`<span class="chip warn" style="padding:0 7px">A real gap</span> ${x.why}${x.close ? html`<div style="margin-top:6px"><b>What closes it:</b> ${x.close}</div>` : ''}`}</td>
       <td style="vertical-align:top;text-align:right;white-space:nowrap">${x.kind === 'shown' && x.fact ? (x.kept ? html`<span class="chip good">Kept as a fact</span>` : html`<button class="btn sm" data-act="keepfact" data-i="${i}" title="Keeps this sentence with your facts. Check it is true first; edit it under You if it needs it. Every role read and every CV and letter written from now on uses it.">Keep as a fact</button>`) : ''}</td></tr>`)}
     </tbody></table>

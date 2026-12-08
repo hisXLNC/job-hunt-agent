@@ -712,7 +712,7 @@ func (e *Engine) MoreSources() []MoreSource {
 		About: "The lists of new postings that LinkedIn, Indeed, Glassdoor, Job Bank, Eluta, Workopolis and ZipRecruiter send you. Job Hunt takes the postings out of them on this computer; the e-mails themselves are not passed to Claude."}
 	switch {
 	case !mail.On:
-		a.State, a.Note = "none", "Needs your inbox connected, above."
+		a.State, a.Note = "none", "Needs your inbox connected, under Settings."
 	case !a.On:
 		a.State = "off"
 	case mail.Note != "":
@@ -892,6 +892,9 @@ func (e *Engine) Sources() []SourceRow {
 		}
 		if m.State == "none" {
 			r.Setup = "#/settings/search?open=sources"
+			if m.ID == srcAlerts {
+				r.Setup = "#/settings/connections?open=mail"
+			}
 		}
 		rows = append(rows, r)
 	}

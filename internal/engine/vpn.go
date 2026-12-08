@@ -303,7 +303,7 @@ func (e *Engine) TestThrough(ctx context.Context) []VPNTest {
 			q := sources.Query{Keywords: title, Location: at.Loc, Province: at.Province, Country: searchCountry(p), Within: 7 * 24 * time.Hour, Max: 10}
 			switch id {
 			case "apify":
-				r.Note = "Not tried here: each run of the scraper costs. Use Test under More job sources"
+				r.Note = "Not tried here: each run of the scraper costs. Use Test under Settings, Keys for job sources"
 			case "logos":
 				var d string
 				if d, err = e.Src.FindDomain(cctx, "Air Canada"); err == nil {
@@ -320,7 +320,7 @@ func (e *Engine) TestThrough(ctx context.Context) []VPNTest {
 				n = len(posts)
 			default:
 				if !k.forSources().Has(id) {
-					r.Note = "No key saved: add one under More job sources"
+					r.Note = "No key saved: add one under Settings, Keys for job sources"
 					break
 				}
 				n, err = e.TestSource(cctx, id)

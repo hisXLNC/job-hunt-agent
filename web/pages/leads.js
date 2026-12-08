@@ -83,7 +83,7 @@ function note(l, which, label) {
   }
   // Their own note: the points to make, from the reading Job Hunt already has. No request to Claude.
   const who = l.read.who?.[0], first = (who?.name || '').split(' ')[0];
-  const points = mine ? html`<div class="s" style="background:var(--bg);border-radius:8px;padding:10px 12px"><b>Five lines, in your own words</b><ol style="margin:6px 0 0 18px">
+  const points = mine ? html`<div class="s" style="background:var(--bg);border-radius:var(--r-m);padding:10px 12px"><b>Five lines, in your own words</b><ol style="margin:6px 0 0 18px">
       <li>${first ? `Hi ${first},` : 'Hello,'}</li>
       <li>What you saw: ${l.kind === 'news' ? (l.headline || 'the news') : 'their post'}${l.read.role ? ` (${l.read.role})` : ''}.</li>
       <li>Your one thing: ${l.read.help?.[0] || 'the piece of your work closest to what they need, with a number'}</li>

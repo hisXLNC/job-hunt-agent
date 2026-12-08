@@ -6,7 +6,7 @@ import { oldCard, oldActions } from '../old.js';
 // and want; Arriving opens from it (#/you/arriving). Settings (#/settings/…) is
 // how Job Hunt works, in four groups with a menu down the side; Debugging opens
 // from This computer. Old addresses are sent to the right place by app.js.
-const SECTIONS = [['search', 'Searching', 'Job sources, VPN, when it searches, ratings and budget'], ['itself', 'What it does by itself', 'Fit it needs, preparing documents, letters and follow-ups'], ['connections', 'Connections', 'Claude, inbox, calendar, phone, browser side panel'], ['computer', 'This computer', 'Start-up, look, updates, files, copies, problems']];
+const SECTIONS = [['search', 'Searching', 'Keys for job sources, VPN, when it searches, ratings and budget'], ['itself', 'What it does by itself', 'Fit it needs, preparing documents, letters and follow-ups'], ['connections', 'Connections', 'Claude, inbox, calendar, phone, browser side panel'], ['computer', 'This computer', 'Start-up, look, updates, files, copies, problems']];
 const PARENT = { debug: 'computer' };
 const SUBS = { you: 'Who you are and what you want: used in every search, CV, letter and form', search: 'Where Job Hunt looks and when', itself: 'How far Job Hunt goes without asking. You always press Send and Submit.', connections: 'What Job Hunt is linked to', computer: 'How Job Hunt runs here, how it looks and where it keeps things', arriving: 'Closing the gap for a newcomer', debug: 'The record to send with a problem, and what Claude did' };
 export const placeOf = tab => (!tab || tab === 'you' ? '#/you' : tab === 'arriving' ? '#/you/arriving' : `#/settings/${tab}`);
@@ -77,7 +77,7 @@ const SETTINGS = [
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
   ['debug', 'calls', '', 'Claude, lately: calls and cost', 'usage calls cost spent tokens'],
   ['itself', 'profile', 'letter_style', 'Letters and follow-ups: style, how you sign, when to follow up, weekly goal', 'letter letters style sign signature signing follow up chase goal weekly notes a day handwritten'],
-  ['search', 'sources', '', 'More job sources: keys for Adzuna, Jooble, SerpApi and others', 'sources source more boards adzuna jooble apify serpapi serp google jobs key keys indeed alerts'],
+  ['search', 'sources', '', 'Keys for job sources: Adzuna, Jooble, SerpApi and others', 'sources source more boards adzuna jooble apify serpapi serp google jobs key keys indeed alerts'],
 ].map(([tab, set, field, label, words], i) => ({ id: 's' + i, tab, set, field, label, hay: (label + ' ' + words).toLowerCase() }));
 
 function findSettings(text) {
@@ -114,7 +114,7 @@ function cvControls(k, count) {
   const set = k.set || {}, m = k.model || {}, more = moreTitles.get(k.cv.id) || [];
   const item = it => [it.heading, it.org, it.dates].filter(Boolean).join(' · ');
   return html`<div class="col" style="gap:12px;border-top:1px solid var(--line2);padding-top:10px">
-    ${k.redoing ? html`<p class="s" style="background:var(--accent-soft);padding:8px 10px;border-radius:8px"><span class="spin" style="width:10px;height:10px;display:inline-block"></span> Scoring and writing again the roles that use a changed CV. Your own edits are kept.</p>`
+    ${k.redoing ? html`<p class="s" style="background:var(--accent-soft);padding:8px 10px;border-radius:var(--r-m)"><span class="spin" style="width:10px;height:10px;display:inline-block"></span> Scoring and writing again the roles that use a changed CV. Your own edits are kept.</p>`
       : k.waiting ? html`<p class="xs m">${k.waiting} role${k.waiting === 1 ? '' : 's'} waiting to be sent use this CV. If you replace or remove it, they are scored and written again, with your own edits kept.</p>` : ''}
     <form data-act="savecv" data-id="${k.cv.id}" class="col" style="gap:10px">
       <label class="field">Name<input type="text" name="name" value="${k.cv.name}"></label>
@@ -196,7 +196,7 @@ function profileRows(d, route) {
         <label class="field">Notes a day <span class="h">To people and leads. 0 for none.</span><input type="number" name="notes_goal" min="0" max="100" value="${p.notes_goal || 0}"></label></div>
       <label class="field" style="max-width:420px">How you sign a letter <span class="h">One line each. Leave empty for "Sincerely," and your name.</span><textarea name="signature" rows="2" placeholder="Kind regards,&#10;Sam Rivera, CPA">${p.signature || ''}</textarea></label>
       <div class="row wrap" style="gap:10px"><span class="s grow" style="min-width:220px"><b>Your handwritten signature</b> <span class="m">· a picture of it, placed under the closing in every letter (Word and PDF). PNG or JPEG.</span></span>
-        ${d.signature_picture ? html`<img src="/api/profile/signature-picture?t=${Date.now()}" alt="Your signature" style="height:36px;max-width:180px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--line);padding:2px 6px"><button type="button" class="btn sm ghost" data-act="dropsig">Remove</button>` : ''}
+        ${d.signature_picture ? html`<img src="/api/profile/signature-picture?t=${Date.now()}" alt="Your signature" style="height:36px;max-width:180px;object-fit:contain;background:#fff;border-radius:var(--r-s);border:1px solid var(--line);padding:2px 6px"><button type="button" class="btn sm ghost" data-act="dropsig">Remove</button>` : ''}
         <label class="btn sm">${d.signature_picture ? 'Use another' : 'Add a picture'}<input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden data-on="change" data-act="addsig"></label></div>`)],
     ['auto', 'Fit and preparing', ['', `Fit ${p.keep_fit ?? 55}+`], [`Keeps roles from fit ${p.keep_fit ?? 55}`, p.may_prepare === 'ask' ? 'asks before writing anything' : `writes the CV and letter straight away from fit ${p.prepare_fit ?? 70}`, p.prepare_max ? `at most ${p.prepare_max} per search` : 'no limit per search'].join(' · '),
       form('auto', html`<div class="grid3" data-set="fit"><label class="field">Fit a role needs <span class="h">Under this, it is set aside. 55 unless you say.</span><input type="number" name="keep_fit" min="30" max="95" value="${p.keep_fit ?? 55}"></label>
@@ -392,7 +392,7 @@ function connRows(d) {
       ph.on ? `For fit ${ph.min_fit} and up${ph.quiet_from !== ph.quiet_to ? ` · quiet ${ph.quiet_from}:00 to ${ph.quiet_to}:00` : ''}${ph.only === 'urgent' ? ' · interviews and offers only' : ''}` : 'A buzz on your phone when a strong role is posted, through the free ntfy app', phone],
     ['phoneaccess', 'Job Hunt on your phone', pa?.on ? (pa.problem ? ['crit', 'Not working'] : ['good', 'On']) : ['', 'Off'],
       pa?.on ? `${pa.devices?.length || 0} phone${pa.devices?.length === 1 ? '' : 's'} paired` : 'See Today and act on roles from your phone\'s browser', phoneAccess(d.phoneaccess)],
-    ['sources', 'More job sources', setUp.length ? [setUp.length === keyed.length ? 'good' : 'warn', `${setUp.length} of ${keyed.length}`] : ['', 'None'],
+    ['sources', 'Keys for job sources', setUp.length ? [setUp.length === keyed.length ? 'good' : 'warn', `${setUp.length} of ${keyed.length}`] : ['', 'None'],
       keyed.length ? (setUp.length ? `${setUp.map(x => x.name).join(', ')} set up` + (keyed.length > setUp.length ? ` · ${keyed.filter(x => !setUp.includes(x)).map(x => x.name).join(', ')} need${keyed.length - setUp.length === 1 ? 's' : ''} a key` : '') : `${keyed.map(x => x.name).join(', ')}: each needs a key`) : '', moreSources(d)],
     ['vpn', 'VPN for blocked sources', d.vpn?.server ? ['good', 'On'] : ['', 'Off'],
       d.vpn?.server ? `${d.vpn.server} · ${d.vpn.through.length ? vpnSum(d.vpn) : 'no source goes through it yet'}` : 'For job sources that turn away the country you are in, such as Adzuna', vpnCard(d)],
@@ -440,7 +440,7 @@ function group(tab, d, route) {
   const open = openOf(route);
   if (tab === 'search') {
     const C = connRows(d);
-    return html`<div class="col" style="gap:14px">${folds('Where it looks', html`What it looks for (titles, places, limits) is under <a href="#/you">You</a>. How each source is doing is under <a href="#/radar?tab=sources">Roles → Sources</a>.`, [C.sources, C.vpn], open, route)}
+    return html`<div class="col" style="gap:14px">${folds('Keys and access', html`The list of every source, and how each is doing, is under <a href="#/radar?tab=sources">Roles → Sources</a>. Here are only the keys some of them need. What it looks for (titles, places, limits) is under <a href="#/you">You</a>.`, [C.sources, C.vpn], open, route)}
       ${folds('When it searches', '', [C.schedule, C.tidy], open, route)}</div>`;
   }
   if (tab === 'itself') {
@@ -547,7 +547,7 @@ function moreSources(d) {
         ${!alerts && !indeed && s.has_key ? html`<button type="button" class="btn sm" data-act="testsource" data-id="${s.id}" data-busy="${s.id === 'apify' ? 'Searching LinkedIn, about a minute…' : 'Asking…'}" title="${s.id === 'apify' ? 'Runs one real LinkedIn search for 10 postings through your scraper (about a cent) and says what came back.' : 'Runs one small search now and says what came back.'}">Test</button><button type="button" class="btn sm ghost" data-act="delsource" data-id="${s.id}" data-confirm="Remove the key for ${s.name}? Roles already found there stay.">Remove the key</button>` : ''}
         <span class="grow"></span>${s.at ? html`<span class="xs m">Last answered ${ago(s.at)}: ${s.seen} posting${s.seen === 1 ? '' : 's'}${alerts || s.new ? `, ${s.new} new` : ''}</span>` : ''}</div></form>`;
   };
-  return html`<div class="card col" style="gap:12px" data-set="sources"><div><h3>More job sources</h3>
+  return html`<div class="card col" style="gap:12px" data-set="sources"><div><h3>Keys for job sources</h3>
     <p class="s m" style="margin-top:4px">Other places Job Hunt can search with your titles and city. Each needs a key that you get yourself; what each plan allows is said under it. A new key is tried with one small search before it is saved. A key is kept only in Job Hunt's data file on this computer and is sent only to the service it is for.</p></div>
     ${(d.more || []).map(row)}</div>`;
 }
@@ -610,13 +610,13 @@ function suggested(d) {
 
 function panel(d) {
   const ext = d.ext;
-  const addr = (name, a) => html`<span class="row" style="gap:6px"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:6px">${a}</code><button type="button" class="btn sm" data-act="copytext" data-text="${a}" title="Copies the address. Paste it into the address bar of ${name}; a page cannot open it for you.">Copy</button></span>`;
+  const addr = (name, a) => html`<span class="row" style="gap:6px"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s)">${a}</code><button type="button" class="btn sm" data-act="copytext" data-text="${a}" title="Copies the address. Paste it into the address bar of ${name}; a page cannot open it for you.">Copy</button></span>`;
   return html`<div class="grid2" style="align-items:start"><div class="card col" style="gap:10px" data-set="panel"><div class="row"><h3 class="grow">Browser side panel</h3><span class="chip ${ext.paired_at ? 'good' : ''}">${ext.paired_at ? 'Connected' : 'Not connected'}</span></div>
       <p class="s m">Sits beside a posting or an application form in Chrome or Edge: shows your fit, attaches your documents and fills in answers. You read the form and press Submit yourself; the side panel never does.</p>
       ${d.ext_pending ? html`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><p class="s"><b>A side panel is asking to connect.</b> It shows the code <b style="font-size:16px;letter-spacing:.08em">${d.ext_pending}</b>. Approve only if the Job Hunt side panel in your browser shows the same code.</p><div class="row" style="margin-top:8px"><button class="btn p sm" data-act="pair">Approve</button></div></div>` : ''}
       ${ext.paired_at ? html`<div class="row"><span class="xs m grow">Connected ${rel(ext.paired_at)} · code ${ext.code}</span><button class="btn sm" data-act="unpair">Disconnect</button></div>` : ''}</div>
     <div class="card col" style="gap:12px"><h3>${ext.paired_at ? 'Putting it in another browser' : 'Getting it'}</h3>
-      <div class="s"><b>1. Have the folder.</b> ${d.ext_dir ? html`It came with Job Hunt and is already on this computer:<div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:6px;word-break:break-all">${d.ext_dir}</code><button type="button" class="btn sm" data-act="copytext" data-text="${d.ext_dir}">Copy</button><button type="button" class="btn sm" data-act="openfolder" data-what="extension">Open the folder</button></div><div class="xs m" style="margin-top:5px">Or <a href="/extension.zip" download>download it as a zip</a> for another computer.</div>` : html`<div class="row" style="margin-top:5px"><a class="btn p" href="/extension.zip" download>Download the side panel</a></div><div class="xs m" style="margin-top:5px">Unpack the zip somewhere it can stay, such as Documents. The browser reads it from there every time.</div>`}</div>
+      <div class="s"><b>1. Have the folder.</b> ${d.ext_dir ? html`It came with Job Hunt and is already on this computer:<div class="row" style="gap:6px;margin-top:5px;flex-wrap:wrap"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s);word-break:break-all">${d.ext_dir}</code><button type="button" class="btn sm" data-act="copytext" data-text="${d.ext_dir}">Copy</button><button type="button" class="btn sm" data-act="openfolder" data-what="extension">Open the folder</button></div><div class="xs m" style="margin-top:5px">Or <a href="/extension.zip" download>download it as a zip</a> for another computer.</div>` : html`<div class="row" style="margin-top:5px"><a class="btn p" href="/extension.zip" download>Download the side panel</a></div><div class="xs m" style="margin-top:5px">Unpack the zip somewhere it can stay, such as Documents. The browser reads it from there every time.</div>`}</div>
       <div class="s"><b>2. Open your browser's extensions page.</b><div class="row" style="gap:14px;margin-top:5px;flex-wrap:wrap">${addr('Chrome', 'chrome://extensions')}${addr('Edge', 'edge://extensions')}</div></div>
       <div class="s"><b>3. Switch on "Developer mode"</b>, press <b>Load unpacked</b> and pick the folder from step 1.</div>
       <div class="s"><b>4. Open the side panel</b> by pressing the Job Hunt icon in the browser's toolbar (pin it from the puzzle-piece menu). It shows a code.</div>
@@ -660,7 +660,7 @@ function copies(b, route, pick) {
   const all = b.copies || [], shown = all, st = b.staged;
   return html`<div class="card col" style="gap:10px;padding-bottom:14px" data-set="copies"><div class="row"><div class="grow"><h4 class="cardname">Saved copies</h4><p class="xs m" style="margin-top:3px">A copy of all your data is saved every day and the newest ${b.keep} are kept.</p></div>
       <button class="btn sm" data-act="backup" title="Saves a copy of all your data now, as today's copy.">Save a copy now</button></div>
-    ${st ? html`<div class="s" style="background:var(--warn-soft);padding:10px 12px;border-radius:8px"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
+    ${st ? html`<div class="s" style="background:var(--warn-soft);padding:10px 12px;border-radius:var(--r-m)"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
         <div class="row wrap" style="margin-top:8px;gap:8px">${b.can_restart ? html`<button class="btn sm p" data-act="restart" data-confirm="Restart Job Hunt now? It stops for a few seconds, puts the copy back and comes back by itself.">Restart Job Hunt now</button>` : html`<span class="xs"><b>Stop Job Hunt</b> with the button above, then start it again from the Start menu.</span>`}<button class="btn sm" data-act="cancelrestore" title="Forgets the copy that was waiting. Your data stays as it is.">Don't put it back</button></div></div>` : ''}
     ${all.length ? html`<table class="tbl" style="margin:0 -6px;width:calc(100% + 12px)"><thead><tr><th>Saved</th><th>What</th><th>Size</th><th></th></tr></thead><tbody>
       ${shown.map(c => html`<tr><td class="s" style="white-space:nowrap" title="${exact(c.at)}"><b>${new Date(c.at * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> <span class="m">${new Date(c.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td><td class="s m" title="${c.name}">${c.what || (c.before ? 'Before a restore' : 'Daily copy')}</td><td class="s m" style="white-space:nowrap">${bytes(c.size)}</td>
@@ -670,8 +670,8 @@ function copies(b, route, pick) {
     <div class="hr"></div>
     <div class="col" style="gap:6px" data-set="cloud"><h4>On another computer, or safe if this one breaks</h4>
       <p class="xs m">Keep the copies inside a cloud drive's folder and the drive's own program carries them off this computer. On the other computer, install Job Hunt and keep its copies in the same folder: when it starts, it offers to carry on where you left off. A spreadsheet of your applications is kept there too, up to date. Use Job Hunt on one computer at a time: nothing is merged.</p>
-      ${b.other ? html`<div style="background:var(--accent-soft);padding:10px 12px;border-radius:8px">${carryOn(b.other)}</div>` : ''}
-      ${handed ? html`<div class="s" style="background:var(--good-soft, var(--accent-soft));padding:10px 12px;border-radius:8px"><b>Handed over at ${when(handed.at)}.</b> A fresh copy is in ${handed.dir}. Stop Job Hunt here, then open it on the other computer and choose Continue. Give the drive a minute to carry the copy across.
+      ${b.other ? html`<div style="background:var(--accent-soft);padding:10px 12px;border-radius:var(--r-m)">${carryOn(b.other)}</div>` : ''}
+      ${handed ? html`<div class="s" style="background:var(--good-soft, var(--accent-soft));padding:10px 12px;border-radius:var(--r-m)"><b>Handed over at ${when(handed.at)}.</b> A fresh copy is in ${handed.dir}. Stop Job Hunt here, then open it on the other computer and choose Continue. Give the drive a minute to carry the copy across.
         <div class="row" style="margin-top:8px"><button class="btn sm" data-act="quit" data-confirm="Stop Job Hunt on this computer?">Stop Job Hunt here</button></div></div>`
         : b.custom ? html`<div class="row wrap" style="gap:8px"><button class="btn sm" data-act="handover" data-busy="Saving…" title="Saves a fresh copy in the copies folder now, for the other computer to carry on from.">Hand over to the other computer</button><span class="xs m grow">This computer is ${b.computer}.</span></div>` : ''}
       ${(b.cloud || []).length ? html`<div class="row wrap">${b.cloud.map(c => c.used ? html`<span class="chip good" title="${c.dir}">Copies are kept in ${c.name}</span>` : html`<button class="btn sm" data-act="cloudcopies" data-dir="${c.dir}" title="Makes the folder ${c.dir} and keeps the copies there, refreshed every three hours.">Keep copies in ${c.name}</button>`)}</div>`
@@ -703,12 +703,12 @@ function computerRows(d, route) {
   const theme = (THEMES.find(x => x[0] === (st.theme || 'light')) || THEMES[0])[1];
   const notes = h => h.text.split('\n').filter(l => l.trim()).map(l => html`<li>${l.replace(/^[-*]\s+/, '').replace(/\*\*/g, '')}</li>`);
   const version = html`<div class="col" style="gap:10px" data-set="version">
-      ${d.update ? html`<div class="s" style="background:var(--accent-soft);padding:9px 11px;border-radius:8px"><div class="row"><b class="grow">Version ${d.update.version} is ready.</b>${st.can_install ? html`<button class="btn sm p" data-update title="Downloads it, checks it is the file that was published, installs it and starts Job Hunt again. About a minute. Your data stays.">Install now</button>` : html`<a class="btn sm p" href="${d.update.url}">Download the installer</a>`}</div>
+      ${d.update ? html`<div class="s" style="background:var(--accent-soft);padding:9px 11px;border-radius:var(--r-m)"><div class="row"><b class="grow">Version ${d.update.version} is ready.</b>${st.can_install ? html`<button class="btn sm p" data-update title="Downloads it, checks it is the file that was published, installs it and starts Job Hunt again. About a minute. Your data stays.">Install now</button>` : html`<a class="btn sm p" href="${d.update.url}">Download the installer</a>`}</div>
         ${st.can_install ? '' : html`<p class="xs m" style="margin-top:4px">This copy wasn't put here by the installer, so it can't replace itself. Run the installer; your data stays.</p>`}
         ${d.update.notes ? html`<details style="margin-top:6px"><summary class="xs">What changes</summary><div class="news xs" style="margin-top:4px"><ul style="margin:0 0 0 18px;display:grid;gap:5px">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
         : html`<p class="s m">Job Hunt ${d.version} is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
       <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
-  const data = html`<div class="col" style="gap:10px" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:7px;word-break:break-all">${d.dir}</code>
+  const data = html`<div class="col" style="gap:10px" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:var(--r-s);word-break:break-all">${d.dir}</code>
       <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div></div>`;
   const stop = html`<div class="col" style="gap:10px" data-set="stop"><p class="s m">Job Hunt keeps searching while its window is closed. Stopping it stops the searching too, until you start it again from the Start menu.</p>
       <div class="row"><button class="btn sm danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>`;
@@ -738,7 +738,7 @@ function debugging(d) {
   return html`<div class="grid2" style="align-items:start"><div class="col" style="gap:14px">
     ${d.debug ? html`<div class="card col" style="gap:8px" data-set="debug"><div class="row"><h4 class="grow">Debugging</h4><button class="btn sm p" data-act="copydebug" title="Copies the report below so you can paste it when reporting a problem. It leaves out your name, e-mail addresses and keys.">Copy debug details</button><a class="btn sm" href="/api/debug/report" download title="Saves a longer report (the newest 4,000 lines) as a text file.">Save as a file</a><button class="btn sm" data-act="openfolder" data-what="data" title="Opens the folder that holds your data and debug.log.">Open the folder</button></div>
       <p class="xs m">Job Hunt writes down everything it does: each search and page it fetches, each call to Claude, each background job, each error in the program or in a page. Your name, e-mail addresses and keys are left out. The file is debug.log in your data folder.</p>
-      <pre class="xs" style="margin:0;background:var(--s2);border-radius:8px;padding:9px 10px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;line-height:1.45">${d.debug.report.split('\n').slice(-45).join('\n')}</pre>
+      <pre class="xs" style="margin:0;background:var(--s2);border-radius:var(--r-m);padding:9px 10px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;line-height:1.45">${d.debug.report.split('\n').slice(-45).join('\n')}</pre>
       <p class="xs m">The newest 45 lines. Copy or save for the rest.</p></div>` : ''}
     ${d.problems?.length ? html`<div class="card"><h4>Recent problems</h4><div class="col s" style="margin-top:10px;gap:8px">${d.problems.map(a => html`<div class="row top-al" style="gap:10px"><span class="xs m" style="width:70px;flex:none">${rel(a.at)}</span><span>${a.text}</span></div>`)}</div></div>` : ''}
   </div><div class="col" style="gap:14px">
@@ -904,7 +904,7 @@ export default {
       const r = await post('phoneaccess/code', { kind: d.kind });
       const box = document.getElementById('phonecode');
       box.innerHTML = '';
-      const img = new Image(220, 220); img.alt = 'A code for your phone\'s camera'; img.src = 'data:image/svg+xml;base64,' + btoa(r.qr); img.style.cssText = 'border-radius:10px;border:1px solid var(--line);background:#fff';
+      const img = new Image(220, 220); img.alt = 'A code for your phone\'s camera'; img.src = 'data:image/svg+xml;base64,' + btoa(r.qr); img.style.cssText = 'border-radius:var(--r-m);border:1px solid var(--line);background:#fff';
       const p = document.createElement('p'); p.className = 'xs m'; p.style.marginTop = '6px';
       p.textContent = `Point your phone's camera at this and open the link it shows. It works once, for the next ${r.minutes} minutes. Afterwards the phone opens Job Hunt at ${r.address}`;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.style.marginTop = '6px'; b.textContent = 'Copy the link instead';
