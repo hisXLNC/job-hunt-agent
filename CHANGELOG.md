@@ -2,6 +2,19 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.42
+
+- **Job Hunt on a wide phone screen** (a phone unfolded, a tablet): the page's name, the button that
+  loads again and the five tabs keep to the same column as the cards. They were at the far edges of the
+  screen, away from everything else.
+- **A phone page left open brings itself up to date.** A tab left open on the phone went on showing the
+  pages of the Job Hunt that was running when it was opened, even after the computer had taken a newer
+  one. Coming back to the tab, or pressing the button that loads again, now fetches the newer pages,
+  unless something typed isn't saved yet. This starts with this version: a tab opened before it needs
+  one reload by hand.
+
+Checked at 320, 390, 700 and 1000 wide in a desktop browser, light and dark; not on a real phone.
+
 ## 26.12.41
 
 - **The inbox and Google Calendar you set up in the old Job Hunt come over.** Job Hunt looks in the old

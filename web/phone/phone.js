@@ -371,8 +371,15 @@ async function show() {
   } finally { againButton.classList.remove('busy'); }
 }
 addEventListener('hashchange', show);
-againButton.addEventListener('click', show);
 // Coming back to the page draws it again, unless something typed isn't saved.
 const typed = () => [...document.querySelectorAll('textarea, input')].some(x => x.value !== x.defaultValue);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !typed()) show(); });
+// A page left open while the computer took a newer Job Hunt is that older Job Hunt's page. Asked to load
+// again, or come back to, it fetches itself afresh, so the phone shows what the computer now has.
+async function again() {
+  const now = me && await get('phone/me').catch(() => null);
+  if (now && now.version !== me.version && !typed()) return location.reload();
+  show();
+}
+againButton.addEventListener('click', again);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !typed()) again(); });
 show();

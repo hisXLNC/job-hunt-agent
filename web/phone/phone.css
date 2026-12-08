@@ -2,7 +2,10 @@
    name from tokens.css, and the typeface is the one that travels with the program. Light or dark follows
    the phone. Reading text and anything typed in is 16px, so the phone never zooms a field; anything
    pressed is at least a thumb high. */
-:root{--bar:calc(var(--h-touch) + var(--sp-3));--tabs:calc(var(--h-touch) + var(--sp-4))}
+:root{--bar:calc(var(--h-touch) + var(--sp-3));--tabs:calc(var(--h-touch) + var(--sp-4));
+  /* The page is one column. On a wide screen (a phone unfolded, a tablet) what runs along the top and the
+     bottom keeps to that column too, so the name stands over the cards and the tabs under them. */
+  --page:640px;--beside:max(0px, calc((100% - var(--page)) / 2))}
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
 body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:var(--t-l);line-height:1.4;-webkit-font-smoothing:antialiased;
@@ -13,10 +16,10 @@ button,input,textarea{font:inherit;color:inherit}
 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* Along the top: where you are, the way back on a page about one thing, and loading again. */
-header{position:fixed;top:0;left:0;right:0;z-index:5;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--sp-2) 0 var(--sp-6);
+header{position:fixed;top:0;left:0;right:0;z-index:5;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) calc(var(--beside) + var(--sp-2)) 0 calc(var(--beside) + var(--sp-6));
   display:flex;align-items:center;gap:var(--sp-1);background:var(--surface);border-bottom:1px solid var(--line2)}
 header h1{flex:1;min-width:0;font-size:var(--t-xl);font-weight:650;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header.one{padding-left:var(--sp-2)}
+header.one{padding-left:calc(var(--beside) + var(--sp-2))}
 header.one h1{font-size:var(--t-l);font-weight:600;letter-spacing:-.01em}
 .back{flex:none;display:flex;align-items:center;height:var(--h-touch);padding:0 var(--sp-4) 0 var(--sp-1);border-radius:var(--r-l);color:var(--accent);font-weight:500;text-decoration:none}
 .back:active,header button:active{background:var(--s2)}
@@ -26,14 +29,14 @@ header button.busy svg{animation:turn .7s linear infinite}
 @media(prefers-reduced-motion:reduce){header button.busy svg{animation:none}}
 
 /* Along the bottom: the five places. */
-nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line2);padding:0 var(--sp-1) env(safe-area-inset-bottom)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line2);padding:0 calc(var(--beside) + var(--sp-1)) env(safe-area-inset-bottom)}
 nav a{flex:1;min-width:0;height:var(--tabs);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-0);position:relative;
   color:var(--muted);text-decoration:none;font-size:var(--t-xs);font-weight:500}
 nav a.on{color:var(--accent);font-weight:600}
 nav a b{position:absolute;top:var(--sp-2);left:calc(50% + var(--sp-1));min-width:var(--sp-6);height:var(--sp-6);padding:0 var(--sp-1);border-radius:var(--r-pill);
   background:var(--hot-solid);color:var(--on-solid);font-size:var(--t-2xs);font-weight:600;line-height:var(--sp-6);text-align:center}
 
-main{max-width:640px;margin:0 auto;padding:var(--sp-5) var(--sp-5) var(--sp-7);display:flex;flex-direction:column;gap:var(--sp-5)}
+main{max-width:var(--page);margin:0 auto;padding:var(--sp-5) var(--sp-5) var(--sp-7);display:flex;flex-direction:column;gap:var(--sp-5)}
 
 /* A block, and a block that is a list of things to open. */
 .card{display:block;background:var(--surface);border:1px solid var(--edge);border-radius:var(--r-l);box-shadow:var(--sh-1);padding:var(--sp-5);color:inherit;text-decoration:none}
