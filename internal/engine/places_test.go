@@ -237,7 +237,7 @@ func TestOtherPlacesAreSearched(t *testing.T) {
 			resting = p
 		}
 	}
-	if !strings.Contains(resting.Note, "slow down") || resting.RestUntil <= e.Now().Unix() {
+	if !strings.Contains(resting.Note, "slow down") || resting.RestUntil <= e.Now().Unix() || !resting.RestAsked {
 		t.Fatalf("the rest is not shown: %+v", resting)
 	}
 	e.Search(ctx, "full")

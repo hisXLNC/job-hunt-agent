@@ -139,10 +139,13 @@ type SourceState struct {
 	Error     string `json:"error,omitempty"`      // why it did not answer, since
 	ErrorAt   int64  `json:"error_at,omitempty"`   //
 	RestUntil int64  `json:"rest_until,omitempty"` // left alone until then
-	Day       string `json:"day,omitempty"`        // the day Used counts
-	Used      int    `json:"used,omitempty"`       // requests made that day
-	FastAt    int64  `json:"fast_at,omitempty"`    // the last quick check that asked it
-	Turn      int    `json:"turn,omitempty"`       // which title is next, when not all fit in a day
+	// Asked: the rest is the source's own doing (it has no requests left for
+	// now), not a fault to mend such as a refused key or a country turned away.
+	Asked  bool   `json:"asked,omitempty"`
+	Day    string `json:"day,omitempty"`     // the day Used counts
+	Used   int    `json:"used,omitempty"`    // requests made that day
+	FastAt int64  `json:"fast_at,omitempty"` // the last quick check that asked it
+	Turn   int    `json:"turn,omitempty"`    // which title is next, when not all fit in a day
 }
 
 func (e *Engine) sourceStates() map[string]SourceState {
@@ -488,7 +491,7 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 		if errors.Is(err, sources.ErrOutOfRequests) {
 			e.setSourceState(id, func(s *SourceState) {
 				s.Used++
-				s.Error, s.ErrorAt, s.RestUntil = why, now, now+int64(rest/time.Second)
+				s.Error, s.ErrorAt, s.RestUntil, s.Asked = why, now, now+int64(rest/time.Second), true
 			})
 			e.S.Changed("connections", "runs")
 			return 0, err
@@ -565,6 +568,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 		}
 		seen, added, answered, misses, used := 0, 0, false, 0, 0
 		why, rest := "", time.Duration(0)
+		asked := false
 		for i := 0; i < n && ctx.Err() == nil; i++ {
 			if i > 0 && slow {
 				select {
@@ -590,6 +594,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 					break
 				}
 				why, rest = keyedPlain(id, err)
+				asked = errors.Is(err, sources.ErrOutOfRequests)
 				if e.throughByItself(id, err) {
 					// Refused by country, and there is a VPN: the next titles go through it.
 					why, rest = "", 0
@@ -625,7 +630,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 			if why != "" {
 				s.Error, s.ErrorAt = why, now.Unix()
 				if rest > 0 {
-					s.RestUntil = now.Add(rest).Unix()
+					s.RestUntil, s.Asked = now.Add(rest).Unix(), asked
 				}
 			} else if answered {
 				s.Error, s.ErrorAt, s.RestUntil = "", 0, 0
@@ -832,7 +837,10 @@ func (e *Engine) Sources() []SourceRow {
 		} else {
 			fromRun(&r, id)
 			if rest, ok := ps.Rest[id]; ok && rest.Until > now {
-				r.State, r.Note, r.Until = "problem", rest.Note, rest.Until
+				r.State, r.Note = "problem", rest.Note
+				if rest.Asked {
+					r.Until = rest.Until
+				}
 			}
 			if st := e.searchState(); id == "linkedin" && st.LinkedInUntil > now {
 				r.State, r.Note, r.Until = "problem", firstOf(st.LinkedInNote, "LinkedIn is resting"), st.LinkedInUntil
@@ -867,7 +875,7 @@ func (e *Engine) Sources() []SourceRow {
 	states := e.sourceStates()
 	for _, m := range e.MoreSources() {
 		r := SourceRow{ID: m.ID, Name: m.Name, State: m.State, Note: m.Note, At: m.At, Seen: m.Seen, New: m.New}
-		if st := states[m.ID]; m.State == "problem" && st.RestUntil > now {
+		if st := states[m.ID]; m.State == "problem" && st.Asked && st.RestUntil > now {
 			r.Until = st.RestUntil
 		}
 		if m.ID != srcAlerts && m.ID != srcIndeed {

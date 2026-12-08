@@ -52,9 +52,10 @@ Each employer's page has its careers page address, which you can correct.</div>`
 // One recruiter or job site, under "Recruiters and job sites", with its own numbers
 // from the last full search.
 function siteRow(x, sw, route, none) {
-  const [tone, word] = !x.on ? SRC_STATE.off : x.note ? ['warn', 'Problem'] : x.at ? (x.seen ? SRC_STATE.working : ['', 'Nothing new']) : SRC_STATE.waiting;
+  const rests = x.on && x.rest_asked && x.rest_until * 1000 > Date.now();
+  const [tone, word] = !x.on ? SRC_STATE.off : rests ? ['', `Resting until ${clock(x.rest_until)}`] : x.note ? ['warn', 'Problem'] : x.at ? (x.seen ? SRC_STATE.working : ['', 'Nothing new']) : SRC_STATE.waiting;
   return html`<tr class="sub"><td>${sw(x)}</td>
-    <td class="s" style="padding-left:22px"><b>${x.name}</b> <span class="m">· ${x.kind}</span>${x.note ? html`<div class="xs" style="margin-top:2px;color:var(--warn)">${x.note}</div>` : ''}</td>
+    <td class="s" style="padding-left:22px"><b>${x.name}</b> <span class="m">· ${x.kind}</span>${x.note ? html`<div class="xs" style="margin-top:2px;color:var(--${rests ? 'muted' : 'warn'})">${x.note}</div>` : ''}</td>
     <td><span class="chip ${tone}">${word}</span></td><td class="s" style="white-space:nowrap">${x.at ? ago(x.at) : none}</td>
     <td class="s" style="white-space:nowrap">${x.at ? html`<b>${x.seen}</b> <span class="m">· ${x.new} new</span>` : none}</td>
     <td style="text-align:right;white-space:nowrap">${x.at ? html`<a class="btn sm ghost" href="${with_(route, { src: 'sites', place: x.name, show: '' })}" title="Every posting ${x.name} gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${x.mine ? html`<button class="btn sm ghost" data-act="placeoff" data-id="${x.id}" data-confirm="Stop watching ${x.name}? Roles already found there stay.">Remove</button>` : ''}</td></tr>`;

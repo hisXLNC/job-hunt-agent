@@ -47,7 +47,13 @@ func (s PlaceSite) site() sources.Site {
 type PlaceRest struct {
 	Until int64  `json:"until"`
 	Note  string `json:"note"`
+	// Asked: the place itself asked for the pause (slow down). The other
+	// rests are faults: changed pages, a moved address, a browser it needs.
+	Asked bool `json:"asked,omitempty"`
 }
+
+// askedSlowDown is what a place that asked for a pause is said to have done.
+const askedSlowDown = "asked Job Hunt to slow down"
 
 type placeSet struct {
 	Off   []string             `json:"off"` // title searches switched off
@@ -219,7 +225,8 @@ type Place struct {
 	Mine      bool   `json:"mine"` // added by the person: can be removed
 	Note      string `json:"note,omitempty"`
 	RestUntil int64  `json:"rest_until,omitempty"`
-	Seen      int    `json:"seen"` // postings in the last full search
+	RestAsked bool   `json:"rest_asked,omitempty"` // it asked for the pause itself; not a fault
+	Seen      int    `json:"seen"`                 // postings in the last full search
 	New       int    `json:"new"`
 	At        int64  `json:"at,omitempty"` // when that search asked it; 0 if it wasn't asked
 }
@@ -250,7 +257,7 @@ func (e *Engine) Places() PlacesView {
 	}
 	rest := func(pl *Place) {
 		if r, ok := ps.Rest[pl.ID]; ok && (r.Until > now || r.Until == 0) {
-			pl.Note, pl.RestUntil = r.Note, r.Until
+			pl.Note, pl.RestUntil, pl.RestAsked = r.Note, r.Until, r.Asked
 		}
 	}
 	view := PlacesView{Browser: e.Src.Render != nil}
@@ -259,7 +266,7 @@ func (e *Engine) Places() PlacesView {
 		rest(&pl)
 		if id == "linkedin" {
 			if st := e.searchState(); st.LinkedInUntil > now {
-				pl.Note, pl.RestUntil = st.LinkedInNote, st.LinkedInUntil
+				pl.Note, pl.RestUntil, pl.RestAsked = st.LinkedInNote, st.LinkedInUntil, true
 			}
 		}
 		view.Places = append(view.Places, pl)
@@ -467,7 +474,7 @@ func restFor(err error, haveBrowser bool) (time.Duration, string) {
 		return 24 * time.Hour, "is not an address on the public internet"
 	case errors.As(err, &he) && (he.Status == 429 || he.Status == 403 || he.Status == 503 || he.Status == 999):
 		// As long as the site asked for, when it said; never less than 3 hours.
-		return max(3*time.Hour, he.Wait.Round(time.Hour)), "asked Job Hunt to slow down"
+		return max(3*time.Hour, he.Wait.Round(time.Hour)), askedSlowDown
 	case errors.As(err, &he) && he.Status == 404:
 		return 24 * time.Hour, "has moved its search page"
 	}
@@ -541,7 +548,7 @@ func (e *Engine) searchPlaces(ctx context.Context, p store.Profile, within time.
 			misses[id]++
 			return misses[id] >= 2 // not answering at all: no point asking for every title
 		}
-		ps.Rest[id] = PlaceRest{Until: now.Add(d).Unix(), Note: name + " " + why}
+		ps.Rest[id] = PlaceRest{Until: now.Add(d).Unix(), Note: name + " " + why, Asked: why == askedSlowDown}
 		problem(name + " " + why)
 		stats.missed(kind, name+" "+why)
 		return true

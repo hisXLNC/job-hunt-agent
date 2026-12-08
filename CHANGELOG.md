@@ -13,8 +13,9 @@ The newest version is first. The release build publishes the top section as the 
 - **The steps on a role read 1 to 5 in one line.** A finished step turns green and keeps its
   number. Step 4 opens the employer's site and step 5 is the "I applied" button; they were only
   labels. Posting and History sit apart at the end as look-ups.
-- **Sources tells resting from broken.** A source that asked Job Hunt to slow down shows "Resting
-  until" with the time, in grey, and has no button to try it early. The top of the page is one line
+- **Sources tells resting from broken.** A source that asked Job Hunt to slow down, or has no
+  requests left for now, shows "Resting until" with the time, in grey, and has no button to try it
+  early. A refused key, changed pages or a country turned away still say "Not working". The top of the page is one line
   of short labels (paused, how many are not working, how many are resting), and the row buttons
   are plain: "Show the 5" and "Try again". The Sources tab counts only what is not working.
 - **Settings, This computer: one choice to a row.** Start with Windows, Windows notifications,

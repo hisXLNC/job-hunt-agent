@@ -434,7 +434,7 @@ function steps(d, tab) {
   const tabBtn = ([k, name, sub, done], i) => html`<button class="${k === tab ? 'on' : ''} ${done === null ? 'look' : ''}" role="tab" aria-selected="${k === tab ? 'true' : 'false'}" data-act="tab" data-tab="${k}">${done === null ? '' : mark(done, i === next, i + 1)}${label(name, sub)}</button>`;
   // Steps 4 and 5 are the person's own: 4 opens the employer's site, 5 is the "I applied" button. Job Hunt submits nothing.
   const fill = mark(applied, !applied && next < 0, 4), fillSub = applied ? '' : 'you press Submit';
-  const todo = r.closed ? '' : html`${arr}${url ? html`<a class="st" href="${url}" target="_blank" rel="noopener noreferrer" title="${FILL_TIP}">${fill}${label('Open and fill', fillSub)}</a>` : html`<span class="st">${fill}${label('Open and fill', fillSub)}</span>`}
+  const todo = r.closed ? '' : html`${arr}${url ? html`<a class="st" href="${url}" target="_blank" rel="noopener noreferrer" title="${r.stage === 'ready' ? FILL_TIP : 'Opens the posting in your browser. You press Submit.'}">${fill}${label('Open and fill', fillSub)}</a>` : html`<span class="st">${fill}${label('Open and fill', fillSub)}</span>`}
     ${arr}${applied ? html`<span class="st">${mark(true, false, 5)}${label('I applied', r.applied_at ? rel(r.applied_at) : '')}</span>` : html`<button class="st" data-act="applied" title="Press this once you have sent it yourself.">${mark(false, false, 5)}${label('I applied', '')}</button>`}`;
   return html`<div class="steps" role="tablist" aria-label="The parts of this role">${steps5.map((s, i) => html`${i ? arr : ''}${tabBtn(s, i)}`)}${todo}
     <span class="grow"></span><span class="sep" aria-hidden="true"></span>${looks.map(s => tabBtn(s, -1))}</div>`;

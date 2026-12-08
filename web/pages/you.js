@@ -58,7 +58,7 @@ const SETTINGS = [
   ['search', 'tidy', '', 'Employee ratings, setting aside old roles, budget mode', 'rating ratings stars glassdoor reviews employees skip below old roles clear tidy 30 60 90 days budget night cheap batch'],
   ['search', 'schedule', '', 'When Job Hunt searches', 'schedule search times when how often quick check full search hours frequency'],
   ['connections', 'panel', '', 'Browser side panel', 'side panel extension browser chrome edge fill forms pair connect'],
-  ['computer', 'theme', '', 'Light or dark', 'dark light theme colour color night mode appearance look match windows'],
+  ['computer', 'theme', 'theme', 'Light or dark', 'dark light theme colour color night mode appearance look match windows'],
   ['computer', 'theme', '', 'Menu: light or dark', 'menu sidebar side bar light dark colour look'],
   ['computer', 'theme', '', 'Lists: roomy or compact', 'compact dense density rows tight roomy spacing more rows list'],
   ['computer', 'theme', '', 'Blocks: boxes or an open page', 'boxes cards open page white flat lines look'],
@@ -728,7 +728,7 @@ function computerRows(d, route) {
   ].filter(Boolean);
   const out = Object.fromEntries(rows.map(r => [r[0], r]));
   out.auto = { plain: true, set: 'version', name: 'Install new versions by itself', sum: 'Job Hunt looks every few hours, installs when it isn\'t in the middle of something, and tells you what changed.', control: flip('autoupdate', 'auto_update', !!st.auto_update, 'Install new versions by itself') };
-  out.light = { plain: true, set: 'theme', name: 'Light or dark', sum: 'Fit colours mean the same in both: green from 80, amber from 60, red below.', control: html`<div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${(st.theme || 'light') === k ? 'on' : ''}" aria-pressed="${(st.theme || 'light') === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>` };
+  out.light = { plain: true, set: 'theme', name: 'Light or dark', sum: 'Fit colours mean the same in both: green from 80, amber from 60, red below.', control: html`<div class="seg" role="group" aria-label="Light or dark" name="theme">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${(st.theme || 'light') === k ? 'on' : ''}" aria-pressed="${(st.theme || 'light') === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>` };
   return out;
 }
 
@@ -784,8 +784,8 @@ export default {
     const hit = SETTINGS.find(x => x.id === route.q.hl);
     const cards = hit ? [...root.querySelectorAll(`[data-set="${hit.set}"]`)] : [];
     if (!cards.length) return;
-    const named = hit.field && cards.map(c => c.querySelector(`[name="${hit.field}"]`)).find(Boolean);
-    const el = named?.closest('label, .setrow') || cards[0];
+    const named = hit.field ? cards.map(c => c.querySelector(`[name="${hit.field}"]`)).find(Boolean) : null;
+    const el = named?.closest('label, .setrow') || cards.find(c => !c.classList.contains('setrow')) || cards[0];
     root.querySelectorAll('.hl').forEach(x => x.classList.remove('hl'));
     el.classList.add('hl');
     el.scrollIntoView({ block: 'center' });
