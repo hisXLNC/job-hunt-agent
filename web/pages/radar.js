@@ -14,16 +14,20 @@ function run(r) {
 const SRC_STATE = { problem: ['crit', 'Not working'], working: ['good', 'Working'], waiting: ['blue', 'Not run yet'], off: ['', 'Off'], none: ['', 'Not set up'] };
 const ORDER = { problem: 0, working: 2, waiting: 3, off: 4, none: 5 };
 const bad = s => s.state === 'problem' || !!s.failed?.length;
+// A source that asked to be left alone is resting, not broken: it says when it comes back, and has no
+// "try" button, because trying early is what gets Job Hunt turned away.
+const resting = s => !s.failed?.length && s.until * 1000 > Date.now();
+const broken = s => bad(s) && !resting(s);
 function sourcesCard(list, pv, route) {
   if (!list?.length) return '';
   const none = html`<span class="m">–</span>`;
   const place = id => (pv?.places || []).find(p => p.id === id);
   const sites = (pv?.places || []).filter(p => p.kind !== 'Search');
-  const rows = [...list].sort((a, b) => (bad(a) ? 0 : ORDER[a.state] ?? 6) - (bad(b) ? 0 : ORDER[b.state] ?? 6));
+  const rank = s => (broken(s) ? 0 : resting(s) ? 1 : ORDER[s.state] ?? 6), rows = [...list].sort((a, b) => rank(a) - rank(b));
   const sw = p => p ? html`<button class="switch ${p.on ? 'on' : ''}" role="switch" aria-checked="${p.on ? 'true' : 'false'}" aria-label="Search ${p.name}" data-act="placeon" data-id="${p.id}" data-to="${p.on ? '' : '1'}"></button>` : '';
   const act = s => html`${s.at && s.id !== 'alerts' ? html`<a class="btn sm ghost" href="${with_(route, { src: s.id, show: '' })}" title="Every posting it gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${s.setup ? html`<a class="btn sm" href="${s.setup}">Set it up</a>`
-    : s.failed?.length ? html`<button class="btn sm p" data-act="showfailed" data-id="${s.id}">Fix the ${s.failed.length}</button>`
-    : s.state === 'problem' ? html`<button class="btn sm p" data-act="search" data-kind="fast" title="Asks again now, with a quick check.">Try now</button>` : ''}`;
+    : s.failed?.length ? html`<button class="btn sm" data-act="showfailed" data-id="${s.id}" title="Shows what each one answered.">Show the ${s.failed.length}</button>`
+    : broken(s) ? html`<button class="btn sm" data-act="search" data-kind="fast" title="Asks again now, with a quick check.">Try again</button>` : ''}`;
   const adding = route.q.add === '1';
   return html`<div class="card" style="padding:0" id="sources">
     <div class="row wrap" style="padding:12px 16px;gap:8px"><span class="grow s m">Every place Job Hunt looks, worst first. A switch turns one off.</span>
@@ -31,13 +35,13 @@ function sourcesCard(list, pv, route) {
       ${pv?.suggested?.length ? html`<a class="btn sm ghost" href="${with_(route, { add: '1' })}">${pv.suggested.length} suggested</a>` : ''}</div>
     ${adding ? addSite(pv) : ''}
     <table class="tbl"><thead><tr><th style="width:52px"></th><th>Source</th><th>State</th><th>Last looked</th><th>Postings then</th><th></th></tr></thead>
-    <tbody>${rows.map(s => { const [tone, word] = bad(s) ? SRC_STATE.problem : SRC_STATE[s.state] || SRC_STATE.none, p = place(s.id); return html`<tr>
+    <tbody>${rows.map(s => { const [tone, word] = resting(s) ? ['', `Resting until ${clock(s.until)}`] : bad(s) ? SRC_STATE.problem : SRC_STATE[s.state] || SRC_STATE.none, p = place(s.id); return html`<tr>
       <td>${sw(p)}</td>
       <td class="s"><b>${s.name}</b>${s.what ? html` <span class="m">· ${s.what}</span>` : ''}
         ${s.failed?.length ? html`<div class="xs" style="margin-top:2px;color:var(--crit)">${s.failed.length} didn't answer: ${s.failed.map(f => f.split(': ')[0]).join(', ')}</div>
           <div class="xs m pre" id="failed-${s.id}" hidden style="margin-top:4px">${s.failed.join('\n')}
 Each employer's page has its careers page address, which you can correct.</div>`
-          : s.note ? html`<div class="xs" style="margin-top:2px;color:var(--${s.state === 'problem' ? 'crit' : 'muted'})">${s.note}</div>` : ''}
+          : s.note ? html`<div class="xs" style="margin-top:2px;color:var(--${broken(s) ? 'crit' : 'muted'})">${s.note}</div>` : ''}
         ${s.id === 'sites' && sites.length ? html`<div class="xs m" style="margin-top:2px">${sites.length} ${sites.length === 1 ? 'site' : 'sites'}, each below</div>` : ''}</td>
       <td><span class="chip ${tone}">${word}</span></td><td class="s" style="white-space:nowrap">${s.at ? ago(s.at) : none}</td>
       <td class="s" style="white-space:nowrap">${s.at ? html`<b>${s.seen}</b> <span class="m">· ${s.new} new</span>` : none}</td>
@@ -77,11 +81,16 @@ function addSite(pv) {
       <input type="text" name="url" placeholder="https://example.com/jobs?q={title}" required></label><button class="btn sm p">Watch this site</button></form>
     ${pv?.suggested?.length ? html`<div class="eb" style="margin-top:14px">Suggested for you</div><div class="col" style="margin-top:6px;gap:8px">${pv.suggested.map(p => html`<div class="row top-al" style="gap:10px"><div class="grow"><div class="s"><b>${p.name}</b> <span class="m">· ${p.kind}</span></div><div class="xs m">${p.about}</div></div><button class="btn sm" data-act="addknown" data-id="${p.id}" data-busy="Trying it…">Add</button></div>`)}</div>` : ''}</div>`;
 }
-// One line on how the sources are doing, with a way to the list.
-function health(list) {
+// How the sources are doing, as one line of short labels: paused, how many are not working, how many
+// are resting and until when. Each label leads to the list.
+function health(list, st) {
   if (!list?.length) return '';
-  const bad = list.filter(s => s.state === 'problem' || s.failed?.length), ok = list.filter(s => s.state === 'working').length;
-  return html`<div>${bad.length ? html`<b style="color:var(--crit)">${bad.length === 1 ? `${bad[0].name} isn't working` : `${bad.length} sources aren't working`}.</b> ` : ok ? html`<span style="color:var(--good)">Every source answered last time.</span> ` : ''}<a class="s" href="#/radar?tab=sources">${bad.length ? 'See them' : 'See where Job Hunt looks'}</a></div>`;
+  const bad_ = list.filter(broken), rest = list.filter(resting), ok = list.filter(s => s.state === 'working').length;
+  const to = '#/radar?tab=sources', first = rest.length ? Math.min(...rest.map(s => s.until)) : 0;
+  return html`<div class="row wrap" style="gap:6px">${st?.paused ? html`<span class="chip warn">Searching is paused${st.paused_until ? html` until ${dayName(st.paused_until)}` : ''}</span>` : ''}
+    ${bad_.length ? html`<a class="chip crit" href="${to}" title="${bad_.map(s => s.name).join(', ')}">${bad_.length === 1 ? `${bad_[0].name} is not working` : `${bad_.length} not working`}</a>` : ''}
+    ${rest.length ? html`<a class="chip" href="${to}" title="${rest.map(s => s.name).join(', ')}. Each asked to be left alone for a while, and is tried again by itself.">${rest.length === 1 ? rest[0].name : rest.length} resting until ${clock(first)}</a>` : ''}
+    ${!bad_.length && !rest.length && ok ? html`<a class="chip good" href="${to}">Every source answered last time</a>` : ''}</div>`;
 }
 // Fresh roles with the same at-a-glance columns as Today: where, pay, fit, age, applicants and what is worth knowing.
 const WHERE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
@@ -98,7 +107,7 @@ function freshTable(list) {
       <td title="${exact(at)}"><span style="${age < 86400 ? 'color:var(--hot);font-weight:600' : ''}">${short(at)}</span></td>
       ${f.seen ? html`<td>${r.applicants >= 0 ? html`<span style="${r.applicants < 10 ? 'color:var(--hot);font-weight:600' : ''}">${applicantsText(r.applicants)}</span>` : html`<span class="m" title="The posting doesn't say how many have applied.">—</span>`}</td>` : ''}
       ${f.tags ? html`<td class="tags">${(r.tags || []).map(x => html`<span class="chip ${x.tone || ''}">${x.text}</span>`)}</td>` : ''}
-      <td class="do"><div class="row" style="justify-content:flex-end"><a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="#/roles/${r.id}">${r.stage === 'ready' ? 'Review and apply' : 'Open'}</a></div></td></tr>`; })}</tbody></table>`;
+      <td class="do"><div class="row" style="justify-content:flex-end"><a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="#/roles/${r.id}">Review</a></div></td></tr>`; })}</tbody></table>`;
 }
 
 const TABS = [['fresh', 'Fresh now'], ['sources', 'Sources'], ['employers', 'Employers'], ['titles', 'Titles']];
@@ -116,15 +125,14 @@ export default {
   },
   view(d, route) {
     const st = d.status, c = d.comp, state = route.q.state || 'following', tab = TABS.some(([k]) => k === route.q.tab) ? route.q.tab : 'fresh';
-    const probs = (d.sources || []).filter(bad).length;
+    const probs = (d.sources || []).filter(broken).length;
     const titles = [...(d.titles.level || []).map(t => [t, 'level']), ...(d.titles.step_up || []).map(t => [t, 'step_up']), ...(d.titles.sideways || []).map(t => [t, 'sideways'])];
     return html`<div class="body">
       ${findTabs(tab, { fresh: d.fresh?.length, problems: probs, employers: c.following })}
       <div class="card row wrap" style="gap:18px">
         <div><div class="eb">Watching</div><div class="big">${st.sources}</div><div class="xs m">sources</div></div>
-        <div class="grow s ink2" style="min-width:300px">${health(d.sources)}
-          <div style="margin-top:3px">${st.paused ? html`<b style="color:var(--warn)">Searching is paused${st.paused_until ? html` until ${dayName(st.paused_until)}, then starts again by itself` : ''}.</b>` : html`Next quick check <b>${soon(st.next_fast)}</b> · next full search <b>${soon(st.next_full)}</b>`}${d.search.last_full ? html` · last full search ${rel(d.search.last_full)}` : ''}${d.unread ? html` · ${d.unread} new roles waiting to be read` : ''}</div>
-          ${d.search.linkedin_note ? html`<div style="color:var(--warn);margin-top:2px">${d.search.linkedin_note}</div>` : ''}</div>
+        <div class="grow s ink2" style="min-width:300px">${health(d.sources, st)}
+          <div style="margin-top:6px">${[st.paused ? (st.paused_until ? 'Starts again by itself' : '') : html`Next quick check <b>${soon(st.next_fast)}</b> · next full search <b>${soon(st.next_full)}</b>`, d.search.last_full ? html`${st.paused ? 'Last' : 'last'} full search ${rel(d.search.last_full)}` : '', d.unread ? `${d.unread} new roles waiting to be read` : ''].filter(Boolean).map((x, i) => html`${i ? ' · ' : ''}${x}`)}</div></div>
         <div class="row">${st.paused ? html`<button class="btn p" data-act="pause" data-paused="">Resume searching</button>` : ''}<button class="btn ${st.paused ? '' : 'p'}" data-act="search" data-kind="full" title="Searches every source now, whatever the schedule says.">Search now</button><button class="btn ghost" data-act="force" data-confirm="Search every source now, whatever the schedule says, looking back a week instead of to the last search? Then the roles the rules set aside lately are checked again with your rules as they are now; reading those that pass takes one request to Claude each. Roles → Set aside says how many first." title="Looks back a week instead of to the last search, then checks the roles the rules set aside lately against your rules as they are now.">Look back a week</button>${st.paused ? '' : html`<select class="mini" style="max-width:150px" aria-label="Pause searching" data-on="change" data-act="pausefor" title="Stops the searches Job Hunt runs by itself. Search now still works."><option value="">Pause…</option><option value="0">Until I turn it back on</option><option value="1">For a day</option><option value="3">For 3 days</option><option value="7">For a week</option><option value="14">For two weeks</option></select>`}</div>
       </div>
       ${d.budget?.run_at ? html`<div class="card row wrap" style="gap:10px"><span class="grow s"><b>Budget mode: ${d.budget.waiting} new posting${d.budget.waiting === 1 ? '' : 's'} wait to be read at ${clock(d.budget.run_at)}${d.budget.run_at - Date.now() / 1000 > 86400 ? ` on ${dayName(d.budget.run_at)}` : ''}.</b> <span class="m">A big batch is read at night, when it costs least.</span></span>

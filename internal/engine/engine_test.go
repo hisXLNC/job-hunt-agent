@@ -311,6 +311,16 @@ func TestLinkedInBackOff(t *testing.T) {
 	if st.LinkedInUntil <= time.Now().Unix() {
 		t.Fatal("LinkedIn said slow down and Job Hunt did not back off")
 	}
+	// The Sources list says it is resting and until when, so the page can
+	// tell a source that asked for a pause from one that is broken.
+	for _, r := range e.Sources() {
+		if r.ID == "linkedin" && r.Until != st.LinkedInUntil {
+			t.Fatalf("LinkedIn's row does not say until when it rests: %+v", r)
+		}
+		if r.ID != "linkedin" && r.Until != 0 {
+			t.Fatalf("%s is shown as resting, and is not", r.ID)
+		}
+	}
 }
 
 func TestSchedule(t *testing.T) {

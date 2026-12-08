@@ -1,4 +1,4 @@
-import { html, api, post, ago, when, tile, toast, copy, safeUrl, app, openAssistant, with_, fitColor, fitPair, employer, shortPay, payWidth, listSize, endless, picked, redraw, rel, exact, LATER, applicantsText } from '../app.js';
+import { html, api, post, ago, when, tile, toast, copy, safeUrl, app, openAssistant, with_, fitColor, fitPair, employer, shortPay, payWidth, listSize, endless, picked, redraw, rel, exact, LATER, applicantsText, OUT, FILL_TIP } from '../app.js';
 
 // What each row asks of the person: the word in the first column and the one main button.
 const TODO = {
@@ -24,7 +24,7 @@ function fits() {
 function mainButton(c) {
   const url = safeUrl(c.url);
   switch (c.kind) {
-    case 'apply': return url ? html`<a class="btn p sm" href="${url}" target="_blank" rel="noopener noreferrer" title="Opens the posting in your browser. Your CV and letter are ready; the side panel fills the form. You press Submit.">Open and fill</a>` : html`<a class="btn p sm" href="#/roles/${c.role_id}">Open</a>`;
+    case 'apply': return url ? html`<a class="btn p sm" href="${url}" target="_blank" rel="noopener noreferrer" title="${FILL_TIP}">Open and fill${OUT}</a>` : html`<a class="btn p sm" href="#/roles/${c.role_id}">Review</a>`;
     case 'decide': return c.busy ? html`<span class="btn sm" disabled><span class="spin"></span>Writing</span>` : html`<button class="btn q sm" data-act="prepare" data-id="${c.role_id}" title="Tailors your CV and writes the letter for this role. About a minute.">Prepare</button>`;
     case 'mail': return html`<a class="btn p sm" href="#/replies/${c.mail_id}">Read the reply</a>`;
     case 'talk': return html`<a class="btn p sm" href="#/interviews/${c.talk_id}">Open prep</a>`;
@@ -42,7 +42,7 @@ function more(c) {
   const url = safeUrl(c.url), items = [];
   if (c.role_id) items.push(html`<a href="#/roles/${c.role_id}">${c.kind === 'apply' ? 'Read what\'s sent' : 'Open the role'}</a>`);
   if (c.kind === 'apply' || c.kind === 'decide') {
-    if (url && c.kind === 'decide') items.push(html`<a href="${url}" target="_blank" rel="noopener noreferrer">Open the posting</a>`);
+    if (url && c.kind === 'decide') items.push(html`<a href="${url}" target="_blank" rel="noopener noreferrer">Open the posting${OUT}</a>`);
     items.push(html`<button data-act="applied" data-id="${c.role_id}">I applied</button>`);
     items.push(html`<button data-act="no" data-id="${c.role_id}" data-confirm="Not interested in this role? It will never be shown again." title="Closes it for good. Job Hunt never shows it again.">Not for me</button>`);
   }

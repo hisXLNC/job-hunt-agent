@@ -1,4 +1,4 @@
-import { html, Safe, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName } from '../app.js';
+import { html, Safe, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName, OUT, fillName, FILL_TIP } from '../app.js';
 import { toField, outButtons, outForm, canOut, outActions } from '../outbox.js';
 
 const NO = ['No reason', 'Pay too low', 'Too junior', 'Too senior', 'Not my field', 'Wrong place or too far', 'Not this kind of contract', 'Not this employer'];
@@ -308,7 +308,7 @@ export default {
           <h2 style="font-size:19px">${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
         <div class="col" style="gap:6px">
-          ${url ? html`<a class="btn p" href="${url}" target="_blank" rel="noopener noreferrer">Open the posting</a>` : ''}
+          ${url ? html`<a class="btn p" href="${url}" target="_blank" rel="noopener noreferrer" title="${r.stage === 'ready' ? FILL_TIP : 'Opens the posting in your browser.'}">${fillName(r.stage)}${OUT}</a>` : ''}
           ${r.closed ? html`<button class="btn sm" data-act="reopen">Bring back</button>` : html`<div class="row" style="gap:6px">${stageOrder(r.stage) < 3 ? html`<button class="btn sm" data-act="applied">I applied</button>` : ''}${r.stage === 'applied' ? html`<button class="btn sm" data-act="unapply" title="Marked applied by mistake? This puts the role back where it was.">I didn't send it</button>` : ''}<select class="mini" aria-label="Not for me" data-on="change" data-act="no" title="It will never be shown again. Saying why helps Job Hunt read the next ones."><option value="">Not for me…</option>${NO.map(w => html`<option value="${w}">${w}</option>`)}<option value="mute">Never show ${r.company}</option></select>${later ? '' : html`<select class="mini" aria-label="Save for later" data-on="change" data-act="later" title="Leaves Today until then, and comes back by itself."><option value="">Save for later</option>${LATER.map(([n, label]) => html`<option value="${n}">${label}</option>`)}</select>`}</div>
             ${later ? html`<div class="row xs m" style="gap:6px"><span>Saved for later · back ${dayName(r.later_until)}</span><button class="link" data-act="later" data-days="0">Bring back now</button></div>`
               : ''}`}
@@ -425,11 +425,19 @@ function steps(d, tab) {
     ['posting', 'Posting', '', null],
     ['history', 'History', '', null],
   ];
-  const todo = r.closed ? [] : [['Open and fill', applied ? '' : 'you press Submit', applied], ['I applied', applied && r.applied_at ? rel(r.applied_at) : '', applied]];
-  const next = applied || r.closed ? -1 : list.findIndex(s => s[3] === false);
-  const mark = (done, now, n) => html`<i class="${done ? 'done' : now ? 'now' : ''}">${done ? '✓' : n}</i>`;
-  return html`<div class="steps" role="tablist" aria-label="The parts of this role">${list.map(([k, name, sub, done], i) => html`<button class="${k === tab ? 'on' : ''}" role="tab" aria-selected="${k === tab ? 'true' : 'false'}" data-act="tab" data-tab="${k}">${done === null ? '' : mark(done, i === next, i + 1)}<span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span></button>`)}
-    ${todo.length ? html`<span class="grow"></span>${todo.map(([name, sub, done], i) => html`<span class="st" title="Yours to do; Job Hunt submits nothing.">${mark(done, !applied && next < 0 && i === 0, i + 4)}<span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span></span>`)}` : ''}</div>`;
+  const url = safeUrl(r.apply_url || r.url), steps5 = list.filter(s => s[3] !== null), looks = list.filter(s => s[3] === null);
+  const next = applied || r.closed ? -1 : steps5.findIndex(s => s[3] === false);
+  // A finished step turns green and keeps its number, so 1 to 5 always reads in order.
+  const mark = (done, now, n) => html`<i class="${done ? 'done' : now ? 'now' : ''}">${n}</i>`;
+  const arr = html`<span class="arr" aria-hidden="true">›</span>`;
+  const label = (name, sub) => html`<span><b>${name}</b>${sub ? html` <span class="m">${sub}</span>` : ''}</span>`;
+  const tabBtn = ([k, name, sub, done], i) => html`<button class="${k === tab ? 'on' : ''} ${done === null ? 'look' : ''}" role="tab" aria-selected="${k === tab ? 'true' : 'false'}" data-act="tab" data-tab="${k}">${done === null ? '' : mark(done, i === next, i + 1)}${label(name, sub)}</button>`;
+  // Steps 4 and 5 are the person's own: 4 opens the employer's site, 5 is the "I applied" button. Job Hunt submits nothing.
+  const fill = mark(applied, !applied && next < 0, 4), fillSub = applied ? '' : 'you press Submit';
+  const todo = r.closed ? '' : html`${arr}${url ? html`<a class="st" href="${url}" target="_blank" rel="noopener noreferrer" title="${FILL_TIP}">${fill}${label('Open and fill', fillSub)}</a>` : html`<span class="st">${fill}${label('Open and fill', fillSub)}</span>`}
+    ${arr}${applied ? html`<span class="st">${mark(true, false, 5)}${label('I applied', r.applied_at ? rel(r.applied_at) : '')}</span>` : html`<button class="st" data-act="applied" title="Press this once you have sent it yourself.">${mark(false, false, 5)}${label('I applied', '')}</button>`}`;
+  return html`<div class="steps" role="tablist" aria-label="The parts of this role">${steps5.map((s, i) => html`${i ? arr : ''}${tabBtn(s, i)}`)}${todo}
+    <span class="grow"></span><span class="sep" aria-hidden="true"></span>${looks.map(s => tabBtn(s, -1))}</div>`;
 }
 
 function stageOrder(s) { return Object.keys(STAGE).indexOf(s); }

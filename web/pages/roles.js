@@ -1,4 +1,4 @@
-import { html, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs } from '../app.js';
+import { html, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs, OUT, fillName } from '../app.js';
 
 // On a wide screen a role opened from the list shows beside it, and the list
 // stays where it was. Narrower, a title opens the role's own page.
@@ -24,7 +24,7 @@ function beside(d) {
     ${ready ? html`<div class="row wrap" style="gap:6px"><span class="xs m">CV</span><a class="btn sm" href="/api/roles/${r.id}/cv.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/cv.pdf">PDF</a><span class="xs m">Letter</span><a class="btn sm" href="/api/roles/${r.id}/letter.docx">Word</a><a class="btn sm" href="/api/roles/${r.id}/letter.pdf">PDF</a></div>` : ''}
     <div class="row wrap" style="gap:6px">
       ${!r.closed && r.stage === 'found' && !d.preparing ? html`<button class="btn sm p" data-act="seedo" data-id="${r.id}" data-do="prepare" data-busy="Starting…" title="Tailors your CV and writes the letter. About a minute.">Prepare</button>` : ''}
-      ${url ? html`<a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="${url}" target="_blank" rel="noopener noreferrer">Open the posting</a>` : ''}
+      ${url ? html`<a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="${url}" target="_blank" rel="noopener noreferrer">${fillName(r.stage)}${OUT}</a>` : ''}
       ${!r.closed && !r.applied_at ? html`<button class="btn sm" data-act="seedo" data-id="${r.id}" data-do="applied">I applied</button>` : ''}
       ${!r.closed && !r.applied_at ? html`<button class="btn sm ghost danger" data-act="seedo" data-id="${r.id}" data-do="no" data-confirm="Not interested in this role? It will never be shown again.">Not for me</button>` : ''}</div>
     <a class="s" href="#/roles/${r.id}">Open the whole page</a></div>`;

@@ -18,6 +18,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav b{margin-left:auto;font-weight:600;font-size:11.5px;background:#2A3555;color:#D5DBEE;border-radius:20px;padding:1px 8px}
 .nav b.hot{background:var(--hot-solid);color:#fff}
 .side .sp{flex:1}
+.navfoot{border-top:1px solid var(--navline,#232B42);padding-top:6px;margin-bottom:10px}
 .pilot{background:#1A2138;border-radius:10px;padding:12px;font-size:12px;line-height:1.4}
 .pilot h6{color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#3DDC84;box-shadow:0 0 0 3px rgba(61,220,132,.2);flex:none}
@@ -335,6 +336,7 @@ ol.steps{margin:0 0 0 20px;padding:0;display:flex;flex-direction:column;gap:5px;
 .foldhead:hover{text-decoration:none;background:var(--row-hover)}.fold:first-child .foldhead{border-radius:14px 14px 0 0}
 .foldname{width:190px;flex:none}.foldsum{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .foldbody{padding:0 18px 18px 222px}
+.setrow{display:flex;align-items:center;gap:14px;padding:12px 18px}.setrow .foldsum{-webkit-line-clamp:4}.setrow.hl{background:var(--accent-soft)}
 .foldbody>.card,.foldbody>form.card{border:0;background:none;padding:0;box-shadow:none}
 .foldbody>.card>.row:first-child:has(h3),.foldbody>.card>h3:first-child,.foldbody>.card>div:first-child>h3:first-child{display:none}
 @media(max-width:1100px){.foldbody{padding-left:18px}.foldname{width:140px}}
@@ -419,7 +421,10 @@ details.fold>summary.card{display:list-item;list-style-position:inside}
 .steps button,.steps .st{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
 .steps button{cursor:pointer}.steps button:hover{background:var(--s2)}
 .steps button.on{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
-.steps .st{color:var(--ink2)}
+.steps .st{color:var(--ink2);text-decoration:none}.steps a.st,.steps button.st{cursor:pointer;color:var(--ink)}.steps a.st:hover{background:var(--s2);text-decoration:none}
+.steps .arr{color:var(--muted);opacity:.55;font-size:13px}.steps .sep{width:1px;height:22px;background:var(--line);margin:0 6px;flex:none}
+.steps button.look{color:var(--accent)}
+svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-1px}
 .steps i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:11px;background:var(--s2);color:var(--muted)}
 .steps i.done{background:var(--good-soft);color:var(--good)}.steps i.now{background:var(--accent-solid);color:#fff}
 [id^="s-"]{scroll-margin-top:118px}

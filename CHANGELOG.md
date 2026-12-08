@@ -2,6 +2,26 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.33
+
+- **The menu ends with You and Settings.** They sit at the foot of the menu under a line, and the
+  group above them is now called "How it is going" (Progress, Career path). Before, a group headed
+  "You" held an item also called "You", with Settings beside it.
+- **One name for each action.** Going to the employer's site is "Open and fill" wherever your CV
+  and letter are ready, and "Open the posting" before that; a small arrow marks every button that
+  leaves Job Hunt. Opening a role inside Job Hunt is "Review" in every list.
+- **The steps on a role read 1 to 5 in one line.** A finished step turns green and keeps its
+  number. Step 4 opens the employer's site and step 5 is the "I applied" button; they were only
+  labels. Posting and History sit apart at the end as look-ups.
+- **Sources tells resting from broken.** A source that asked Job Hunt to slow down shows "Resting
+  until" with the time, in grey, and has no button to try it early. The top of the page is one line
+  of short labels (paused, how many are not working, how many are resting), and the row buttons
+  are plain: "Show the 5" and "Try again". The Sources tab counts only what is not working.
+- **Settings, This computer: one choice to a row.** Start with Windows, Windows notifications,
+  staying awake, waking for searches, the browser, the morning summary, installing new versions
+  and light or dark are each changed where they stand, with a switch or a list, and saved at once.
+  The row that held six of them behind "Change" and a Save button is gone.
+
 ## 26.12.32
 
 - **A bigger plan reaches further in each search.** How many of your titles and places a search

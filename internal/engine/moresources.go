@@ -733,6 +733,9 @@ type SourceRow struct {
 	Seen  int    `json:"seen"`            // postings it showed then
 	New   int    `json:"new"`             // of those, new
 	Setup string `json:"setup,omitempty"` // where it is set up, when it needs setting up
+	// Until is set while the source is being left alone because it asked for
+	// that: it is resting, not broken, and is tried again by itself then.
+	Until int64 `json:"until,omitempty"`
 	// Failed names each place of this kind that didn't answer last time:
 	// for employers' boards, "Maple Ledger: the board was not found".
 	Failed []string `json:"failed,omitempty"`
@@ -829,10 +832,10 @@ func (e *Engine) Sources() []SourceRow {
 		} else {
 			fromRun(&r, id)
 			if rest, ok := ps.Rest[id]; ok && rest.Until > now {
-				r.State, r.Note = "problem", rest.Note
+				r.State, r.Note, r.Until = "problem", rest.Note, rest.Until
 			}
 			if st := e.searchState(); id == "linkedin" && st.LinkedInUntil > now {
-				r.State, r.Note = "problem", firstOf(st.LinkedInNote, "LinkedIn is resting")
+				r.State, r.Note, r.Until = "problem", firstOf(st.LinkedInNote, "LinkedIn is resting"), st.LinkedInUntil
 			}
 		}
 		rows = append(rows, r)
@@ -861,8 +864,12 @@ func (e *Engine) Sources() []SourceRow {
 	}
 	rows = append(rows, s)
 
+	states := e.sourceStates()
 	for _, m := range e.MoreSources() {
 		r := SourceRow{ID: m.ID, Name: m.Name, State: m.State, Note: m.Note, At: m.At, Seen: m.Seen, New: m.New}
+		if st := states[m.ID]; m.State == "problem" && st.RestUntil > now {
+			r.Until = st.RestUntil
+		}
 		if m.ID != srcAlerts && m.ID != srcIndeed {
 			// A search says more than the Test button did.
 			if l, ok := last[m.ID]; ok && l.At >= m.At && l.Failed < l.Looked {

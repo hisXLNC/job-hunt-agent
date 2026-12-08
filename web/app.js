@@ -309,8 +309,17 @@ const IC = {
 // The menu, in the groups it is shown in. You is the person; Settings is how Job Hunt works;
 // what used to be Radar (fresh roles, sources, employers, titles) is tabs of Roles.
 const MENU = [['', [['today', 'Today']]], ['Find', [['roles', 'Roles']]], ['Reach out', [['people', 'People'], ['leads', 'Leads'], ['replies', 'Replies']]],
-  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['You', [['progress', 'Progress'], ['career', 'Career path'], ['you', 'You'], ['settings', 'Settings']]]];
-const NAV = MENU.flatMap(g => g[1]);
+  ['Dates', [['interviews', 'Interviews'], ['calendar', 'Calendar']]], ['How it is going', [['progress', 'Progress'], ['career', 'Career path']]]];
+// You and Settings sit at the foot of the menu, under a line: neither is part of the day's work above.
+const FOOT = [['you', 'You'], ['settings', 'Settings']];
+// One name for each action, everywhere: going to the employer's site is "Open and fill" once the
+// CV and letter are ready and "Open the posting" before that, and the small arrow marks every
+// button that leaves Job Hunt. Opening a role inside Job Hunt is "Review".
+export const OUT = new Safe('<svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L18 6M10 6h8v8"/></svg>');
+export const fillName = stage => (stage === 'ready' ? 'Open and fill' : 'Open the posting');
+export const FILL_TIP = 'Opens the posting in your browser. Your CV and letter are ready; the side panel fills the form. You press Submit.';
+const navItem = (n, active) => html`<a class="nav ${n[0] === active ? 'on' : ''}" href="#/${n[0]}" title="${n[1]}" ${n[0] === active ? new Safe('aria-current="page"') : ''}>${new Safe(IC[n[0]])}${n[1]}<span id="b-${n[0]}" style="margin-left:auto;display:contents">${badge(n[0])}</span></a>`;
+const NAV = [...MENU.flatMap(g => g[1]), ...FOOT];
 const PAGES = {
   today: () => import('./pages/today.js'), radar: () => import('./pages/radar.js'), roles: () => import('./pages/roles.js'),
   role: () => import('./pages/role.js'), people: () => import('./pages/people.js'), leads: () => import('./pages/leads.js'), replies: () => import('./pages/replies.js'),
@@ -345,8 +354,9 @@ function frame() {
   const active = on === 'roles' || on === 'role' || on === 'employer' || on === 'radar' ? 'roles' : on;
   const cl = st.claude;
   return html`<div class="app"><aside class="side"><a class="logo" href="#/today" style="text-decoration:none"><img src="/logo.svg" alt="" width="28" height="28">Job Hunt</a>
-    <nav class="col" style="gap:2px" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => html`<a class="nav ${n[0] === active ? 'on' : ''}" href="#/${n[0]}" title="${n[1]}" ${n[0] === active ? new Safe('aria-current="page"') : ''}>${new Safe(IC[n[0]])}${n[1]}<span id="b-${n[0]}" style="margin-left:auto;display:contents">${badge(n[0])}</span></a>`)}`)}</nav>
+    <nav class="col" style="gap:2px" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => navItem(n, active))}`)}</nav>
     <div class="sp"></div>
+    <nav class="col navfoot" style="gap:2px" aria-label="You and settings">${FOOT.map(n => navItem(n, active))}</nav>
     <div class="pilot" id="pilot">${pilot()}</div></aside>
     <div class="main"><div class="top"><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
       <div class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg><input id="find" type="text" placeholder="Find a role, employer or person" aria-label="Find a role, employer or person" autocomplete="off" style="height:32px;padding:0;border:0;box-shadow:none"><kbd>Ctrl K</kbd><div class="found" id="found" hidden></div></div>

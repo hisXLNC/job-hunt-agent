@@ -398,7 +398,6 @@ function connRows(d) {
       d.vpn?.server ? `${d.vpn.server} · ${d.vpn.through.length ? vpnSum(d.vpn) : 'no source goes through it yet'}` : 'For job sources that turn away the country you are in, such as Adzuna', vpnCard(d)],
     ['schedule', 'Search times', ['good', 'On'], `Full searches at ${sc.full.length ? sc.full.map(hhmm).join(', ') : 'no set times'} · quick checks every ${sc.fast_minutes || 20} minutes`, schedule(d)],
     ['tidy', 'Ratings, old roles and budget', !ss.ratings_off || ss.min_rating || ss.clear_days || ss.budget ? ['good', 'On'] : ['', 'Off'], tidySum(d), tidyCard(d)],
-    ['desk', 'Start-up, notices and power', ['good', 'On'], [d.startup?.on ? 'Starts when you sign in' : 'Does not start by itself', k.notify ? 'Windows notifications on' : 'no Windows notifications', k.morning >= 0 ? `morning summary at ${k.morning}:00` : 'no morning summary'].join(' · '), thisComputer(d)],
   ];
   if (ext) rows.push(['panel', 'Getting it and pairing', ext.paired_at ? ['good', 'Connected'] : ['', 'Off'], ext.paired_at ? `Connected ${rel(ext.paired_at)}${d.ext_pending ? ' · another is asking to connect' : ''}` : d.ext_pending ? 'A side panel is asking to connect' : 'Fills application forms in Chrome or Edge; you press Submit', panel(d)]);
   return Object.fromEntries(rows.map(r => [r[0], r]));
@@ -411,7 +410,10 @@ const NOT_SET = ['Off', 'None', 'Not connected', 'Not set up'];
 function folds(title, note, rows, open, route) {
   rows = rows.filter(Boolean);
   if (!rows.length) return '';
-  return html`<div class="card" style="padding:0"><div class="foldtitle"><h4>${title}</h4>${note ? html`<p class="xs m">${note}</p>` : ''}</div>${rows.map(([key, name, [tone, word], sum, body, to, verb]) => {
+  return html`<div class="card" style="padding:0"><div class="foldtitle"><h4>${title}</h4>${note ? html`<p class="xs m">${note}</p>` : ''}</div>${rows.map(row => {
+      // A yes-or-no or pick-one choice is changed where it stands: no form, no Save.
+      if (row.plain) return html`<div class="fold setrow" data-set="${row.set}"><b class="foldname">${row.name}</b><span class="grow s m foldsum">${row.sum}</span>${row.control}</div>`;
+      const [key, name, [tone, word], sum, body, to, verb] = row;
       const on = !to && open === key, unset = NOT_SET.includes(word);
       return html`<div class="fold ${on ? 'open' : ''}">
         <a class="foldhead" href="${to || with_(route, { open: on ? '' : key, hl: '' })}"><b class="foldname">${name}</b><span class="chip ${tone}">${word}</span><span class="grow s m foldsum">${sum}</span><span class="btn sm ${unset && !on ? 'p' : ''}">${to ? 'Open' : on ? 'Close' : unset ? 'Set up' : verb || 'Change'}</span></a>
@@ -456,9 +458,9 @@ function group(tab, d, route) {
       ${folds('Browser side panel', 'Fills application forms in your browser. You press Submit; it never does.', [C.panel], open, route)}</div>`;
   }
   if (tab === 'computer') {
-    const C = connRows(d), R = computerRows(d, route);
-    return html`<div class="col" style="gap:14px">${folds('Running here', '', [C.desk, R.version, R.data, R.stop], open, route)}
-      ${folds('Look', 'Remembered on this computer.', [R.theme], open, route)}
+    const R = computerRows(d, route);
+    return html`<div class="col" style="gap:14px">${folds('Running here', 'Each choice is saved as you change it.', [...deskRows(d), R.auto, R.version, R.data, R.stop], open, route)}
+      ${folds('Look', 'Remembered on this computer.', [R.light, R.theme], open, route)}
       ${folds('Your files', 'Everything stays on this computer unless you choose a cloud folder.', [R.files, R.copies, R.old], open, route)}
       ${folds('Help', '', [R.history, R.debug], open, route)}</div>`;
   }
@@ -551,17 +553,20 @@ function moreSources(d) {
 }
 
 const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-function thisComputer(d) {
-  const k = d.desk || {};
-  return html`<form data-act="savedesk" class="card col" style="gap:10px" data-set="desk"><div class="row"><h3 class="grow">On this computer</h3><span class="chip ${k.notify && d.can_notify ? 'good' : ''}">${k.notify && d.can_notify ? 'Notifications on' : 'Notifications off'}</span></div>
-    <label class="row s" style="font-weight:500"><input type="checkbox" name="notify" ${k.notify ? 'checked' : ''}> Show a Windows notification for a fresh role that fits, and when someone writes to you</label>
-    <p class="xs m">A click opens it in Job Hunt. Job Hunt also sits by the clock: a click or a double click on its icon opens it, and a right-click shows its menu (search now, check for updates, stop).${d.can_notify ? '' : ' Notifications are shown only on Windows.'}</p>
-    <label class="field" style="max-width:420px">Keep this computer awake <span class="h">A sleeping computer finds nothing. The screen can still turn off.</span><select name="awake"><option value="working" ${k.awake === 'working' ? 'selected' : ''}>While Job Hunt is working</option><option value="always" ${k.awake === 'always' ? 'selected' : ''}>Always, while searching is on</option><option value="off" ${k.awake === 'off' ? 'selected' : ''}>Never</option></select></label>
-    ${d.pc?.power ? wakeBlock(k, d.pc.power) : ''}
-    ${(d.pc?.browsers || []).length ? html`<label class="field" style="max-width:420px">Open links in <span class="h">Postings, LinkedIn and other sites you open from Job Hunt's window. The side panel works in Chrome and Edge.</span><select name="browser"><option value="">Windows' own choice</option>${d.pc.browsers.map(b => html`<option value="${b.id}" ${k.browser === b.id ? 'selected' : ''}>${b.name}</option>`)}</select></label>` : ''}
-    <label class="field" style="max-width:420px">Morning summary <span class="h">What needs you today, in one notice. Reminders also come the evening before an interview, after one, and two days before a posting closes.</span><select name="morning">${[[-1, 'Never'], [6, '6:00'], [7, '7:00'], [8, '8:00'], [9, '9:00'], [10, '10:00']].map(([v, t]) => html`<option value="${v}" ${k.morning === v ? 'selected' : ''}>${t}</option>`)}</select></label>
-    ${d.startup?.can ? html`<label class="row s" style="font-weight:500"><input type="checkbox" name="startup" ${d.startup.on ? 'checked' : ''}> Start Job Hunt when I sign in to Windows <span class="xs m" style="font-weight:400">(in the background, by the clock)</span></label>` : ''}
-    <div class="row"><button class="btn p">Save</button>${d.can_notify ? html`<button type="button" class="btn" data-act="testdesk">Show a test</button>` : ''}</div></form>`;
+// A switch in a row: one press changes it and saves it.
+const flip = (act, key, on, label) => html`<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-label="${label}" name="${key}" data-act="${act}" data-key="${key}" data-to="${on ? '' : '1'}"></button>`;
+const pick = (key, cur, opts, label) => html`<select class="mini" name="${key}" aria-label="${label}" data-on="change" data-act="deskset" data-key="${key}" style="width:auto;max-width:240px">${opts.map(([v, t]) => html`<option value="${v}" ${cur === v ? 'selected' : ''}>${t}</option>`)}</select>`;
+// How Job Hunt runs on this computer: one choice to a row, each saved as it is changed.
+function deskRows(d) {
+  const k = d.desk || {}, pw = d.pc?.power, row = (name, sum, control) => ({ plain: true, set: 'desk', name, sum, control });
+  return [
+    d.startup?.can && row('Start with Windows', 'Job Hunt opens in the background when you sign in, by the clock, so searches are not missed.', flip('deskset', 'startup', !!d.startup.on, 'Start with Windows')),
+    row('Windows notifications', html`For a fresh role that fits, and when someone writes to you. A click opens it in Job Hunt.${d.can_notify ? html` <a href="#" data-act="testdesk">Show a test</a>` : ' Shown only on Windows.'}`, flip('deskset', 'notify', !!k.notify, 'Windows notifications')),
+    row('Keep this computer awake', 'A sleeping computer finds nothing. The screen can still turn off.', pick('awake', k.awake || 'working', [['working', 'While Job Hunt is working'], ['always', 'Always, while searching is on'], ['off', 'Never']], 'Keep this computer awake')),
+    pw && row('Wake this computer for searches', html`From sleep, not when it is shut down.${k.wake && pw.wake_at ? ` Next wake: ${when(pw.wake_at)}, a minute before the search.` : ''}${k.wake && pw.known && pw.blocked ? html` <span style="color:var(--warn)">Windows' power settings don't allow wake timers, so this computer stays asleep.</span>${pw.can_allow ? html` <a href="#" data-act="allowwake">Allow wake timers</a>` : ''}` : ''}${k.wake && pw.modern ? ' This computer uses Modern Standby, where Windows may not wake it for a program: keep it plugged in, and set Keep this computer awake to Always if searches are missed.' : ''}`, flip('deskset', 'wake', !!k.wake, 'Wake this computer for searches')),
+    (d.pc?.browsers || []).length && row('Open links in', "Postings, LinkedIn and other sites you open from Job Hunt's window. The side panel works in Chrome and Edge.", pick('browser', k.browser || '', [['', "Windows' own choice"], ...d.pc.browsers.map(b => [b.id, b.name])], 'Open links in')),
+    row('Morning summary', 'What needs you today, in one notice. Reminders also come the evening before an interview, after one, and two days before a posting closes.', pick('morning', k.morning ?? -1, [[-1, 'Never'], [6, '6:00'], [7, '7:00'], [8, '8:00'], [9, '9:00'], [10, '10:00']], 'Morning summary')),
+  ].filter(Boolean);
 }
 // Employee ratings, roles set aside when nobody acted on them, and budget mode.
 function tidySum(d) {
@@ -578,14 +583,6 @@ function tidyCard(d) {
       <label class="field">Set aside roles nobody acted on <span class="h">Never ones you saved, prepared, applied to or added. Nothing is deleted.</span><select name="clear_days">${[[0, 'Never'], [30, 'After 30 days'], [60, 'After 60 days'], [90, 'After 90 days']].map(([v, t]) => html`<option value="${v}" ${(ss.clear_days || 0) === v ? 'selected' : ''}>${t}</option>`)}</select></label></div>
     <label class="row top-al s" style="gap:8px"><input type="checkbox" name="budget" ${ss.budget ? 'checked' : ''}> <span><b>Budget mode</b><br><span class="m">When a search brings in more than 12 new postings, they wait to be read at night (from 01:00), with Run now and Cancel under Roles, Fresh now. Off reads every posting at once, so you can be among the first ten applicants.</span></span></label>
     <div class="row"><button class="btn p">Save</button></div></form>`;
-}
-
-// Waking a sleeping computer for the full searches, and what Windows' settings allow.
-function wakeBlock(k, pw) {
-  return html`<div class="col" style="gap:6px"><label class="row s" style="font-weight:500"><input type="checkbox" name="wake" ${k.wake ? 'checked' : ''}> Wake this computer for the full searches <span class="xs m" style="font-weight:400">(from sleep; not when it is shut down)</span></label>
-    ${k.wake && pw.wake_at ? html`<p class="xs m">Next wake: ${when(pw.wake_at)}, a minute before the search.</p>` : ''}
-    ${k.wake && pw.known && pw.blocked ? html`<div class="row wrap" style="gap:8px"><p class="s grow" style="color:var(--warn);min-width:220px">Windows' power settings don't allow wake timers, so this computer stays asleep.</p>${pw.can_allow ? html`<button type="button" class="btn sm" data-act="allowwake" data-busy="Asking Windows…">Allow wake timers</button>` : ''}</div>` : ''}
-    ${k.wake && pw.modern ? html`<p class="xs m">This computer uses Modern Standby, where Windows may not wake it for a program. Keep it plugged in, and set Keep this computer awake to Always if searches are missed.</p>` : ''}</div>`;
 }
 
 function schedule(d) {
@@ -650,9 +647,7 @@ const LOOKS = [
   ['page', 'Blocks', 'Each block in its own box, or one open page with a thin line between blocks.', [['boxes', 'Boxes', 'Every block in its own rounded box.'], ['open', 'Open page', 'One open page; blocks are separated by a line.']]],
 ];
 function looks() {
-  const cur = app.state.theme || 'light';
-  return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4 class="cardname">How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer. Fit colours mean the same in both: green from 80, amber from 60, red below.</p></div>
-    <div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${cur === k ? 'on' : ''}" aria-pressed="${cur === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>
+  return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4 class="cardname">How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer.</p></div>
     ${LOOKS.map(([key, name, about, opts]) => html`<div class="row wrap" style="gap:12px;flex-basis:100%;border-top:1px solid var(--line2);padding-top:10px"><div class="grow" style="min-width:200px"><b class="s">${name}</b><p class="xs m" style="margin-top:2px">${about}</p></div>
       <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
 }
@@ -712,7 +707,6 @@ function computerRows(d, route) {
         ${st.can_install ? '' : html`<p class="xs m" style="margin-top:4px">This copy wasn't put here by the installer, so it can't replace itself. Run the installer; your data stays.</p>`}
         ${d.update.notes ? html`<details style="margin-top:6px"><summary class="xs">What changes</summary><div class="news xs" style="margin-top:4px"><ul style="margin:0 0 0 18px;display:grid;gap:5px">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
         : html`<p class="s m">Job Hunt ${d.version} is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
-      <label class="row s" style="gap:8px;cursor:pointer"><input type="checkbox" data-on="change" data-act="autoupdate" ${st.auto_update ? 'checked' : ''} style="width:15px;height:15px"><span><b>Install new versions by themselves</b> <span class="m">Job Hunt looks every few hours, installs when it isn't in the middle of something, and tells you what changed.</span></span></label>
       <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
   const data = html`<div class="col" style="gap:10px" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:7px;word-break:break-all">${d.dir}</code>
       <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div></div>`;
@@ -725,14 +719,17 @@ function computerRows(d, route) {
     ['version', 'Updates', d.update ? ['warn', 'New version'] : ['good', 'Up to date'], [`Job Hunt ${d.version}`, d.update ? `${d.update.version} is ready` : '', st.auto_update ? 'installs new versions by itself' : 'you install new versions'].filter(Boolean).join(' · '), version],
     ['data', 'Data folder', ['', 'This computer'], `Everything is kept in ${d.dir}`, data, '', 'Show'],
     ['stop', 'Stop Job Hunt', ['good', 'Running'], 'It keeps searching while its window is closed', stop, '', 'Show'],
-    ['theme', 'Light or dark, colour, lists', ['', theme], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
+    ['theme', 'Colour, lists and menu', ['', word('colour', 2)], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
     fl && ['files', 'CVs and letters as files', fl.off ? ['', 'Off'] : ['good', 'On'], fl.off ? 'Each CV and letter can also be saved as Word and PDF, in a folder for each role' : `Word and PDF, a folder for each role, in ${fl.dir || fl.default || 'Documents'}`, filesCard(fl)],
     b && ['copies', 'Saved copies of your data', b.staged ? ['warn', 'Waiting'] : n ? ['good', plural(n, 'copy', 'copies')] : ['', 'None yet'], [b.staged ? 'A copy is waiting to be put back' : 'A copy every day', `the newest ${b.keep} kept`, `in ${b.dir}`].join(' · '), copies(b, route, fl?.pick)],
     d.old && ['old', 'Job Hunt Old', o?.last ? ['good', 'Brought over'] : ['', o?.found ? 'Found' : 'Not found'], 'Bring over what the old app knew: roles you applied to or prepared, CVs, people and what to look for', oldCard(d.old, false)],
     history && ['history', 'What changed in each version', ['', d.version], 'The newest changes first', history, '', 'Show'],
     ['debug', 'Problems and the debugging record', ['', 'Record'], 'The record to send with a problem, recent problems, what Claude was used for, and changes Job Hunt made to your settings', '', '#/settings/debug'],
   ].filter(Boolean);
-  return Object.fromEntries(rows.map(r => [r[0], r]));
+  const out = Object.fromEntries(rows.map(r => [r[0], r]));
+  out.auto = { plain: true, set: 'version', name: 'Install new versions by itself', sum: 'Job Hunt looks every few hours, installs when it isn\'t in the middle of something, and tells you what changed.', control: flip('autoupdate', 'auto_update', !!st.auto_update, 'Install new versions by itself') };
+  out.light = { plain: true, set: 'theme', name: 'Light or dark', sum: 'Fit colours mean the same in both: green from 80, amber from 60, red below.', control: html`<div class="seg" role="group" aria-label="Light or dark">${THEMES.map(([k, v, tip]) => html`<button type="button" class="${(st.theme || 'light') === k ? 'on' : ''}" aria-pressed="${(st.theme || 'light') === k ? 'true' : 'false'}" data-act="theme" data-theme="${k}" title="${tip}">${v}</button>`)}</div>` };
+  return out;
 }
 
 // Debugging: the record to copy when reporting a problem, recent problems,
@@ -785,9 +782,10 @@ export default {
     if (!route.q.hl || route.hlDone) return;
     route.hlDone = true;
     const hit = SETTINGS.find(x => x.id === route.q.hl);
-    const card = hit && root.querySelector(`[data-set="${hit.set}"]`);
-    if (!card) return;
-    const el = (hit.field && card.querySelector(`[name="${hit.field}"]`)?.closest('label')) || card;
+    const cards = hit ? [...root.querySelectorAll(`[data-set="${hit.set}"]`)] : [];
+    if (!cards.length) return;
+    const named = hit.field && cards.map(c => c.querySelector(`[name="${hit.field}"]`)).find(Boolean);
+    const el = named?.closest('label, .setrow') || cards[0];
     root.querySelectorAll('.hl').forEach(x => x.classList.remove('hl'));
     el.classList.add('hl');
     el.scrollIntoView({ block: 'center' });
@@ -819,13 +817,11 @@ export default {
       return false;
     },
     async checkupdate() { const r = await post('update/check'); toast(r.update ? `Version ${r.update.version} is ready` : 'This is the newest version'); },
-    autoupdate: ({ value }) => put('update', { auto: value }).then(() => toast(value ? 'New versions install by themselves' : 'Job Hunt will only tell you about new versions')),
-    async savedesk({ f, data }) {
-      const set = { notify: !!f.notify, awake: f.awake, morning: +f.morning };
-      if (data.pc?.power) set.wake = !!f.wake;
-      if (f.browser !== undefined) set.browser = f.browser;
-      await put('desk', set);
-      if (data.startup?.can && !!f.startup !== !!data.startup.on) await put('startup', { on: !!f.startup });
+    autoupdate: ({ d }) => { const on = d.to === '1'; return put('update', { auto: on }).then(() => toast(on ? 'New versions install by themselves' : 'Job Hunt will only tell you about new versions')); },
+    // One choice on This computer, saved the moment it is changed.
+    async deskset({ d, value }) {
+      const k = d.key, v = value === undefined ? d.to === '1' : k === 'morning' ? +value : value;
+      if (k === 'startup') await put('startup', { on: v }); else await put('desk', { [k]: v });
       toast('Saved');
     },
     testdesk: () => post('desk/test').then(() => { toast('Sent. It shows by the clock.'); return false; }),
