@@ -17,7 +17,7 @@ document.addEventListener('click', async ev => {
 function beside(d) {
   const r = d.role, rd = d.reading || {}, url = safeUrl(r.url), ready = !!d.cv?.doc || !!d.letter;
   return html`<div class="card col g4" style="position:sticky;top:8px">
-    <div class="row top-al g4">${tile(r.company, false, r.company_id)}<div class="grow"><b style="font-size:15.5px;display:block">${r.title}</b><span class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}</span></div><button class="btn sm ghost" data-act="unsee" aria-label="Close" title="Close">✕</button></div>
+    <div class="row top-al g4">${tile(r.company, false, r.company_id)}<div class="grow"><b class="t-l" style="display:block">${r.title}</b><span class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}</span></div><button class="btn sm ghost" data-act="unsee" aria-label="Close" title="Close">✕</button></div>
     <div class="row wrap g3">${rings(r.fit, r.fit_tailored, true, r.fit_reach)}<span>${stageChip(r)}${d.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}</span></div>
     ${rd.summary ? html`<p class="s">${rd.summary}</p>` : html`<p class="s m">${d.reading_now ? 'Claude is reading it.' : 'Not read yet.'}</p>`}
     ${(rd.concerns || []).length ? html`<ul class="s ink2" style="margin:0 0 0 18px">${rd.concerns.slice(0, 3).map(c => html`<li>${c}</li>`)}</ul>` : ''}
@@ -43,7 +43,7 @@ function filters(d, route) {
   const open = STAGES.reduce((n, s) => n + (c[s] || 0), 0);
   const chip = (label, n, patch, on) => html`<a class="chip ${on ? 'on' : ''}" href="${with_(route, { stage: '', closed: '', later: '', ...patch })}">${label}${n !== undefined ? html` <span style="opacity:.7">${n}</span>` : ''}</a>`;
   const closedOn = q.closed && q.closed !== 'all', ended = q.closed === 'rejected,expired,withdrawn', down = c.taken_down || 0;
-  return html`<div class="stick"><div class="card col g4" style="padding:12px 14px">
+  return html`<div class="stick"><div class="card col g4 tight">
     <div class="row wrap g2">
       ${chip('All open', open, {}, !q.stage && !q.closed && !q.later)}
       ${STAGES.map(s => chip(STAGE[s], c[s] || 0, { stage: s }, q.stage === s))}
@@ -66,7 +66,7 @@ function filters(d, route) {
       <span class="grow"></span>
       <a class="btn sm" href="/api/roles.csv" download title="Every role Job Hunt knows, as a file a spreadsheet opens.">Save as a spreadsheet</a><a class="btn sm" href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn, as a file a spreadsheet opens.">Recruiters as a spreadsheet</a><button type="button" class="btn sm" data-act="showadd">Add a role yourself</button>
     </form></div>${bulk(d)}</div>
-    <form data-act="add" id="addrole" hidden class="card col g3" style="padding:12px 14px">
+    <form data-act="add" id="addrole" hidden class="card col g3 tight">
       <div class="grid3"><label class="field">Employer<input type="text" name="company" required></label><label class="field">Job title<input type="text" name="title" required></label><label class="field">Place<input type="text" name="location"></label></div>
       <label class="field">Link to the posting<input type="url" name="url" placeholder="https://"></label>
       <label class="field">The posting's text <span class="h">Paste it so Job Hunt can read it against your CV.</span><textarea name="description" rows="4"></textarea></label>
@@ -117,8 +117,8 @@ function table(d, route) {
       <td class="s payc" title="${r.pay || ''}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>
       <td class="s" title="${r.posted_at ? 'Posted' : 'First seen'} ${exact(r.posted_at || r.first_seen_at)}">${age(r)}</td>
       <td class="s" title="${r.applicants >= 0 && r.applicants < 10 ? 'Few have applied so far: be early.' : ''}">${r.applicants >= 0 ? html`<b style="${r.applicants < 10 ? 'color:var(--hot)' : 'font-weight:500'}">${applicantsText(r.applicants)}</b>` : html`<span class="m">–</span>`}</td>
-      <td>${stageChip(r)}${r.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}${r.closed === 'screened' ? html`<div class="xs m" style="margin-top:3px">${r.closed_why}</div>` : ''}${!r.closed && r.later_until > d.now ? html`<div class="xs m" style="margin-top:3px" title="Saved for later. It comes back to Today by itself.">Later · back ${dayName(r.later_until)}</div>` : ''}</td>
-      <td style="text-align:right;white-space:nowrap">${r.closed ? (r.closed !== 'no' ? html`<button class="btn sm" data-act="reopen" data-id="${r.id}">Bring back</button>` : html`<button class="btn sm ghost" data-act="reopen" data-id="${r.id}" data-confirm="Bring this role back? You said you weren't interested.">Bring back</button>`) : r.stage === 'ready' ? html`<a class="btn sm p" href="#/roles/${r.id}">Review</a>` : html`<a class="btn sm" href="#/roles/${r.id}">Review</a>`}${r.closed ? '' : rowMenu(r, d.now)}</td>
+      <td>${stageChip(r)}${r.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}${r.closed === 'screened' ? html`<div class="xs m mt1">${r.closed_why}</div>` : ''}${!r.closed && r.later_until > d.now ? html`<div class="xs m mt1" title="Saved for later. It comes back to Today by itself.">Later · back ${dayName(r.later_until)}</div>` : ''}</td>
+      <td class="ta-r nw">${r.closed ? (r.closed !== 'no' ? html`<button class="btn sm" data-act="reopen" data-id="${r.id}">Bring back</button>` : html`<button class="btn sm ghost" data-act="reopen" data-id="${r.id}" data-confirm="Bring this role back? You said you weren't interested.">Bring back</button>`) : r.stage === 'ready' ? html`<a class="btn sm p" href="#/roles/${r.id}">Review</a>` : html`<a class="btn sm" href="#/roles/${r.id}">Review</a>`}${r.closed ? '' : rowMenu(r, d.now)}</td>
     </tr>`)}</tbody></table>${endless('roles', d.roles.length, d.total)}</div>`;
 }
 

@@ -72,7 +72,7 @@ function row(c, f) {
   const line2 = isRole ? html`${employerLink(c)}${c.place ? html` <span class="m">· ${c.place}</span>` : ''}` : c.kind === 'talk' ? html`${c.sub} <span class="m">· ${when(c.at)}</span>` : c.kind === 'chase' || c.kind === 'silent' ? html`${employerLink(c)} <span class="m">· ${c.sub}</span>` : html`${c.company_id ? html`${employerLink(c)} <span class="m">·</span> ` : ''}${c.sub}`;
   const tick = html`<td class="pick">${isRole ? html`<input type="checkbox" data-on="change" data-act="pick" data-id="${c.role_id}" ${picked.has(String(c.role_id)) ? 'checked' : ''} aria-label="Tick ${c.title}">` : ''}</td>`;
   const first = html`<td><span class="chip ${c.fresh && c.kind === 'apply' ? 'hot' : cls}" title="${c.fresh && c.kind === 'apply' ? 'Still early: few people have applied.' : ''}">${label}</span></td>`;
-  const who = html`<div class="row" style="gap:9px">${tile(c.company || c.title, true, c.company_id)}<div class="two"><a class="t" href="${go}" title="${c.title}${c.why ? '\n\n' + c.why : ''}">${c.title}</a><span class="xs ink2">${line2}</span></div></div>`;
+  const who = html`<div class="row g4">${tile(c.company || c.title, true, c.company_id)}<div class="two"><a class="t" href="${go}" title="${c.title}${c.why ? '\n\n' + c.why : ''}">${c.title}</a><span class="xs ink2">${line2}</span></div></div>`;
   const last = html`<td class="do"><div class="row g1" style="justify-content:flex-end">${mainButton(c)}${more(c)}</div></td>`;
   const tail = f.seen + f.tags;
   if (!isRole) return html`<tr>${tick}${first}<td class="rc" colspan="${2 + f.where + f.type + f.pay}">${who}</td><td title="${c.kind === 'mail' ? exact(c.at) : ''}">${c.kind === 'mail' ? short(c.at) : ''}</td>${tail ? html`<td colspan="${tail}" class="xs m why" title="${c.why || ''}">${f.tags ? c.why || '' : ''}</td>` : ''}${last}</tr>`;
@@ -114,8 +114,8 @@ function list(d, route) {
   const unwritten = all.filter(c => c.kind === 'chase' && !c.body).length;
   // Section lines only in Job Hunt's own order with every kind shown; sorting or one kind alone needs none.
   const span = 6 + f.where + f.type + f.pay + f.seen + f.tags, sections = !q.sort && !q.show && rows.length > 3;
-  return html`<div class="stick col g3"><div class="row wrap g2">${GROUPS.map(([k, v]) => { const n = k ? all.filter(c => group(c) === k).length : all.length; return n || !k ? html`<a class="chip ${(q.show || '') === k ? 'on' : ''}" style="padding:4px 11px;font-size:12px" href="${with_(route, { show: k})}">${v} ${n}</a>` : ''; })}
-      ${all.length > BEST || q.best ? html`<a class="chip ${q.best ? 'on' : ''}" style="padding:4px 11px;font-size:12px" href="${with_(route, { best: q.best ? '' : 1})}" aria-pressed="${q.best ? 'true' : 'false'}" title="Only the ten rows most worth doing now, in Job Hunt's own order. The rest wait. Press again to see everything.">Best ${BEST}</a>` : ''}
+  return html`<div class="stick col g3"><div class="row wrap g2">${GROUPS.map(([k, v]) => { const n = k ? all.filter(c => group(c) === k).length : all.length; return n || !k ? html`<a class="chip ${(q.show || '') === k ? 'on' : ''}" href="${with_(route, { show: k})}">${v} ${n}</a>` : ''; })}
+      ${all.length > BEST || q.best ? html`<a class="chip ${q.best ? 'on' : ''}" href="${with_(route, { best: q.best ? '' : 1})}" aria-pressed="${q.best ? 'true' : 'false'}" title="Only the ten rows most worth doing now, in Job Hunt's own order. The rest wait. Press again to see everything.">Best ${BEST}</a>` : ''}
       <span class="grow"></span>
       ${unwritten > 1 ? html`<button class="btn sm" data-act="chaseall" data-busy="Starting…" title="Writes a short follow-up for each application waiting for one. You read each and send it yourself.">Write all ${unwritten} follow-ups</button>` : ''}
       ${sel('where', 'Where', Object.entries(WHERE))}${types.length ? sel('type', 'Type', types.map(t => [t, t])) : ''}${sel('minpay', 'Pay', [[80000, '$80k and up'], [100000, '$100k and up'], [120000, '$120k and up'], [150000, '$150k and up']])}${sel('minfit', 'Fit', [60, 70, 80, 90].map(n => [n, `Fit ${n} and up`]))}${sel('within', 'Posted', [[1, 'In the last day'], [3, 'In 3 days'], [7, 'In a week']])}
@@ -155,24 +155,24 @@ function nextUp(n, cards) {
   return html`<div class="card nextup"><div class="row wrap g5">
     ${talk ? html`<div class="daytile" aria-hidden="true">${at.toLocaleDateString('en-GB', { weekday: 'short' })}<b>${at.getDate()}</b></div>` : ''}
     <div class="grow" style="min-width:240px"><div class="eb c-accent">Next up · ${talk ? `${dayWord} at ${time}` : 'they are waiting'}</div>
-      <h3 style="margin-top:2px">${n.title}${talk && n.company ? `, ${n.company}` : ''}</h3>
-      <p class="s m" style="margin-top:2px">${facts}${facts && n.why ? ' · ' : ''}${n.why || ''}</p></div>
-    <div class="col" style="gap:5px;align-items:flex-end"><div class="row g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}<a class="btn p" href="${talk ? `#/interviews/${n.talk_id}` : `#/replies/${n.mail_id}`}">${talk ? 'Open prep' : 'Read the reply'}</a></div>
+      <h3 class="mt0">${n.title}${talk && n.company ? `, ${n.company}` : ''}</h3>
+      <p class="s m mt0">${facts}${facts && n.why ? ' · ' : ''}${n.why || ''}</p></div>
+    <div class="col g2" style="align-items:flex-end"><div class="row g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}<a class="btn p" href="${talk ? `#/interviews/${n.talk_id}` : `#/replies/${n.mail_id}`}">${talk ? 'Open prep' : 'Read the reply'}</a></div>
       ${then ? html`<span class="xs m">then: ${then}</span>` : ''}</div></div></div>`;
 }
 
 function question(q, waiting) {
   return html`<div class="card" style="border-color:var(--warn);background:var(--warn-card);padding:9px 14px"><div class="row wrap g3">
     <span class="grow" style="min-width:260px" title="${q.why || ''}"><b>${q.text}</b>${q.why ? html` <span class="xs m">${q.why}</span>` : ''}</span>${waiting ? html`<span class="chip warn">${waiting} more after this</span>` : ''}</div>
-    <div class="row wrap g2" style="margin-top:7px">${(q.options || []).map(o => html`<button class="btn sm" data-act="answer" data-id="${q.id}" data-answer="${o}">${o}</button>`)}
+    <div class="row wrap g2 mt3">${(q.options || []).map(o => html`<button class="btn sm" data-act="answer" data-id="${q.id}" data-answer="${o}">${o}</button>`)}
     <form data-act="answer" data-id="${q.id}" class="row grow g2" style="min-width:260px"><input type="text" name="answer" placeholder="${q.options?.length ? 'Or type your own answer' : 'Type your answer'}" aria-label="Your answer" style="height:30px"><button class="btn sm p">Save</button><button type="button" class="btn sm ghost" data-act="answer" data-id="${q.id}" data-answer="skip">Skip</button></form></div></div>`;
 }
 
 // An answer the person gave that could go on their CV: the change, shown before anything is changed.
 function cvIdea(x) {
   const c = x.change;
-  return html`<div class="card" style="border-color:var(--good);padding:10px 14px"><div class="row wrap g3"><b class="grow">Your answer could make your ${x.cv_name} stronger</b><span class="xs m" title="${x.question}">From your answer: “${x.answer}”</span></div>
-    <div class="s mt2">${c.before ? html`<div><span class="del">${c.before}</span></div>` : html`<div class="xs m">A new line under that job:</div>`}<div><span class="ins">${c.after}</span></div><div class="xs m" style="margin-top:2px">${c.why}</div></div>
+  return html`<div class="card tight" style="border-color:var(--good)"><div class="row wrap g3"><b class="grow">Your answer could make your ${x.cv_name} stronger</b><span class="xs m" title="${x.question}">From your answer: “${x.answer}”</span></div>
+    <div class="s mt2">${c.before ? html`<div><span class="del">${c.before}</span></div>` : html`<div class="xs m">A new line under that job:</div>`}<div><span class="ins">${c.after}</span></div><div class="xs m mt0">${c.why}</div></div>
     <div class="row wrap g2 mt3"><button class="btn sm p" data-act="useidea" data-id="${x.id}" title="Changes your ${x.cv_name}; every role prepared from now on uses it. You can take it back.">Put it on my CV</button><button class="btn sm ghost" data-act="noidea" data-id="${x.id}">No thanks</button>
       <details class="xs grow"><summary class="link">Edit the wording first</summary><form data-act="useidea" data-id="${x.id}" class="col g2 mt2"><textarea name="after" rows="2" aria-label="Your wording">${c.after}</textarea><div class="row"><span class="m grow">Your words go on the CV as they are.</span><button class="btn sm">Put this on my CV</button></div></form></details></div></div>`;
 }
@@ -180,7 +180,7 @@ function cvIdea(x) {
 function landing(l) {
   return html`<div class="card"><div class="row"><h4>Before you land in ${l.city}</h4><span class="chip blue ml-auto">${l.days} days</span></div>
     <div class="bar mt4"><i style="width:${Math.round(l.done * 100 / l.steps.length)}%"></i></div>
-    <div class="col" style="margin-top:12px;gap:9px">${l.steps.map(s => html`<a class="row top-al" href="${s.go}" style="color:inherit;text-decoration:none;gap:9px"><span class="check ${s.done ? 'on' : ''}">${s.done ? '✓' : ''}</span><span class="grow"><b class="s" style="${s.done ? 'color:var(--muted);font-weight:500' : ''}">${s.text}</b>${s.done ? '' : html`<span class="xs m" style="display:block">${s.sub}</span>`}</span></a>`)}</div></div>`;
+    <div class="col mt4 g4">${l.steps.map(s => html`<a class="row top-al" href="${s.go}" style="color:inherit;text-decoration:none;gap:9px"><span class="check ${s.done ? 'on' : ''}">${s.done ? '✓' : ''}</span><span class="grow"><b class="s" style="${s.done ? 'color:var(--muted);font-weight:500' : ''}">${s.text}</b>${s.done ? '' : html`<span class="xs m" style="display:block">${s.sub}</span>`}</span></a>`)}</div></div>`;
 }
 
 export default {
@@ -199,7 +199,7 @@ export default {
       ${list(d, route)}
       <div class="${d.landing ? 'grid2' : ''}" style="align-items:start">
         ${d.landing ? landing(d.landing) : ''}
-        <div class="card" style="padding:10px 14px"><h4>While you were away</h4><div class="col s" style="margin-top:7px;gap:5px">
+        <div class="card tight"><h4>While you were away</h4><div class="col s mt3 g2">
           ${d.done?.length ? d.done.map(a => html`<div class="row top-al g4"><span class="xs m fn" style="width:62px;padding-top:1px">${rel(a.at)}</span><span>${a.text}</span></div>`) : html`<span class="m">${d.cards?.length ? 'Nothing new since you last looked.' : app.state.claude?.engine ? 'Nothing yet. The first search is under way.' : 'Nothing yet. The first search starts as soon as Claude is connected.'}</span>`}</div></div>
       </div></div>`;
   },

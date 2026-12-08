@@ -14,7 +14,7 @@ export default {
     const cl = c.claude, p = y.profile, has1 = !!cl.engine, has2 = !!p.city, has3 = y.cvs.length > 0;
     const t = p.titles || {};
     return html`<div class="setup">
-      <div><div class="eb">Job Hunt</div><h1 style="font-size:28px;margin-top:6px">Four things, then it works by itself.</h1>
+      <div><div class="eb">Job Hunt</div><h1 class="mt2" style="font-size:28px">Four things, then it works by itself.</h1>
         <p class="m mt2">It finds roles the hour they are posted, writes your CV and letter for each, and finds the people worth writing to. You read, decide and send. Everything stays on this computer.</p></div>
 
       ${o?.old?.found || o?.old?.last || o?.old?.busy ? oldCard(o, true) : ''}

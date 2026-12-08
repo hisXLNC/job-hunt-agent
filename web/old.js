@@ -27,10 +27,10 @@ export function oldCard(old, first) {
     <form data-act="oldpath" data-busy="Bringing it over…" class="row"><input type="text" name="path" placeholder="Or the old data folder, like D:\Job Hunt\data" aria-label="The old data folder" class="grow"><button class="btn sm">Bring over</button></form></div></details>`;
   return html`<div class="card col g4" id="oldcard">
     <div><h3>${first ? 'Used Job Hunt Old?' : 'Job Hunt Old'}</h3>
-      <p class="s m" style="margin-top:3px">${o.found ? html`It is on this computer${o.name ? html`, set up for <b>${o.name}</b>` : ''}. It holds ${holds(o) || 'no jobs yet'}.`
+      <p class="s m mt1">${o.found ? html`It is on this computer${o.name ? html`, set up for <b>${o.name}</b>` : ''}. It holds ${holds(o) || 'no jobs yet'}.`
         : 'Bring over the jobs you applied to or prepared, your CVs, the people who wrote to you and what you told it to look for.'}
         Nothing in Job Hunt Old is changed, and roles you said no to stay gone.${o.claude === 'key' ? ' Your Claude API key comes over too.' : ''}</p></div>
-    ${last ? html`<div class="s"><b>Brought over:</b> ${came(last) || 'nothing new'}.${last.claude ? ` Claude is connected through ${last.claude}.` : ''}${(last.notes || []).map(x => html`<div class="xs m" style="margin-top:3px">${x}</div>`)}</div>` : ''}
+    ${last ? html`<div class="s"><b>Brought over:</b> ${came(last) || 'nothing new'}.${last.claude ? ` Claude is connected through ${last.claude}.` : ''}${(last.notes || []).map(x => html`<div class="xs m mt1">${x}</div>`)}</div>` : ''}
     ${old?.problem ? html`<p class="s c-crit">${old.problem}</p>` : ''}
     ${o.found ? html`<div class="row"><button class="btn ${last ? '' : 'p'}" data-act="oldhere" data-busy="Bringing it over…">${last ? 'Bring over again' : 'Bring it all over'}</button>${last ? html`<span class="xs m">Nothing is added twice.</span>` : ''}</div>` : ''}
     ${other}</div>`;

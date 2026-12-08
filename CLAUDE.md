@@ -45,7 +45,7 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
 - The person's e-mail address and other personal details never go into code, tests, commits or
   requests to outside services other than the ones they chose.
 - The look is decided once, in `web/tokens.css`: the colours (light, dark, and the person's own colour),
-  one typeface that travels with the program (`web/fonts/`), six text sizes, seven spaces, four corners,
+  one typeface that travels with the program (`web/fonts/`), seven text sizes, eight spaces, four corners,
   three heights, the edge and two shadows, the main button's gradient and the one wash on Today.
   `web/app.css` and the pages use those names and nothing else: no new colour, text size, shadow or
   gradient, no capitals for labels, and nothing fetched from outside. Something that needs a new one

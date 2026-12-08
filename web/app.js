@@ -354,9 +354,9 @@ function frame() {
   const active = on === 'roles' || on === 'role' || on === 'employer' || on === 'radar' ? 'roles' : on;
   const cl = st.claude;
   return html`<div class="app"><aside class="side"><a class="logo" href="#/today" style="text-decoration:none"><img src="/logo.svg" alt="" width="28" height="28">Job Hunt</a>
-    <nav class="col" style="gap:2px" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => navItem(n, active))}`)}</nav>
+    <nav class="col g0" aria-label="Main">${MENU.map(([group, items]) => html`${group ? html`<div class="navh">${group}</div>` : ''}${items.map(n => navItem(n, active))}`)}</nav>
     <div class="sp"></div>
-    <nav class="col navfoot" style="gap:2px" aria-label="You and settings">${FOOT.map(n => navItem(n, active))}</nav>
+    <nav class="col navfoot g0" aria-label="You and settings">${FOOT.map(n => navItem(n, active))}</nav>
     <div class="pilot" id="pilot">${pilot()}</div></aside>
     <div class="main"><div class="top"><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
       <div class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg><input id="find" type="text" placeholder="Find a role, employer or person" aria-label="Find a role, employer or person" autocomplete="off" style="height:32px;padding:0;border:0;box-shadow:none"><kbd>Ctrl K</kbd><div class="found" id="found" hidden></div></div>
@@ -626,7 +626,7 @@ export async function reload(quiet) {
     document.getElementById('title').textContent = typeof page.title === 'string' ? page.title : 'Job Hunt';
     document.getElementById('sub').textContent = '';
     document.getElementById('head').innerHTML = '';
-    root.innerHTML = html`<div class="body"><div class="card empty"><h3>This page couldn't load</h3><p>${e.message}</p><p style="margin-top:12px"><button class="btn" data-act="_retry">Try again</button></p></div></div>`.s;
+    root.innerHTML = html`<div class="body"><div class="card empty"><h3>This page couldn't load</h3><p>${e.message}</p><p class="mt4"><button class="btn" data-act="_retry">Try again</button></p></div></div>`.s;
   }
 }
 

@@ -53,7 +53,7 @@ function people(d) {
 function reviews(d) {
   const r = d.reviews, has = r && (r.rating > 0 || r.likes?.length || r.warns?.length || r.sources?.length);
   const button = d.looking ? html`<span class="btn sm" disabled><span class="spin"></span>Reading</span>` : d.can_look ? html`<button class="btn sm" data-act="look" title="Claude reads public employee reviews of this employer and sums them up. About a minute.">${r ? 'Look again' : 'Look it up'}</button>` : html`<a class="btn sm" href="#/settings/connections?open=claude">Connect Claude</a>`;
-  return html`<div class="card col" style="gap:7px;padding:10px 14px"><div class="row"><h4 class="grow">What working there is like</h4>${button}</div>
+  return html`<div class="card col g3 tight"><div class="row"><h4 class="grow">What working there is like</h4>${button}</div>
     ${has ? html`<div class="row wrap g2">${r.rating > 0 ? stars(r) : ''}${r.count ? html`<span class="xs m">${r.count.toLocaleString()} reviews</span>` : ''}${(r.sources || []).map(s => (safeUrl(s.url) ? html`<a class="chip" href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer">${s.name}${s.rating ? ` ${s.rating.toFixed(1)} of 5` : ''} ↗</a>` : html`<span class="chip">${s.name}${s.rating ? ` ${s.rating.toFixed(1)} of 5` : ''}</span>`))}</div>
       <div class="likewarn s"><div><b class="c-good">People like</b>${(r.likes || []).map(x => html`<div class="ink2">${x}</div>`)}</div><div><b class="c-warn">People warn about</b>${(r.warns || []).map(x => html`<div class="ink2">${x}</div>`)}</div></div>
       ${r.note ? html`<div class="s ink2">${r.note}</div>` : ''}<div class="xs m">Claude's summary of public employee reviews, read ${day(r.at)}.</div>`
@@ -68,10 +68,10 @@ export default {
   view(d, route) {
     const c = d.company, site = d.site, careers = safeUrl(c.site) || (site ? 'https://' + site : '');
     const facts = [c.sector, site, d.pay_high ? `pays ${d.pay_low === d.pay_high ? k(d.pay_high) : k(d.pay_low) + ' to ' + k(d.pay_high)}` : ''].filter(Boolean).join(' · ');
-    const stat = (n, label) => html`<div class="row" style="gap:5px"><b style="font-size:16px">${n}</b><span class="xs m">${label}</span></div>`;
+    const stat = (n, label) => html`<div class="row g2"><b class="t-l">${n}</b><span class="xs m">${label}</span></div>`;
     return html`<div class="body emp-page">
-      <div class="card span row wrap" style="gap:12px;padding:10px 14px">${tile(c.name, 'big', c.id)}
-        <div class="grow" style="min-width:220px"><div class="row wrap g3"><h3 style="font-size:17px">${c.name}</h3>${c.state === 'following' ? html`<span class="chip good">Watching</span>` : c.state === 'muted' ? html`<span class="chip crit">Never shown</span>` : html`<span class="chip">Seen in searches</span>`}${d.reviews?.rating > 0 ? html`${stars(d.reviews)}${d.reviews.count ? html`<span class="xs m">${d.reviews.count.toLocaleString()} employee reviews</span>` : ''}` : ''}</div>
+      <div class="card span row wrap g4 tight">${tile(c.name, 'big', c.id)}
+        <div class="grow" style="min-width:220px"><div class="row wrap g3"><h3 class="t-l">${c.name}</h3>${c.state === 'following' ? html`<span class="chip good">Watching</span>` : c.state === 'muted' ? html`<span class="chip crit">Never shown</span>` : html`<span class="chip">Seen in searches</span>`}${d.reviews?.rating > 0 ? html`${stars(d.reviews)}${d.reviews.count ? html`<span class="xs m">${d.reviews.count.toLocaleString()} employee reviews</span>` : ''}` : ''}</div>
           <div class="xs m" style="margin-top:1px">${facts || c.why}</div></div>
         <div class="row wrap g5">${stat(d.open, 'open for you')}${stat(d.applied, d.applied === 1 ? 'application' : 'applications')}${stat(d.talks, d.talks === 1 ? 'interview' : 'interviews')}${stat((d.people || []).length, 'people')}</div>
         <div class="row g2">${careers ? html`<a class="btn sm" href="${careers}" target="_blank" rel="noopener noreferrer">Their site ↗</a>` : ''}
@@ -82,11 +82,11 @@ export default {
         <form class="card col" data-act="note" style="gap:6px;padding:10px 14px"><div class="row"><h4 class="grow">Your notes</h4><button class="btn sm">Save</button></div>
           <textarea name="text" rows="3" aria-label="Your notes about this employer" placeholder="Anything you want to remember about this employer. Only you see it; Claude reads it when writing for roles here.">${d.notes || ''}</textarea></form></div>
       <div class="col g4" style="min-width:0">
-        <div class="card col" style="gap:5px;padding:10px 14px"><div class="row"><h4 class="grow">About</h4><span class="xs m">${{ you: 'in your words', site: 'from their site', posting: 'from their postings', claude: 'from Claude' }[c.about_from] || ''}</span></div>
+        <div class="card col g2 tight"><div class="row"><h4 class="grow">About</h4><span class="xs m">${{ you: 'in your words', site: 'from their site', posting: 'from their postings', claude: 'from Claude' }[c.about_from] || ''}</span></div>
           <p class="s ink2">${c.about || c.why || 'Nothing known yet. Job Hunt fills this in from the employer\'s site and postings.'}</p>
-          ${(d.divisions || []).length ? html`<div class="row wrap" style="gap:5px"><span class="xs m">Hiring in</span>${d.divisions.map(x => html`<span class="chip">${x}</span>`)}</div>` : ''}</div>
+          ${(d.divisions || []).length ? html`<div class="row wrap g2"><span class="xs m">Hiring in</span>${d.divisions.map(x => html`<span class="chip">${x}</span>`)}</div>` : ''}</div>
         ${reviews(d)}
-        <div class="card col g1" style="padding:10px 14px"><h4>Lately</h4>
+        <div class="card col g1 tight"><h4>Lately</h4>
           ${(d.signals || []).length ? d.signals.map(x => html`<div class="row s top-al g3"><span class="xs m fn" style="width:46px;padding-top:1px">${day(x.at)}</span><span class="grow">${safeUrl(x.url) ? html`<a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer">${x.text}</a>` : x.text}</span></div>`) : html`<p class="s m">Nothing noted lately.</p>`}</div>
       </div></div>`;
   },

@@ -113,13 +113,13 @@ const moreTitles = new Map();
 function cvControls(k, count) {
   const set = k.set || {}, m = k.model || {}, more = moreTitles.get(k.cv.id) || [];
   const item = it => [it.heading, it.org, it.dates].filter(Boolean).join(' · ');
-  return html`<div class="col" style="gap:12px;border-top:1px solid var(--line2);padding-top:10px">
+  return html`<div class="col g4" style="border-top:1px solid var(--line2);padding-top:10px">
     ${k.redoing ? html`<p class="s" style="background:var(--accent-soft);padding:8px 10px;border-radius:var(--r-m)"><span class="spin" style="width:10px;height:10px;display:inline-block"></span> Scoring and writing again the roles that use a changed CV. Your own edits are kept.</p>`
       : k.waiting ? html`<p class="xs m">${k.waiting} role${k.waiting === 1 ? '' : 's'} waiting to be sent use this CV. If you replace or remove it, they are scored and written again, with your own edits kept.</p>` : ''}
     <form data-act="savecv" data-id="${k.cv.id}" class="col g4">
       <label class="field">Name<input type="text" name="name" value="${k.cv.name}"></label>
       <label class="field">Job titles it is for <span class="h">One per line. Each is added to the titles Job Hunt looks for.</span><textarea name="titles" rows="3">${(set.titles || []).join('\n')}</textarea></label>
-      ${more.length ? html`<div class="col g2"><span class="xs m">Titles this CV also suits. Tick the ones to add.</span><div class="row wrap g2">${more.map(t => html`<label class="chip" style="gap:5px;cursor:pointer"><input type="checkbox" name="more" value="${t}" style="margin:0">${t}</label>`)}</div>
+      ${more.length ? html`<div class="col g2"><span class="xs m">Titles this CV also suits. Tick the ones to add.</span><div class="row wrap g2">${more.map(t => html`<label class="chip g2" style="cursor:pointer"><input type="checkbox" name="more" value="${t}" style="margin:0">${t}</label>`)}</div>
         <div class="row g3"><button type="button" class="btn sm" data-act="addtitles" data-id="${k.cv.id}">Add the ticked titles</button><button type="button" class="btn sm ghost" data-act="droptitles" data-id="${k.cv.id}">None of these</button></div></div>` : ''}
       <label class="field">Words it is for <span class="h">Comma-separated. Claude picks this CV for postings that mention them.</span><input type="text" name="keywords" value="${(set.keywords || []).join(', ')}" placeholder="Vertex, SAP, e-invoicing"></label>
       <label class="field">Letter style with this CV<select name="letter_style"><option value="">The one under What it does by itself</option>${[['standard', 'Standard'], ['formal', 'Formal: banks, government, law'], ['short', 'Short and direct'], ['warm', 'Warm and personal']].map(([v, x]) => html`<option value="${v}" ${set.letter_style === v ? 'selected' : ''}>${x}</option>`)}</select></label>
@@ -154,7 +154,7 @@ function profileRows(d, route) {
     p.no_industries?.length ? `not in ${p.no_industries.join(', ')}` : '', p.deal_breakers?.length ? plural(p.deal_breakers.length, 'deal-breaker') : '', p.career_path ? `path: ${p.career_path}` : ''].filter(Boolean);
   const sign = (p.signature || '').split('\n').map(x => x.trim()).filter(Boolean).join(' ');
   const save = html`<div class="row g3 mt1"><button class="btn sm p">Save</button><a class="btn sm ghost" href="${with_(route, { open: '' })}">Cancel</a></div>`;
-  const form = (group, body) => html`<form data-act="saveprofile" data-group="${group}" class="col" style="gap:12px" data-set="profile">${body}${save}</form>`;
+  const form = (group, body) => html`<form data-act="saveprofile" data-group="${group}" class="col g4" data-set="profile">${body}${save}</form>`;
   const rows = [
     ['me', 'Name, place and right to work', ['', p.name || 'No name yet'], [p.headline, p.city ? [p.city, p.country].filter(Boolean).join(', ') : 'No city yet', p.arrive_on ? `arriving ${longDay(p.arrive_on)}` : '', `right to work ${p.work_status ? WORK[p.work_status].replace(/^Yes, /, '').toLowerCase() : 'not said yet'}`].filter(Boolean).join(' · '),
       form('me', html`<div class="grid2"><label class="field">Name<input type="text" name="name" value="${p.name}"></label><label class="field">How you describe yourself<input type="text" name="headline" value="${p.headline}"></label></div>
@@ -167,7 +167,7 @@ function profileRows(d, route) {
       form('look', html`<p class="xs m">One title per line. All three groups are searched equally often. <a href="#/career">Career path</a> can add more.</p>
       <div class="grid3"><label class="field">At your level<textarea name="level" rows="4">${(t.level || []).join('\n')}</textarea></label><label class="field">A step up<textarea name="step_up" rows="4">${(t.step_up || []).join('\n')}</textarea></label><label class="field">Sideways<textarea name="sideways" rows="4">${(t.sideways || []).join('\n')}</textarea></label></div>
       <label class="field">Words that mark your field <span class="h">A title with one of these is always read. Comma-separated.</span><input type="text" name="domain" value="${(p.domain || []).join(', ')}"></label>
-      <div class="row wrap" style="gap:16px"><span class="s w6">Ways of working:</span>${['remote', 'hybrid', 'onsite'].map(w => html`<label class="row s" style="gap:5px"><input type="checkbox" name="wp_${w}" ${!p.workplaces?.length || p.workplaces.includes(w) ? 'checked' : ''}> ${w === 'onsite' ? 'On site' : w[0].toUpperCase() + w.slice(1)}</label>`)}</div>`)],
+      <div class="row wrap g5"><span class="s w6">Ways of working:</span>${['remote', 'hybrid', 'onsite'].map(w => html`<label class="row s g2"><input type="checkbox" name="wp_${w}" ${!p.workplaces?.length || p.workplaces.includes(w) ? 'checked' : ''}> ${w === 'onsite' ? 'On site' : w[0].toUpperCase() + w.slice(1)}</label>`)}</div>`)],
     ['where', 'Places', ['', plural(1 + near, 'place')], p.city ? `${[p.city, p.country].filter(Boolean).join(', ')}${near ? ` and ${plural(near, 'nearby place')}` : ''}` : 'Your city is set under Your details',
       form('where', html`<p class="xs m">Your own city is set under <a href="#/you?open=me">Your details</a>${p.city ? ` (${p.city})` : ''}.</p>
       <label class="field">Other places to search <span class="h">${d.area?.length ? html`<details style="display:inline"><summary style="display:inline;cursor:pointer;color:var(--accent)">${p.city} already includes ${d.area.length} places</summary> ${d.area.join(', ')}.</details> Add any others here, comma-separated. Each is searched for every title.` : 'Other towns you would work in, comma-separated. Each is searched for every title.'}</span><input type="text" name="places" value="${(p.places || []).join(', ')}" placeholder="${d.area?.length ? 'Hamilton, Guelph' : ''}"></label>
@@ -178,7 +178,7 @@ function profileRows(d, route) {
         <label class="field">Never show <span class="h">Titles or employers. Comma-separated.</span><input type="text" name="avoid" value="${(p.avoid || []).join(', ')}"></label></div>
       <div class="grid3"><label class="field">Posted no longer ago than<select name="max_age_days">${[[0, 'Any age'], [1, '1 day'], [3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '1 month']].map(([v, x]) => html`<option value="${v}" ${(p.max_age_days || 0) === v ? 'selected' : ''}>${x}</option>`)}</select></label>
         <label class="row s g2 w5" style="align-self:end;height:36px"><input type="checkbox" name="pay_strict" ${p.pay_strict ? 'checked' : ''}> Set aside roles that pay under the lowest salary</label></div>
-      <div class="row wrap" style="gap:16px"><span class="s w6">Never show:</span>${[['contract', 'Contract'], ['part-time', 'Part-time'], ['internship', 'Internships']].map(([k, x]) => html`<label class="row s" style="gap:5px"><input type="checkbox" name="no_${k}" ${(p.no_types || []).includes(k) ? 'checked' : ''}> ${x}</label>`)}</div>`)],
+      <div class="row wrap g5"><span class="s w6">Never show:</span>${[['contract', 'Contract'], ['part-time', 'Part-time'], ['internship', 'Internships']].map(([k, x]) => html`<label class="row s g2"><input type="checkbox" name="no_${k}" ${(p.no_types || []).includes(k) ? 'checked' : ''}> ${x}</label>`)}</div>`)],
     ['matters', 'What matters to you', p.matters ? ['good', 'Written'] : ['warn', 'Not yet'], p.matters ? `“${p.matters.length > 150 ? p.matters.slice(0, 150) + '…' : p.matters}”` : 'In your own words; Claude weighs every role by it',
       form('matters', html`<label class="field">What matters to you in a job <span class="h">In your own words. Claude weighs every role by it.</span><textarea name="matters" rows="3" maxlength="1500" placeholder="A team that ships; no on-call; within 40 minutes by train; a manager who was an accountant.">${p.matters || ''}</textarea></label>`)],
     ['wants', 'What you want', wants.length ? ['good', 'Said'] : ['warn', 'Not yet'], wants.length ? wants.join(' · ') : 'Level, permanent or contract, industries, deal-breakers and your career path; Claude weighs every role by them',
@@ -220,10 +220,10 @@ function aboutSide(d, route, more) {
         ${on && d.cvlook?.cv?.id === c.id ? cvControls(d.cvlook, d.cvs.length) : ''}</div>`; })}</div>
       <p class="xs m mt3">Word or PDF. Reading one takes about a minute.</p></div>
     ${more}</div><div class="col g5">
-    <div class="card" data-set="facts"><h4>What Job Hunt knows about you</h4><p class="xs m" style="margin-top:3px">Facts beyond your CV. Used wherever they help, never invented.</p>
+    <div class="card" data-set="facts"><h4>What Job Hunt knows about you</h4><p class="xs m mt1">Facts beyond your CV. Used wherever they help, never invented.</p>
       <div class="col s mt3 g2">${facts.slice(0, FACTS_SHOWN).map(fact)}${facts.length > FACTS_SHOWN ? html`<details><summary class="s" style="cursor:pointer">${plural(facts.length - FACTS_SHOWN, 'more fact')}</summary><div class="col g2 mt2">${facts.slice(FACTS_SHOWN).map(fact)}</div></details>` : ''}</div>
       <form data-act="addfact" class="row mt3 g2"><input type="text" name="text" placeholder="I am a CPA in good standing" aria-label="A fact about you"><button class="btn sm">Add</button></form></div>
-    <div class="card" data-set="answers"><h4>Answers saved for forms</h4><p class="xs m" style="margin-top:3px">Asked once, reused on every application.${d.answers.length ? '' : ' None yet.'}</p>
+    <div class="card" data-set="answers"><h4>Answers saved for forms</h4><p class="xs m mt1">Asked once, reused on every application.${d.answers.length ? '' : ' None yet.'}</p>
       ${d.answers.length ? html`<div class="col s mt3 g3">${d.answers.map(a => html`<div class="row top-al"><div class="grow"><b>${a.question}</b><div class="ink2">${a.answer}</div></div><button class="btn sm ghost" data-act="delanswer" data-id="${a.id}">Remove</button></div>`)}</div>` : ''}</div>
   </div></div>`;
 }
@@ -234,7 +234,7 @@ function arriving(d) {
     <p class="mt5">${d.building ? html`<span class="spin" style="display:inline-block"></span>` : html`<button class="btn p" data-act="build">Write my arrival pack</button>`}</p></div>`;
   const doc = d.doc, on = doc.changes.filter(c => !c.off).length;
   return html`<div class="cols wide"><div class="col g5">
-    <div class="card col" style="gap:12px"><div class="row"><div class="grow"><div class="eb">Your CV in ${d.profile.country || 'local'} form</div><h3 class="mt1">${on} of ${doc.changes.length} changes on. The facts stay the same.</h3></div>
+    <div class="card col g4"><div class="row"><div class="grow"><div class="eb">Your CV in ${d.profile.country || 'local'} form</div><h3 class="mt1">${on} of ${doc.changes.length} changes on. The facts stay the same.</h3></div>
       ${doc.applied ? html`<span class="chip good">Copy made</span>` : ''}<button class="btn ${doc.applied ? '' : 'p'}" data-act="apply">${doc.applied ? 'Make a fresh copy' : 'Make a copy of my CV with these'}</button></div>
       ${doc.changes.map((c, i) => html`<div class="row top-al" style="gap:12px;${c.off ? 'opacity:.55' : ''}"><button class="switch ${c.off ? '' : 'on'}" role="switch" aria-checked="${c.off ? 'false' : 'true'}" aria-label="Use this change" data-act="toggle" data-i="${i}" data-off="${c.off ? '' : '1'}"></button>
         <div class="grow s">${c.before ? html`<div><span class="del">${c.before}</span></div>` : ''}<div><span class="ins">${c.after}</span></div><div class="xs m">${c.why}</div></div></div>`)}
@@ -242,8 +242,8 @@ function arriving(d) {
     <div class="card p0"><div style="padding:14px 16px 8px"><div class="eb">Your experience, in their terms</div></div><table class="tbl"><thead><tr><th>On your CV</th><th>What a recruiter there recognises</th></tr></thead><tbody>
       ${(doc.terms || []).map(t => html`<tr><td class="s" style="width:40%"><b>${t.yours}</b></td><td class="s"><b class="c-accent">${t.theirs}</b><div class="xs m">${t.why}</div></td></tr>`)}</tbody></table></div>
   </div>
-  <div class="col g5"><div class="card"><div class="row"><h4 class="grow">Questions newcomers get</h4><button class="btn sm ghost" data-act="build" data-confirm="Write the whole pack again? Your switches are reset.">Write again</button></div><p class="xs m" style="margin-top:3px">Ready answers. Fill the [gaps] only you know.</p>
-    <div class="col mt4" style="gap:12px">${(doc.screening || []).map(q => html`<div class="s"><b>${q.q}</b><div class="ink2 quote" style="margin-top:3px">${q.a}</div></div>`)}</div></div></div></div>`;
+  <div class="col g5"><div class="card"><div class="row"><h4 class="grow">Questions newcomers get</h4><button class="btn sm ghost" data-act="build" data-confirm="Write the whole pack again? Your switches are reset.">Write again</button></div><p class="xs m mt1">Ready answers. Fill the [gaps] only you know.</p>
+    <div class="col mt4 g4">${(doc.screening || []).map(q => html`<div class="s"><b>${q.q}</b><div class="ink2 quote mt1">${q.a}</div></div>`)}</div></div></div></div>`;
 }
 
 // Job Hunt on the phone: a second door, shut unless the person opens it.
@@ -282,10 +282,10 @@ function ownCalendar(c) {
       <li>Paste it below and press <b>Connect</b>.</li></ol>`}
     <label class="field">${c.has_url ? 'Secret address' : 'Secret address in iCal format'} <span class="h">Works like a password: anyone who has it can read your calendar. It is kept only in Job Hunt's data file on this computer.</span><input type="password" name="url" placeholder="${c.has_url ? 'Saved. Paste to replace.' : 'https://calendar.google.com/calendar/ical/…/basic.ics'}" autocomplete="off"></label>
     <div class="row wrap"><button class="btn p">${c.on ? 'Read it now' : 'Connect'}</button>${c.has_url ? html`<button type="button" class="btn danger" data-act="forgetcal" data-confirm="Stop reading your calendar? The address and everything read from it are removed from Job Hunt.">Disconnect</button>` : ''}</div>
-    ${c.on && c.free?.length ? html`<div><div class="eb">When you are free</div><p class="xs m" style="margin-top:3px">Working hours on the coming working days with nothing in your calendar or in Job Hunt.</p><ul class="s" style="margin:6px 0 0 18px">${c.free.map(t => html`<li>${slot(t)}</li>`)}</ul>
+    ${c.on && c.free?.length ? html`<div><div class="eb">When you are free</div><p class="xs m mt1">Working hours on the coming working days with nothing in your calendar or in Job Hunt.</p><ul class="s" style="margin:6px 0 0 18px">${c.free.map(t => html`<li>${slot(t)}</li>`)}</ul>
       <button type="button" class="btn sm mt3" data-act="copyfree" data-text="${c.free.map(slot).join('\n')}">Copy these times</button></div>` : ''}
     <div class="hr"></div>
-    <div data-set="talkset"><div class="eb">When you can do interviews</div><p class="xs m" style="margin-top:3px">When an employer asks for your availability, the drafted reply offers free times inside these hours${c.on ? '' : ' (once your calendar is connected; until then the draft leaves gaps for you to fill)'}. A message that fixes one time puts the interview into Interviews by itself.</p>
+    <div data-set="talkset"><div class="eb">When you can do interviews</div><p class="xs m mt1">When an employer asks for your availability, the drafted reply offers free times inside these hours${c.on ? '' : ' (once your calendar is connected; until then the draft leaves gaps for you to fill)'}. A message that fixes one time puts the interview into Interviews by itself.</p>
       <div class="grid4 mt3"><label class="field">From <span class="h">Hour, 0 to 22.</span><input type="number" name="t_from" min="0" max="22" value="${c.talkset?.from ?? 9}"></label><label class="field">Until <span class="h">Hour, up to 24.</span><input type="number" name="t_to" min="1" max="24" value="${c.talkset?.to ?? 17}"></label><label class="field">Minutes each<input type="number" name="t_minutes" min="15" max="240" step="15" value="${c.talkset?.minutes ?? 60}"></label><label class="field">Times to offer<input type="number" name="t_offer" min="1" max="6" value="${c.talkset?.offer ?? 3}"></label></div>
       <button type="button" class="btn sm mt3" data-act="savetalkset">Save these hours</button></div>
     <p class="xs m">Outlook and iCloud calendars have such an address too (Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS). To have Job Hunt put interviews <b>into</b> Google Calendar and follow moves made there, sign in under <b>Google Calendar, both ways</b>.</p></form>`;
@@ -434,7 +434,7 @@ function youPage(d, route) {
     ${folds('Your details', 'Used in every CV, letter and form. Claude never invents beyond it.', [P.me], open, route)}
     ${folds('What you are looking for', 'Every title is searched in every place.', [P.look, P.where], open, route)}
     ${folds('What you want from a job', 'Claude weighs every role by these when it reads it. Hard limits set a role aside without reading it.', [P.wants, P.matters, P.limits], open, route)}
-    ${aboutSide(d, route, html`<div class="card row" style="gap:12px"><div class="grow"><h4>Arriving${country ? ` in ${country}` : ''}</h4><p class="xs m" style="margin-top:3px">Your CV in local form, your experience in their terms, and ready answers to the questions newcomers get.</p></div><a class="btn sm" href="#/you/arriving">Open</a></div>`)}</div>`;
+    ${aboutSide(d, route, html`<div class="card row g4"><div class="grow"><h4>Arriving${country ? ` in ${country}` : ''}</h4><p class="xs m mt1">Your CV in local form, your experience in their terms, and ready answers to the questions newcomers get.</p></div><a class="btn sm" href="#/you/arriving">Open</a></div>`)}</div>`;
 }
 function group(tab, d, route) {
   const open = openOf(route);
@@ -501,7 +501,7 @@ const VPN_STATE = { working: ['good', 'Working'], problem: ['warn', 'Problem'], 
 // file, and a switch for each source. The file's key never comes back here.
 function vpnCard(d) {
   const v = d.vpn || { through: [], choices: [] };
-  return html`<div class="card col" style="gap:12px" data-set="vpn">
+  return html`<div class="card col g4" data-set="vpn">
     <p class="s m">Some job sources turn away the country you are in. Job Hunt can send just those through a VPN server in a country they serve. Only the sources switched on below go through it: Claude, your inbox, everything else in Job Hunt and the rest of your computer stay on your own connection, and the VPN app doesn't need to be open. Once a file is here, a source that turns your country away is switched on by itself.</p>
     <div class="row wrap g4"><b class="s grow">${v.server ? html`Server: ${v.server}` : 'No VPN file yet'}</b>
       <label class="btn sm ${v.server ? '' : 'p'}" title="A WireGuard configuration file from your VPN account">${v.server ? 'Choose another file' : 'Choose a WireGuard file'}<input type="file" accept=".conf,text/plain" hidden data-on="change" data-act="vpnfile"></label>
@@ -515,7 +515,7 @@ function vpnCard(d) {
         return html`<tr><td><input type="checkbox" aria-label="Send ${c.name} through the VPN" data-on="change" data-act="vpnthrough" data-id="${c.id}" ${v.through.includes(c.id) ? 'checked' : ''}></td>
           <td><b class="s">${c.name}</b>
             ${st.state === 'problem' && st.note ? html`<div class="xs c-crit">${st.note}</div>` : ''}
-            ${t ? html`<div class="xs" style="margin-top:3px">Test just now: ${t.ok ? html`<b class="c-good">working</b>, ${t.note || `${t.found} found`}` : skipped ? html`<span class="m">skipped. ${t.note}</span>` : html`<b class="c-crit">not working</b>. ${t.note}`}</div>` : ''}</td>
+            ${t ? html`<div class="xs mt1">Test just now: ${t.ok ? html`<b class="c-good">working</b>, ${t.note || `${t.found} found`}` : skipped ? html`<span class="m">skipped. ${t.note}</span>` : html`<b class="c-crit">not working</b>. ${t.note}`}</div>` : ''}</td>
           <td><span class="chip ${tone}">${word}</span></td>
           <td class="s m">${st.at ? html`${ago(st.at)} · <b style="color:var(--ink)">${st.seen}</b> found, ${st.new} new` : '–'}</td></tr>`;
       })}</tbody></table>
@@ -547,7 +547,7 @@ function moreSources(d) {
         ${!alerts && !indeed && s.has_key ? html`<button type="button" class="btn sm" data-act="testsource" data-id="${s.id}" data-busy="${s.id === 'apify' ? 'Searching LinkedIn, about a minute…' : 'Asking…'}" title="${s.id === 'apify' ? 'Runs one real LinkedIn search for 10 postings through your scraper (about a cent) and says what came back.' : 'Runs one small search now and says what came back.'}">Test</button><button type="button" class="btn sm ghost" data-act="delsource" data-id="${s.id}" data-confirm="Remove the key for ${s.name}? Roles already found there stay.">Remove the key</button>` : ''}
         <span class="grow"></span>${s.at ? html`<span class="xs m">Last answered ${ago(s.at)}: ${s.seen} posting${s.seen === 1 ? '' : 's'}${alerts || s.new ? `, ${s.new} new` : ''}</span>` : ''}</div></form>`;
   };
-  return html`<div class="card col" style="gap:12px" data-set="sources"><div><h3>Keys for job sources</h3>
+  return html`<div class="card col g4" data-set="sources"><div><h3>Keys for job sources</h3>
     <p class="s m mt1">Other places Job Hunt can search with your titles and city. Each needs a key that you get yourself; what each plan allows is said under it. A new key is tried with one small search before it is saved. A key is kept only in Job Hunt's data file on this computer and is sent only to the service it is for.</p></div>
     ${(d.more || []).map(row)}</div>`;
 }
@@ -602,7 +602,7 @@ function suggested(d) {
   const top = Math.max(...sg.hours.map(h => h.n), 1), hh = h => String(h).padStart(2, '0') + ':00';
   const span = sg.from === sg.to ? 'all day' : `between ${hh(sg.from)} and ${hh(sg.to)}`;
   return html`<div class="col g3" style="border-top:1px solid var(--line2);padding-top:10px"><b class="s">Suggested from your own postings</b>
-    <div class="row" style="gap:2px;align-items:end;height:44px" role="img" aria-label="How many of your postings went up in each hour of the day">${sg.hours.map(h => html`<span title="${hh(h.hour)}: ${h.n} posting${h.n === 1 ? '' : 's'}" style="flex:1;min-width:3px;height:${Math.max(2, Math.round(40 * h.n / top))}px;border-radius:2px;background:var(--${sg.peaks.includes(h.hour) ? 'accent' : 'line'})"></span>`)}</div>
+    <div class="row g0" style="align-items:end;height:44px" role="img" aria-label="How many of your postings went up in each hour of the day">${sg.hours.map(h => html`<span title="${hh(h.hour)}: ${h.n} posting${h.n === 1 ? '' : 's'}" style="flex:1;min-width:3px;height:${Math.max(2, Math.round(40 * h.n / top))}px;border-radius:2px;background:var(--${sg.peaks.includes(h.hour) ? 'accent' : 'line'})"></span>`)}</div>
     <div class="row xs m" style="justify-content:space-between"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
     <p class="s ink2">Of the ${sg.seen} roles found for you lately that say when they went up, most went up around ${sg.peaks.map(hh).join(', ')}. Full searches at <b>${sg.full.map(hhmm).join(', ')}</b> and quick checks <b>${span}</b> would find them while few have applied.</p>
     <div class="row">${sg.same ? html`<span class="chip good">Your times follow this</span>` : html`<button type="button" class="btn sm" data-act="usesuggest" data-busy="Saving…">Use these times</button>`}</div></div>`;
@@ -613,11 +613,11 @@ function panel(d) {
   const addr = (name, a) => html`<span class="row g2"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s)">${a}</code><button type="button" class="btn sm" data-act="copytext" data-text="${a}" title="Copies the address. Paste it into the address bar of ${name}; a page cannot open it for you.">Copy</button></span>`;
   return html`<div class="grid2" style="align-items:start"><div class="card col g4" data-set="panel"><div class="row"><h3 class="grow">Browser side panel</h3><span class="chip ${ext.paired_at ? 'good' : ''}">${ext.paired_at ? 'Connected' : 'Not connected'}</span></div>
       <p class="s m">Sits beside a posting or an application form in Chrome or Edge: shows your fit, attaches your documents and fills in answers. You read the form and press Submit yourself; the side panel never does.</p>
-      ${d.ext_pending ? html`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><p class="s"><b>A side panel is asking to connect.</b> It shows the code <b style="font-size:16px;letter-spacing:.08em">${d.ext_pending}</b>. Approve only if the Job Hunt side panel in your browser shows the same code.</p><div class="row mt3"><button class="btn p sm" data-act="pair">Approve</button></div></div>` : ''}
+      ${d.ext_pending ? html`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><p class="s"><b>A side panel is asking to connect.</b> It shows the code <b class="t-l" style="letter-spacing:.08em">${d.ext_pending}</b>. Approve only if the Job Hunt side panel in your browser shows the same code.</p><div class="row mt3"><button class="btn p sm" data-act="pair">Approve</button></div></div>` : ''}
       ${ext.paired_at ? html`<div class="row"><span class="xs m grow">Connected ${rel(ext.paired_at)} · code ${ext.code}</span><button class="btn sm" data-act="unpair">Disconnect</button></div>` : ''}</div>
-    <div class="card col" style="gap:12px"><h3>${ext.paired_at ? 'Putting it in another browser' : 'Getting it'}</h3>
-      <div class="s"><b>1. Have the folder.</b> ${d.ext_dir ? html`It came with Job Hunt and is already on this computer:<div class="row g2" style="margin-top:5px;flex-wrap:wrap"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s);word-break:break-all">${d.ext_dir}</code><button type="button" class="btn sm" data-act="copytext" data-text="${d.ext_dir}">Copy</button><button type="button" class="btn sm" data-act="openfolder" data-what="extension">Open the folder</button></div><div class="xs m" style="margin-top:5px">Or <a href="/extension.zip" download>download it as a zip</a> for another computer.</div>` : html`<div class="row" style="margin-top:5px"><a class="btn p" href="/extension.zip" download>Download the side panel</a></div><div class="xs m" style="margin-top:5px">Unpack the zip somewhere it can stay, such as Documents. The browser reads it from there every time.</div>`}</div>
-      <div class="s"><b>2. Open your browser's extensions page.</b><div class="row g5" style="margin-top:5px;flex-wrap:wrap">${addr('Chrome', 'chrome://extensions')}${addr('Edge', 'edge://extensions')}</div></div>
+    <div class="card col g4"><h3>${ext.paired_at ? 'Putting it in another browser' : 'Getting it'}</h3>
+      <div class="s"><b>1. Have the folder.</b> ${d.ext_dir ? html`It came with Job Hunt and is already on this computer:<div class="row g2 mt2" style="flex-wrap:wrap"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s);word-break:break-all">${d.ext_dir}</code><button type="button" class="btn sm" data-act="copytext" data-text="${d.ext_dir}">Copy</button><button type="button" class="btn sm" data-act="openfolder" data-what="extension">Open the folder</button></div><div class="xs m mt2">Or <a href="/extension.zip" download>download it as a zip</a> for another computer.</div>` : html`<div class="row mt2"><a class="btn p" href="/extension.zip" download>Download the side panel</a></div><div class="xs m mt2">Unpack the zip somewhere it can stay, such as Documents. The browser reads it from there every time.</div>`}</div>
+      <div class="s"><b>2. Open your browser's extensions page.</b><div class="row g5 mt2" style="flex-wrap:wrap">${addr('Chrome', 'chrome://extensions')}${addr('Edge', 'edge://extensions')}</div></div>
       <div class="s"><b>3. Switch on "Developer mode"</b>, press <b>Load unpacked</b> and pick the folder from step 1.</div>
       <div class="s"><b>4. Open the side panel</b> by pressing the Job Hunt icon in the browser's toolbar (pin it from the puzzle-piece menu). It shows a code.</div>
       <div class="s"><b>5. Come back to this page</b> and press Approve when the same code appears here.</div>
@@ -647,8 +647,8 @@ const LOOKS = [
   ['page', 'Blocks', 'Each block in its own box, or one open page with a thin line between blocks.', [['boxes', 'Boxes', 'Every block in its own rounded box.'], ['open', 'Open page', 'One open page; blocks are separated by a line.']]],
 ];
 function looks() {
-  return html`<div class="card row wrap" style="gap:12px" data-set="theme"><div class="grow" style="min-width:200px"><h4 class="cardname">How it looks</h4><p class="xs m" style="margin-top:3px">Remembered on this computer.</p></div>
-    ${LOOKS.map(([key, name, about, opts]) => html`<div class="row wrap" style="gap:12px;flex-basis:100%;border-top:1px solid var(--line2);padding-top:10px"><div class="grow" style="min-width:200px"><b class="s">${name}</b><p class="xs m" style="margin-top:2px">${about}</p></div>
+  return html`<div class="card row wrap g4" data-set="theme"><div class="grow" style="min-width:200px"><h4 class="cardname">How it looks</h4><p class="xs m mt1">Remembered on this computer.</p></div>
+    ${LOOKS.map(([key, name, about, opts]) => html`<div class="row wrap g4" style="flex-basis:100%;border-top:1px solid var(--line2);padding-top:10px"><div class="grow" style="min-width:200px"><b class="s">${name}</b><p class="xs m mt0">${about}</p></div>
       <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
 }
 
@@ -658,20 +658,20 @@ const bytes = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1
 function copies(b, route, pick) {
   if (!b) return '';
   const all = b.copies || [], shown = all, st = b.staged;
-  return html`<div class="card col g4" style="padding-bottom:14px" data-set="copies"><div class="row"><div class="grow"><h4 class="cardname">Saved copies</h4><p class="xs m" style="margin-top:3px">A copy of all your data is saved every day and the newest ${b.keep} are kept.</p></div>
+  return html`<div class="card col g4" style="padding-bottom:14px" data-set="copies"><div class="row"><div class="grow"><h4 class="cardname">Saved copies</h4><p class="xs m mt1">A copy of all your data is saved every day and the newest ${b.keep} are kept.</p></div>
       <button class="btn sm" data-act="backup" title="Saves a copy of all your data now, as today's copy.">Save a copy now</button></div>
-    ${st ? html`<div class="s" style="background:var(--warn-soft);padding:10px 12px;border-radius:var(--r-m)"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
+    ${st ? html`<div class="s inset warn"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
         <div class="row wrap mt3 g3">${b.can_restart ? html`<button class="btn sm p" data-act="restart" data-confirm="Restart Job Hunt now? It stops for a few seconds, puts the copy back and comes back by itself.">Restart Job Hunt now</button>` : html`<span class="xs"><b>Stop Job Hunt</b> with the button above, then start it again from the Start menu.</span>`}<button class="btn sm" data-act="cancelrestore" title="Forgets the copy that was waiting. Your data stays as it is.">Don't put it back</button></div></div>` : ''}
     ${all.length ? html`<table class="tbl" style="margin:0 -6px;width:calc(100% + 12px)"><thead><tr><th>Saved</th><th>What</th><th>Size</th><th></th></tr></thead><tbody>
       ${shown.map(c => html`<tr><td class="s nw" title="${exact(c.at)}"><b>${new Date(c.at * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> <span class="m">${new Date(c.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td><td class="s m" title="${c.name}">${c.what || (c.before ? 'Before a restore' : 'Daily copy')}</td><td class="s m nw">${bytes(c.size)}</td>
-        <td style="text-align:right">${st && st.name === c.name ? html`<span class="chip warn">Waiting</span>` : html`<button class="btn sm" data-act="restore" data-name="${c.name}" data-busy="Checking…" data-confirm="Put back the copy from ${exact(c.at)}?\n\nEverything added or changed since then is replaced. What you have now is saved first, as a copy of its own, so you can come back to it.\n\nNothing changes until Job Hunt next starts." title="Checks this copy and gets it ready. It takes the place of your data when Job Hunt next starts; what you have now is saved first.">Restore this copy</button>`}</td></tr>`)}</tbody></table>
+        <td class="ta-r">${st && st.name === c.name ? html`<span class="chip warn">Waiting</span>` : html`<button class="btn sm" data-act="restore" data-name="${c.name}" data-busy="Checking…" data-confirm="Put back the copy from ${exact(c.at)}?\n\nEverything added or changed since then is replaced. What you have now is saved first, as a copy of its own, so you can come back to it.\n\nNothing changes until Job Hunt next starts." title="Checks this copy and gets it ready. It takes the place of your data when Job Hunt next starts; what you have now is saved first.">Restore this copy</button>`}</td></tr>`)}</tbody></table>
 `
       : html`<p class="s m">No copies yet. The first is saved within a day, or press Save a copy now.</p>`}
     <div class="hr"></div>
     <div class="col g2" data-set="cloud"><h4>On another computer, or safe if this one breaks</h4>
       <p class="xs m">Keep the copies inside a cloud drive's folder and the drive's own program carries them off this computer. On the other computer, install Job Hunt and keep its copies in the same folder: when it starts, it offers to carry on where you left off. A spreadsheet of your applications is kept there too, up to date. Use Job Hunt on one computer at a time: nothing is merged.</p>
       ${b.other ? html`<div style="background:var(--accent-soft);padding:10px 12px;border-radius:var(--r-m)">${carryOn(b.other)}</div>` : ''}
-      ${handed ? html`<div class="s" style="background:var(--good-soft, var(--accent-soft));padding:10px 12px;border-radius:var(--r-m)"><b>Handed over at ${when(handed.at)}.</b> A fresh copy is in ${handed.dir}. Stop Job Hunt here, then open it on the other computer and choose Continue. Give the drive a minute to carry the copy across.
+      ${handed ? html`<div class="s inset good"><b>Handed over at ${when(handed.at)}.</b> A fresh copy is in ${handed.dir}. Stop Job Hunt here, then open it on the other computer and choose Continue. Give the drive a minute to carry the copy across.
         <div class="row mt3"><button class="btn sm" data-act="quit" data-confirm="Stop Job Hunt on this computer?">Stop Job Hunt here</button></div></div>`
         : b.custom ? html`<div class="row wrap g3"><button class="btn sm" data-act="handover" data-busy="Saving…" title="Saves a fresh copy in the copies folder now, for the other computer to carry on from.">Hand over to the other computer</button><span class="xs m grow">This computer is ${b.computer}.</span></div>` : ''}
       ${(b.cloud || []).length ? html`<div class="row wrap">${b.cloud.map(c => c.used ? html`<span class="chip good" title="${c.dir}">Copies are kept in ${c.name}</span>` : html`<button class="btn sm" data-act="cloudcopies" data-dir="${c.dir}" title="Makes the folder ${c.dir} and keeps the copies there, refreshed every three hours.">Keep copies in ${c.name}</button>`)}</div>`
@@ -686,7 +686,7 @@ function copies(b, route, pick) {
 function filesCard(fl) {
   if (!fl) return '';
   const shown = fl.folders.slice(0, listSize('files'));
-  return html`<div class="card col g4" data-set="files"><div class="row"><div class="grow"><h4 class="cardname">Your CVs and letters as files</h4><p class="xs m" style="margin-top:3px">Each CV and letter Job Hunt writes is also saved as Word and PDF, in a folder of its own for each role.</p></div>${fl.dir ? html`<button class="btn sm" data-act="showfiles" data-folder="">Show files</button>` : ''}</div>
+  return html`<div class="card col g4" data-set="files"><div class="row"><div class="grow"><h4 class="cardname">Your CVs and letters as files</h4><p class="xs m mt1">Each CV and letter Job Hunt writes is also saved as Word and PDF, in a folder of its own for each role.</p></div>${fl.dir ? html`<button class="btn sm" data-act="showfiles" data-folder="">Show files</button>` : ''}</div>
     <form data-act="savefiles" class="col g3">
       <label class="row s w5"><input type="checkbox" name="on" ${fl.off ? '' : 'checked'}> Keep every CV and letter in a folder</label>
       <label class="field">Folder <span class="h">The whole path. Leave empty for ${fl.default || 'Documents'}.</span><input type="text" name="dir" value="${fl.custom ? fl.dir : ''}" placeholder="${fl.default}" autocomplete="off" spellcheck="false"></label>
@@ -705,7 +705,7 @@ function computerRows(d, route) {
   const version = html`<div class="col g4" data-set="version">
       ${d.update ? html`<div class="s" style="background:var(--accent-soft);padding:9px 11px;border-radius:var(--r-m)"><div class="row"><b class="grow">Version ${d.update.version} is ready.</b>${st.can_install ? html`<button class="btn sm p" data-update title="Downloads it, checks it is the file that was published, installs it and starts Job Hunt again. About a minute. Your data stays.">Install now</button>` : html`<a class="btn sm p" href="${d.update.url}">Download the installer</a>`}</div>
         ${st.can_install ? '' : html`<p class="xs m mt1">This copy wasn't put here by the installer, so it can't replace itself. Run the installer; your data stays.</p>`}
-        ${d.update.notes ? html`<details class="mt2"><summary class="xs">What changes</summary><div class="news xs mt1"><ul style="margin:0 0 0 18px;display:grid;gap:5px">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
+        ${d.update.notes ? html`<details class="mt2"><summary class="xs">What changes</summary><div class="news xs mt1"><ul class="g2" style="margin:0 0 0 18px;display:grid">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
         : html`<p class="s m">Job Hunt ${d.version} is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
       <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
   const data = html`<div class="col g4" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:var(--r-s);word-break:break-all">${d.dir}</code>
@@ -742,7 +742,7 @@ function debugging(d) {
       <p class="xs m">The newest 45 lines. Copy or save for the rest.</p></div>` : ''}
     ${d.problems?.length ? html`<div class="card"><h4>Recent problems</h4><div class="col s mt4 g3">${d.problems.map(a => html`<div class="row top-al g4"><span class="xs m fn" style="width:70px">${rel(a.at)}</span><span>${a.text}</span></div>`)}</div></div>` : ''}
   </div><div class="col g5">
-    <div class="card" data-set="calls"><h4>Claude, lately</h4><p class="xs m" style="margin-top:3px">${d.today.calls} calls in the last day, ${d.week.calls} this week${d.week.cost ? html` · $${d.week.cost.toFixed(2)}` : ''}${d.week.errors ? html` · ${d.week.errors} failed` : ''}</p>
+    <div class="card" data-set="calls"><h4>Claude, lately</h4><p class="xs m mt1">${d.today.calls} calls in the last day, ${d.week.calls} this week${d.week.cost ? html` · $${d.week.cost.toFixed(2)}` : ''}${d.week.errors ? html` · ${d.week.errors} failed` : ''}</p>
       <table class="tbl mt3"><tbody>${(d.calls || []).map(c => html`<tr><td class="xs m nw">${when(c.at)}</td><td class="s">${c.task.replace(/_/g, ' ')}</td><td class="xs m">${(c.ms / 1000).toFixed(1)} s</td><td class="xs c-crit">${c.error ? c.error.slice(0, 80) : ''}</td></tr>`)}</tbody></table></div>
     ${d.changes?.length ? html`<div class="card"><h4>Changes Job Hunt made to your settings</h4><div class="col s mt4 g3">${d.changes.map(c => html`<div class="row top-al g4"><span class="xs m fn" style="width:70px">${rel(c.at)}</span><span class="grow">${c.what} <span class="m">· ${c.why}</span></span></div>`)}</div></div>` : ''}
   </div></div>`;

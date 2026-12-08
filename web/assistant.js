@@ -67,7 +67,7 @@ function ideas() {
     : ['What should I do first today?', 'Which roles have the fewest applicants right now?', 'Prepare the three best roles I have not applied to', 'Add this posting (attach a screenshot or paste it)'];
   return html`<div class="hello"><div class="mark">${new Safe(SPARK)}</div><h3>Ask, or say what to do</h3>
     <p class="s m">Claude sees what you see in Job Hunt and can do what the screens do: find, prepare, draft, file, change. It asks before removing anything, and it never sends or submits.</p>
-    <div class="col g2" style="margin-top:12px">${list.map(x => html`<button type="button" class="idea" data-chat="idea">${x}</button>`)}</div></div>`;
+    <div class="col g2 mt4">${list.map(x => html`<button type="button" class="idea" data-chat="idea">${x}</button>`)}</div></div>`;
 }
 
 function renderLog(stick) {

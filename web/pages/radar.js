@@ -7,7 +7,7 @@ function run(r) {
   const probs = s.problems || [];
   return html`<div class="row top-al g4"><span class="xs m fn" style="width:74px;padding-top:1px">${rel(r.started_at)}</span>
     <span class="grow s"><b>${kind}</b>${r.state === 'running' ? html` <span class="chip blue">running</span>` : html`: ${s.seen || 0} postings in ${s.looked || 0} places, <b>${s.new || 0} new</b>, ${s.cleared || 0} set aside by the rules, ${s.kept || 0} worth a look${s.prepared ? html`, ${s.prepared} prepared` : ''}.`}
-      ${probs.length ? html`<details style="margin-top:2px"><summary class="xs c-warn">${probs.length} place${probs.length === 1 ? '' : 's'} didn't answer</summary><div class="xs m pre">${probs.join('\n')}</div></details>` : ''}</span></div>`;
+      ${probs.length ? html`<details class="mt0"><summary class="xs c-warn">${probs.length} place${probs.length === 1 ? '' : 's'} didn't answer</summary><div class="xs m pre">${probs.join('\n')}</div></details>` : ''}</span></div>`;
 }
 
 // Every place Job Hunt looks, worst first, with its switch and what to do about it.
@@ -38,14 +38,14 @@ function sourcesCard(list, pv, route) {
     <tbody>${rows.map(s => { const [tone, word] = resting(s) ? ['', `Resting until ${clock(s.until)}`] : bad(s) ? SRC_STATE.problem : SRC_STATE[s.state] || SRC_STATE.none, p = place(s.id); return html`<tr>
       <td>${sw(p)}</td>
       <td class="s"><b>${s.name}</b>${s.what ? html` <span class="m">· ${s.what}</span>` : ''}
-        ${s.failed?.length ? html`<div class="xs c-crit" style="margin-top:2px">${s.failed.length} didn't answer: ${s.failed.map(f => f.split(': ')[0]).join(', ')}</div>
+        ${s.failed?.length ? html`<div class="xs c-crit mt0">${s.failed.length} didn't answer: ${s.failed.map(f => f.split(': ')[0]).join(', ')}</div>
           <div class="xs m pre" id="failed-${s.id}" hidden style="margin-top:4px">${s.failed.join('\n')}
 Each employer's page has its careers page address, which you can correct.</div>`
           : s.note ? html`<div class="xs" style="margin-top:2px;color:var(--${broken(s) ? 'crit' : 'muted'})">${s.note}</div>` : ''}
-        ${s.id === 'sites' && sites.length ? html`<div class="xs m" style="margin-top:2px">${sites.length} ${sites.length === 1 ? 'site' : 'sites'}, each below</div>` : ''}</td>
+        ${s.id === 'sites' && sites.length ? html`<div class="xs m mt0">${sites.length} ${sites.length === 1 ? 'site' : 'sites'}, each below</div>` : ''}</td>
       <td><span class="chip ${tone}">${word}</span></td><td class="s nw">${s.at ? ago(s.at) : none}</td>
       <td class="s nw">${s.at ? html`<b>${s.seen}</b> <span class="m">· ${s.new} new</span>` : none}</td>
-      <td style="text-align:right;white-space:nowrap">${act(s)}</td></tr>
+      <td class="ta-r nw">${act(s)}</td></tr>
       ${s.id === 'sites' ? sites.map(x => siteRow(x, sw, route, none)) : ''}`; })}</tbody></table>
     ${pv && !pv.browser ? html`<p class="xs m" style="padding:10px 16px">Some sites only open in a real browser. Job Hunt found neither Edge nor Chrome on this computer, so those will not answer.</p>` : ''}</div>`;
 }
@@ -58,7 +58,7 @@ function siteRow(x, sw, route, none) {
     <td class="s" style="padding-left:22px"><b>${x.name}</b> <span class="m">· ${x.kind}</span>${x.note ? html`<div class="xs" style="margin-top:2px;color:var(--${rests ? 'muted' : 'warn'})">${x.note}</div>` : ''}</td>
     <td><span class="chip ${tone}">${word}</span></td><td class="s nw">${x.at ? ago(x.at) : none}</td>
     <td class="s nw">${x.at ? html`<b>${x.seen}</b> <span class="m">· ${x.new} new</span>` : none}</td>
-    <td style="text-align:right;white-space:nowrap">${x.at ? html`<a class="btn sm ghost" href="${with_(route, { src: 'sites', place: x.name, show: '' })}" title="Every posting ${x.name} gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${x.mine ? html`<button class="btn sm ghost" data-act="placeoff" data-id="${x.id}" data-confirm="Stop watching ${x.name}? Roles already found there stay.">Remove</button>` : ''}</td></tr>`;
+    <td class="ta-r nw">${x.at ? html`<a class="btn sm ghost" href="${with_(route, { src: 'sites', place: x.name, show: '' })}" title="Every posting ${x.name} gave last time: new, already here, or skipped and why.">Postings</a> ` : ''}${x.mine ? html`<button class="btn sm ghost" data-act="placeoff" data-id="${x.id}" data-confirm="Stop watching ${x.name}? Roles already found there stay.">Remove</button>` : ''}</td></tr>`;
 }
 // Every posting one source gave the last time it was asked, and what became of each.
 const SHOW = [['', 'All'], ['new', 'New'], ['here', 'Already here'], ['skipped', 'Skipped']];
@@ -66,7 +66,7 @@ const SAY_TONE = { new: 'good', here: '', skipped: 'warn' };
 function sourcePostings(sp, route) {
   const show = route.q.show || '', c = sp.counts || {};
   const all = (c.new || 0) + (c.here || 0) + (c.skipped || 0);
-  return html`<div class="col g5" id="srcposts"><div class="stick"><div class="card row wrap g2" style="padding:12px 14px"><a class="btn sm ghost" href="${with_(route, { src: '', place: '', show: '' })}">← All sources</a><b class="grow" style="margin-left:6px">${sp.name}</b>
+  return html`<div class="col g5" id="srcposts"><div class="stick"><div class="card row wrap g2 tight"><a class="btn sm ghost" href="${with_(route, { src: '', place: '', show: '' })}">← All sources</a><b class="grow" style="margin-left:6px">${sp.name}</b>
       ${SHOW.map(([k, v]) => html`<a class="chip ${show === k ? 'on' : ''}" href="${with_(route, { show: k })}">${v} ${k ? c[k] || 0 : all}</a>`)}</div></div>
     <div class="card p0"><p class="s m" style="padding:12px 16px">${sp.at ? html`Every posting it gave in the ${sp.run === 'fast' ? 'quick check' : 'full search'} ${rel(sp.at)}, and what Job Hunt did with each. The fit is from reading it against your CV.${sp.kept < sp.total ? ` The first ${sp.kept.toLocaleString()} of ${sp.total.toLocaleString()} are kept.` : ''}` : 'No search has asked it since Job Hunt began keeping this list. It fills in after the next search.'}</p>
     ${sp.postings.length ? html`<table class="tbl long"><thead><tr><th>Posting</th><th>Seen through</th><th>Fit</th><th>What happened</th></tr></thead>
@@ -102,7 +102,7 @@ function freshTable(list) {
   // As on Today, a narrow window drops the columns it has no room for; pay and fit always stay.
   const f = { where: any('workplace') && w >= 1100, pay: true, seen: any('applicants') && w >= 760, tags: any('tags') && w >= 980 };
   return html`<table class="tbl today fresh"><thead><tr><th>Role · Employer</th>${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.pay ? html`<th style="width:${payWidth(list.map(r => r.pay))}px">Pay</th>` : ''}<th style="width:94px">Fit</th><th style="width:68px">Posted</th>${f.seen ? html`<th style="width:92px">Applicants</th>` : ''}${f.tags ? html`<th style="width:22%">Worth knowing</th>` : ''}<th style="width:150px"></th></tr></thead>
-    <tbody>${list.map(r => { const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at; return html`<tr><td class="rc"><div class="row" style="gap:9px">${tile(r.company, true, r.company_id)}<div class="two"><a class="t" href="#/roles/${r.id}">${r.title}</a><span class="xs ink2">${employer(r.company, r.company_id)}${r.location ? html` <span class="m">· ${r.location}</span>` : ''}</span></div></div></td>
+    <tbody>${list.map(r => { const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at; return html`<tr><td class="rc"><div class="row g4">${tile(r.company, true, r.company_id)}<div class="two"><a class="t" href="#/roles/${r.id}">${r.title}</a><span class="xs ink2">${employer(r.company, r.company_id)}${r.location ? html` <span class="m">· ${r.location}</span>` : ''}</span></div></div></td>
       ${f.where ? html`<td>${WHERE[r.workplace] || ''}</td>` : ''}${f.pay ? html`<td title="${r.pay || ''}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>` : ''}
       <td>${fitPair(r.fit, r.stage === 'ready' ? r.fit_tailored : -1, r.fit_reach)}</td>
       <td title="${exact(at)}"><span style="${age < 86400 ? 'color:var(--hot);font-weight:600' : ''}">${short(at)}</span></td>
@@ -149,7 +149,7 @@ export default {
               <td class="s">${BOARD[x.board_kind] || html`<span class="m">${x.board_note || 'LinkedIn search'}</span>`}</td>
               <td class="s"><b>${x.open_roles}</b>${x.applied ? html` <span class="m">· ${x.applied} applied</span>` : ''}</td><td class="s">${x.best_fit > 0 ? x.best_fit : html`<span class="m">–</span>`}</td>
               <td class="s">${x.people ? html`${x.people}${x.know_you ? html` <b class="c-good">· ${x.know_you} know you</b>` : ''}` : html`<span class="m">–</span>`}</td>
-              <td style="text-align:right;white-space:nowrap">${x.state === 'following' ? html`<button class="btn sm ghost" data-act="state" data-id="${x.id}" data-state="muted">Mute</button>` : html`<button class="btn sm" data-act="state" data-id="${x.id}" data-state="following">Watch</button>`}</td></tr>
+              <td class="ta-r nw">${x.state === 'following' ? html`<button class="btn sm ghost" data-act="state" data-id="${x.id}" data-state="muted">Mute</button>` : html`<button class="btn sm" data-act="state" data-id="${x.id}" data-state="following">Watch</button>`}</td></tr>
               ${x.about ? html`<tr class="about"><td colspan="6" class="s ink2">${x.about}</td></tr>` : ''}`)}
               ${!c.companies.length ? html`<tr><td colspan="6" class="s m" style="padding:22px;text-align:center">No employers here.</td></tr>` : ''}</tbody></table>
             <div style="padding:0 14px 12px">${endless('radar', (c.companies || []).length, c.total)}</div></div>
@@ -159,7 +159,7 @@ export default {
             <div class="row"><button class="btn sm p">Watch this employer</button><button type="button" class="btn sm" data-act="more">Suggest more</button></div></form></div>
         </div></div>` : tab === 'titles' ? html`<div class="cols wide"><div class="col g5">
           <div class="card"><div class="row"><h4 class="grow">Titles searched</h4><a class="s" href="#/you?open=look">Change</a></div>
-            <p class="xs m" style="margin-top:3px">Every title is searched equally often, a step up and sideways included${d.searched_in?.length > 1 ? `, in each of ${d.searched_in.join(', ')}` : ''}.</p>
+            <p class="xs m mt1">Every title is searched equally often, a step up and sideways included${d.searched_in?.length > 1 ? `, in each of ${d.searched_in.join(', ')}` : ''}.</p>
             <div class="row wrap mt3 g2">${titles.map(([t, b]) => html`<span class="chip ${b === 'step_up' ? 'blue' : b === 'sideways' ? 'info' : ''}" title="${BAND[b]}">${t}</span>`)}</div>
             ${d.avoid?.length ? html`<p class="xs m mt3">Never shown: ${d.avoid.join(', ')}</p>` : ''}</div>
         </div><div class="col g5"><div class="card"><h4>When Job Hunt searches</h4><p class="s ink2 mt2">Full searches run at the times you set; in between, Job Hunt keeps checking for postings under two hours old, so you can be among the first ten applicants.</p><p class="s mt3"><a href="#/settings/search?open=schedule">Change the times</a></p></div></div></div>` : html`<div class="col g5"><div class="col g5">

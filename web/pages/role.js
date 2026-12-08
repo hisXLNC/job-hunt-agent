@@ -49,7 +49,7 @@ const STRENGTH = { strong: ['You have it', 'good'], partly: ['Partly', 'warn'], 
 
 function cvSheet(c) {
   const contact = [c.contact?.location, c.contact?.email, c.contact?.phone, ...(c.contact?.links || [])].filter(Boolean).join(' · ');
-  return html`<div class="sheet"><h5>${c.name}</h5>${c.headline ? html`<div>${c.headline}</div>` : ''}<div class="m" style="font-size:11.5px">${contact}</div>
+  return html`<div class="sheet"><h5>${c.name}</h5>${c.headline ? html`<div>${c.headline}</div>` : ''}<div class="m xs">${contact}</div>
     ${c.summary ? html`<p class="mt3">${c.summary}</p>` : ''}
     ${(c.sections || []).map(s => html`<h6>${s.title}</h6>${(s.items || []).map(it => html`${it.heading || it.org || it.dates ? html`<div class="ih"><span>${[it.heading, it.org].filter(Boolean).join(', ')}</span><span style="font-weight:400">${it.dates}</span></div>` : ''}${it.text ? html`<p>${it.text}</p>` : ''}${it.bullets?.length ? html`<ul>${it.bullets.map(b => html`<li>${b}</li>`)}</ul>` : ''}`)}`)}</div>`;
 }
@@ -59,14 +59,14 @@ function postingWords(d) {
   const kw = d.keywords || [];
   if (d.cv || !kw.length) return '';
   const have = kw.filter(k => k.in), lack = kw.filter(k => !k.in);
-  return html`<div style="margin-top:12px"><div class="row wrap"><div class="eb grow">Words a screening system looks for</div><span class="xs m">${have.length} of ${kw.length} in your ${d.keywords_cv || 'CV'} as it is</span></div>
+  return html`<div class="mt4"><div class="row wrap"><div class="eb grow">Words a screening system looks for</div><span class="xs m">${have.length} of ${kw.length} in your ${d.keywords_cv || 'CV'} as it is</span></div>
     <div class="row wrap g2 mt2">${have.map(k => html`<span class="chip good">✓ ${k.word}</span>`)}${lack.map(k => html`<span class="chip">${k.word}</span>`)}</div>
     ${lack.length ? html`<p class="xs m mt2">Checked by itself for every posting Job Hunt reads. Preparing the CV works in the missing ones that are true of you; none is added that is not.</p>` : ''}</div>`;
 }
 
 function why(rd, d) {
   if (!rd || (!rd.summary && !rd.asks?.length)) return '';
-  return html`<div class="card" id="s-why"><div class="eb">Why</div><p style="margin-top:6px;font-size:14.5px">${rd.summary}</p>
+  return html`<div class="card" id="s-why"><div class="eb">Why</div><p class="mt2">${rd.summary}</p>
     ${rd.asks?.length ? html`<table class="tbl mt4"><thead><tr><th>What they ask for</th><th>What you have</th><th></th></tr></thead><tbody>
       ${rd.asks.map(a => { const [l, c] = STRENGTH[a.strength] || ['', '']; return html`<tr><td class="s" style="width:38%"><b>${a.ask}</b></td><td class="s ink2">${a.evidence}</td><td><span class="chip ${c}">${l}</span></td></tr>`; })}</tbody></table>` : ''}
     ${rd.concerns?.length ? html`<div class="mt4"><div class="eb">Worth knowing</div><ul class="s ink2" style="margin:4px 0 0 18px">${rd.concerns.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}${d ? postingWords(d) : ''}</div>`;
@@ -110,11 +110,11 @@ function sent(d) {
     ${earlierNote(d)}${ownFiles(d)}
     <div class="col g3">${doc.changes.map((c, i) => html`<div class="row top-al" style="gap:12px;${c.off ? 'opacity:.55' : ''}">
       <button class="switch ${c.off ? '' : 'on'}" role="switch" aria-checked="${c.off ? 'false' : 'true'}" aria-label="Use this change" data-act="toggle" data-i="${i}" data-off="${c.off ? '' : '1'}"></button>
-      <div class="grow s">${c.before ? html`<div><span class="del">${c.before}</span></div>` : ''}<div>${c.after ? html`<span class="ins">${c.after}</span>` : html`<i class="m">Removed</i>`}</div><div class="xs m" style="margin-top:2px">${c.why}</div>
+      <div class="grow s">${c.before ? html`<div><span class="del">${c.before}</span></div>` : ''}<div>${c.after ? html`<span class="ins">${c.after}</span>` : html`<i class="m">Removed</i>`}</div><div class="xs m mt0">${c.why}</div>
         ${c.after ? html`<details class="xs"><summary class="link">Edit the wording</summary><form data-act="editchange" data-i="${i}" class="col g2 mt2"><textarea name="after" rows="3" aria-label="Your wording for this change">${c.after}</textarea><div class="row"><span class="m grow">Your words go into the CV as they are; they are not checked against your facts.</span><button class="btn sm">Use my wording</button></div></form></details>` : ''}</div></div>`)}
       ${!doc.changes.length ? html`<p class="s m">No changes were needed: your CV already speaks to this role.</p>` : ''}</div>
     ${doc.left_out?.length ? html`<details><summary class="s">${doc.left_out.length} thing${doc.left_out.length === 1 ? '' : 's'} left out on purpose</summary><ul class="s ink2" style="margin:6px 0 0 18px">${doc.left_out.map(x => html`<li><b>${x.what}</b>: ${x.why}</li>`)}</ul></details>` : ''}
-    <details><summary class="s">See the whole CV as it will be sent</summary><div class="mt4">${d.own_cv || d.pdf_gap ? '' : html`<div class="row" style="margin-bottom:8px"><span class="xs m grow">The words, as they read. The page itself, as it will look:</span><a class="btn sm" href="/api/roles/${r.id}/cv.pdf?view=1&v=${stamp(d)}" target="_blank" rel="noopener">Open the PDF</a></div>`}${cvSheet(d.cv.sent)}</div></details>
+    <details><summary class="s">See the whole CV as it will be sent</summary><div class="mt4">${d.own_cv || d.pdf_gap ? '' : html`<div class="row mb3"><span class="xs m grow">The words, as they read. The page itself, as it will look:</span><a class="btn sm" href="/api/roles/${r.id}/cv.pdf?view=1&v=${stamp(d)}" target="_blank" rel="noopener">Open the PDF</a></div>`}${cvSheet(d.cv.sent)}</div></details>
     ${ask('askcv', 'undocv', doc.prev, 'For example: make more of the team I managed', 'What to change in the CV')}
     <div class="hr"></div>
     <div class="row wrap" id="s-letter"><h3 class="grow">Your letter · ${words(d.letter)} words</h3>
@@ -148,7 +148,7 @@ function questions(d) {
 function forecast(d) {
   const r = d.role, f = d.reading?.if_tailored || 0;
   if (d.cv || !(r.fit >= 0) || f <= r.fit) return rings(r.fit, r.fit_tailored);
-  return html`<div class="row g4"><div class="rings">${ring(r.fit, 'Fit now')}</div><div class="col" style="align-items:center;gap:2px" title="Claude's estimate of the fit once your CV is tailored to this posting from what is already true."><span class="xs m">once tailored</span><b style="font-size:15px;color:var(--good)">≈ ${f}</b></div></div>`;
+  return html`<div class="row g4"><div class="rings">${ring(r.fit, 'Fit now')}</div><div class="col g0" style="align-items:center" title="Claude's estimate of the fit once your CV is tailored to this posting from what is already true."><span class="xs m">once tailored</span><b class="t-l" style="color:var(--good)">≈ ${f}</b></div></div>`;
 }
 
 const MONTH = t => new Date(t * 1000).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -158,8 +158,8 @@ function earlierNote(d) {
   const e = d.earlier;
   if (!e) return '';
   const n = (e.added || []).length + (e.removed || []).length;
-  return html`<div class="col g2" style="padding:10px 12px;background:var(--s2);border-radius:var(--r-m)"><span class="s"><b>You applied at ${d.role.company} before</b> (<a href="#/roles/${e.role_id}">${e.title}</a>, ${MONTH(e.at)}). This CV stays close to the one they have${n ? html`: ${n} line${n === 1 ? '' : 's'} differ.` : ': it is the same.'}</span>
-    ${n ? html`<details class="s"><summary class="link">See what differs</summary><div class="col mt2" style="gap:3px">${(e.removed || []).map(x => html`<div><span class="del">${x}</span></div>`)}${(e.added || []).map(x => html`<div><span class="ins">${x}</span></div>`)}</div></details>` : ''}</div>`;
+  return html`<div class="col g2 inset"><span class="s"><b>You applied at ${d.role.company} before</b> (<a href="#/roles/${e.role_id}">${e.title}</a>, ${MONTH(e.at)}). This CV stays close to the one they have${n ? html`: ${n} line${n === 1 ? '' : 's'} differ.` : ': it is the same.'}</span>
+    ${n ? html`<details class="s"><summary class="link">See what differs</summary><div class="col mt2 g1">${(e.removed || []).map(x => html`<div><span class="del">${x}</span></div>`)}${(e.added || []).map(x => html`<div><span class="ins">${x}</span></div>`)}</div></details>` : ''}</div>`;
 }
 
 // The person's own files, sent instead of Job Hunt's.
@@ -184,15 +184,15 @@ function before(d) {
   const wl = d.words?.words, said = w => (wl || []).find(x => x.word.toLowerCase() === w.toLowerCase());
   return html`<div class="card col" id="s-check" style="gap:14px">
     <div class="row"><div class="grow"><div class="eb">Before you send</div><h3 class="mt1">${c ? (look ? `Checked against this posting: ${look} thing${look === 1 ? '' : 's'} to look at` : 'Checked against this posting: nothing to fix') : 'Check the CV that gets sent'}</h3>
-      ${c && d.check_stale ? html`<div class="xs c-warn" style="margin-top:2px">The CV changed since it was checked ${ago(c.at)}.</div>` : ''}</div>
+      ${c && d.check_stale ? html`<div class="xs c-warn mt0">The CV changed since it was checked ${ago(c.at)}.</div>` : ''}</div>
       <button class="btn sm ${c ? '' : 'p'}" data-act="check" data-busy="Checking…" title="Claude reads the CV exactly as it will be sent, requirement by requirement, the way a recruiter skims it.">${c ? 'Check again' : 'Check my CV'}</button></div>
     ${c ? html`<div><div class="row g3"><h4 class="grow">Does your CV show what they ask for?</h4><span class="s m">${count('shown')} shown · ${count('unclear')} unclear · ${count('missing')} missing</span></div>
       <table class="tbl mt2"><tbody>${lines.map((l, i) => { const [w, t] = CHECK[l.status] || CHECK.unclear; const fixable = l.status !== 'shown' && l.fix && !/^leave it out/i.test(l.fix);
-        return html`<tr><td class="s" style="width:32%"><b>${l.ask}</b></td><td class="s ink2">${l.evidence}${l.status !== 'shown' && l.fix ? html`<div class="xs m" style="margin-top:2px">${l.fix}</div>` : ''}</td><td><span class="chip ${t}">${w}</span></td><td style="text-align:right">${fixable ? html`<button class="btn sm" data-act="makeclear" data-i="${i}" data-busy="Writing…" title="Tailors the CV again with this made plain. Only from what is true; the changes before are kept, so you can put them back.">Make it clear</button>` : ''}</td></tr>`; })}</tbody></table></div>` : html`<p class="s m" style="margin-top:-6px">Claude reads it as a recruiter would and says, for each thing the posting asks for, whether the CV shows it, buries it or leaves it out.</p>`}
+        return html`<tr><td class="s" style="width:32%"><b>${l.ask}</b></td><td class="s ink2">${l.evidence}${l.status !== 'shown' && l.fix ? html`<div class="xs m mt0">${l.fix}</div>` : ''}</td><td><span class="chip ${t}">${w}</span></td><td class="ta-r">${fixable ? html`<button class="btn sm" data-act="makeclear" data-i="${i}" data-busy="Writing…" title="Tailors the CV again with this made plain. Only from what is true; the changes before are kept, so you can put them back.">Make it clear</button>` : ''}</td></tr>`; })}</tbody></table></div>` : html`<p class="s m" style="margin-top:-6px">Claude reads it as a recruiter would and says, for each thing the posting asks for, whether the CV shows it, buries it or leaves it out.</p>`}
     ${kw.length ? html`<form data-act="workin"><div class="row g3"><h4 class="grow">Words a screening system looks for</h4><span class="s m">${have.length} of ${kw.length} in your CV${wl ? ` as written · ${wl.filter(x => x.kind !== 'no').length} more in other words` : ''}</span></div>
       ${d.words?.auto?.length ? html`<p class="xs m mt1">Worked in by Job Hunt while preparing, because your work shows them: ${d.words.auto.join(', ')}. “Put it back” under the CV undoes it.</p>` : ''}
       <div class="row wrap g2 mt3">${have.map(k => html`<span class="chip good">✓ ${k.word}</span>`)}${lack.map(k => { const x = said(k.word); return html`<label class="chip ${x && x.kind !== 'no' ? 'blue' : ''}" style="gap:5px;cursor:pointer;${x && x.kind === 'no' ? 'opacity:.6' : ''}" title="${x ? (x.kind === 'no' ? 'Nothing you have done shows this.' : 'Your work shows this in other words: ' + x.where) : ''}"><input type="checkbox" name="w" value="${k.word}" ${!x || x.kind !== 'no' ? 'checked' : ''} style="margin:0">${x && x.kind !== 'no' ? '≈ ' : ''}${k.word}</label>`; })}</div>
-      ${wl?.some(x => x.kind !== 'no') ? html`<table class="tbl mt3"><tbody>${wl.filter(x => x.kind !== 'no').map(x => html`<tr><td class="s" style="width:28%"><b>${x.word}</b></td><td class="s ink2">${x.where}</td><td style="width:1%;white-space:nowrap"><span class="chip ${x.kind === 'shown' ? 'good' : 'warn'}" title="${x.kind === 'shown' ? 'The same thing, in other words' : 'Something near it'}">${x.kind === 'shown' ? 'Same thing' : 'Close'}</span></td></tr>`)}</tbody></table>` : ''}
+      ${wl?.some(x => x.kind !== 'no') ? html`<table class="tbl mt3"><tbody>${wl.filter(x => x.kind !== 'no').map(x => html`<tr><td class="s" style="width:28%"><b>${x.word}</b></td><td class="s ink2">${x.where}</td><td class="nw" style="width:1%"><span class="chip ${x.kind === 'shown' ? 'good' : 'warn'}" title="${x.kind === 'shown' ? 'The same thing, in other words' : 'Something near it'}">${x.kind === 'shown' ? 'Same thing' : 'Close'}</span></td></tr>`)}</tbody></table>` : ''}
       ${wl?.some(x => x.kind === 'no') ? html`<p class="xs m mt2">Not in your work: ${wl.filter(x => x.kind === 'no').map(x => x.word).join(', ')}. Left unticked, so they stay out.</p>` : ''}
       ${lack.length ? html`<div class="row wrap g3 mt3"><span class="xs m grow">${wl && !wl.some(x => x.kind !== 'no') ? 'None of these is in your work, so none is ticked. Tick one only if you have done it.' : wl ? 'Ticked words are worked in where your work shows them, in the posting\'s words.' : 'Ticked words are worked in only where your CV or your facts support them; the rest are left out.'}</span>${wl ? '' : html`<button type="button" class="btn sm" data-act="words" data-busy="Looking…" title="Claude looks through your CVs and facts for each of these words said another way. One request; nothing changes.">Do I show these in other words?</button>`}<button class="btn sm ${wl?.some(x => x.kind !== 'no') ? 'p' : ''}" data-busy="Writing…">Work in the ticked words</button></div>` : ''}</form>` : ''}
     <div><div class="row g3"><h4 class="grow">Will a screening system read it?</h4>${rd.some(x => x.bad) ? html`<span class="chip warn">${rd.filter(x => x.bad).length} to fix</span>` : html`<span class="chip good">Reads cleanly</span>`}</div>
@@ -236,7 +236,7 @@ function offer(d) {
 function afterNo(d) {
   const r = d.role, n = d.noreply;
   if (r.closed !== 'rejected') return '';
-  if (!n) return html`<div class="card row" style="gap:12px"><div class="grow"><h4>They said no</h4><p class="s m">A short, gracious reply keeps the door open for the next role there. Job Hunt writes it; you send it.</p></div><button class="btn sm" data-act="noreply" data-busy="Writing…">Write a reply</button></div>`;
+  if (!n) return html`<div class="card row g4"><div class="grow"><h4>They said no</h4><p class="s m">A short, gracious reply keeps the door open for the next role there. Job Hunt writes it; you send it.</p></div><button class="btn sm" data-act="noreply" data-busy="Writing…">Write a reply</button></div>`;
   return html`<div class="card col g3"><div class="row"><div class="grow"><div class="eb">They said no</div><h4 class="mt1">Your reply${n.to ? html` to ${n.to}` : ''}</h4></div><button class="btn sm ghost" data-act="noreply" data-busy="Writing…">Write it again</button></div>
     ${canOut() ? outForm('noreply', r.id, { to: mailAddr(n.email), subject: replySubject(d.mail, n.email, n.subject), body: n.body }, mailAddr(n.email)) : html`<div class="quote s pre">${n.subject ? html`<b>${n.subject}</b>\n\n` : ''}${n.body}</div><div class="row g2"><button class="btn sm" data-act="noreplycopy">Copy</button><button class="btn sm" data-act="noreplymail">Open in my mail</button></div>`}</div>`;
 }
@@ -246,7 +246,7 @@ function practise(d) {
   const r = d.role;
   if (r.closed || r.stage !== 'interview') return '';
   const next = (d.talks || []).filter(t => t.at > d.now).sort((a, b) => a.at - b.at)[0];
-  return html`<div class="card row" style="gap:12px"><div class="grow"><h4>${next ? html`Interview ${when(next.at)}` : 'Practise the interview'}</h4><p class="s m">Practise it with Claude: one question at a time, as they are likely to ask, with notes on each answer.</p></div><button class="btn sm p" data-act="practise">Practise this interview</button></div>`;
+  return html`<div class="card row g4"><div class="grow"><h4>${next ? html`Interview ${when(next.at)}` : 'Practise the interview'}</h4><p class="s m">Practise it with Claude: one question at a time, as they are likely to ask, with notes on each answer.</p></div><button class="btn sm p" data-act="practise">Practise this interview</button></div>`;
 }
 
 // The same posting on the employer's own site, for a role found on a job board.
@@ -254,7 +254,7 @@ function ownSite(d) {
   const r = d.role, o = d.own_site;
   if (!o || r.closed || stageOrder(r.stage) >= 3) return '';
   const u = safeUrl(o.url);
-  if (u) return html`<div class="card row" style="gap:12px"><div class="grow"><h4>Found on ${r.company}'s own site</h4><p class="s m">Applying there, not through the job board, puts you straight into their system.</p></div><a class="btn sm p" href="${u}" target="_blank" rel="noopener noreferrer">Apply on their site</a></div>`;
+  if (u) return html`<div class="card row g4"><div class="grow"><h4>Found on ${r.company}'s own site</h4><p class="s m">Applying there, not through the job board, puts you straight into their system.</p></div><a class="btn sm p" href="${u}" target="_blank" rel="noopener noreferrer">Apply on their site</a></div>`;
   if (o.note) return html`<div class="row s m g3" style="padding:0 4px"><span class="grow">${o.note}</span><button class="link" data-act="findsite" data-busy="Looking…">Look again</button></div>`;
   if (!d.can_web) return '';
   return html`<div class="row s m g3" style="padding:0 4px"><span class="grow">Found on a job board. Applying on ${r.company}'s own site often reaches them sooner.</span><button class="btn sm" data-act="findsite" data-busy="Looking…">Look on their own site</button></div>`;
@@ -278,7 +278,7 @@ function history(d) {
   const r = d.role;
   return html`
     <div class="card"><h4>What happened</h4><div class="col s mt4 g3">${(d.activity || []).map(a => html`<div class="row top-al g4"><span class="xs m fn" style="width:62px;padding-top:1px">${rel(a.at)}</span><span>${a.text}</span></div>`)}${!(d.activity || []).length ? html`<span class="m">Found ${rel(r.first_seen_at)}.</span>` : ''}</div></div>
-    <div class="card"><h4>Keep the record straight</h4><p class="xs m" style="margin-top:3px">If something happened outside Job Hunt, set it here.</p>
+    <div class="card"><h4>Keep the record straight</h4><p class="xs m mt1">If something happened outside Job Hunt, set it here.</p>
       <div class="row mt3"><select aria-label="Stage" data-on="change" data-act="stage">${Object.entries(STAGE).filter(([k]) => k !== 'new').map(([k, v]) => html`<option value="${k}" ${r.stage === k ? 'selected' : ''}>${v}</option>`)}</select></div>
       <div class="row wrap mt3 g2">${r.closed ? html`<button class="btn sm" data-act="reopen">Bring back</button>` : html`<button class="btn sm" data-act="close" data-how="rejected">They said no</button><button class="btn sm" data-act="close" data-how="withdrawn">I withdrew</button>`}</div></div>`;
 }
@@ -303,9 +303,9 @@ export default {
     const tab = tabFor(d, route), pane = (k, inner) => html`<div class="col g5" data-pane="${k}" role="tabpanel" ${k === tab ? '' : new Safe('hidden')}>${inner}</div>`;
     const r = d.role, url = safeUrl(r.apply_url || r.url), later = !r.closed && r.later_until > d.now;
     return html`<div class="body">
-      <div class="card row rolehead" style="gap:16px;padding:10px 18px">${tile(r.company, false, r.company_id)}
+      <div class="card row rolehead g5" style="padding:10px 18px">${tile(r.company, false, r.company_id)}
         <div class="grow col g2"><div class="row wrap g3">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/you?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
-          <h2 style="font-size:19px">${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
+          <h2>${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · ${r.location}` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
         <div class="col g2">
           ${url ? html`<a class="btn p" href="${url}" target="_blank" rel="noopener noreferrer" title="${r.stage === 'ready' ? FILL_TIP : 'Opens the posting in your browser.'}">${fillName(r.stage)}${OUT}</a>` : ''}

@@ -33,7 +33,7 @@ function title(l) {
 // Adding a lead by hand: behind the button, so the list keeps the whole width.
 let adding = false;
 function addForm() {
-  return html`<div class="card" id="addlead" ${adding ? '' : new Safe('hidden')}><h4>Add a lead</h4><p class="xs m" style="margin-top:3px">Paste a post or an article: someone hiring, a funding round, a new office. Job Hunt does not open LinkedIn pages itself.</p>
+  return html`<div class="card" id="addlead" ${adding ? '' : new Safe('hidden')}><h4>Add a lead</h4><p class="xs m mt1">Paste a post or an article: someone hiring, a funding round, a new office. Job Hunt does not open LinkedIn pages itself.</p>
         <form data-act="add" class="col mt3 g3">
           <label class="field">What it says<textarea name="text" rows="5" required placeholder="Paste the post or the article"></textarea></label>
           <div class="grid2"><label class="field">Employer <span class="h">If you know it</span><input type="text" name="company"></label><label class="field">Link<input type="url" name="url" placeholder="https://"></label></div>
@@ -49,7 +49,7 @@ function list(d, route) {
   const begun = (c.open || 0) + (c.written || 0) + (c.dismissed || 0) > 0;
   return html`<div class="body">
     <div class="card row wrap" style="gap:${begun ? 14 : 20}px;padding:${begun ? '12px 16px' : '20px'}">
-      ${begun ? html`<span class="s grow" style="min-width:240px"><b>Write before the posting goes up.</b> <span class="m">Job Hunt sizes each lead up and says who to write to; you send the note.</span></span>` : html`<div class="grow" style="min-width:260px"><h2 style="font-size:20px">Write before the posting goes up.</h2>
+      ${begun ? html`<span class="s grow" style="min-width:240px"><b>Write before the posting goes up.</b> <span class="m">Job Hunt sizes each lead up and says who to write to; you send the note.</span></span>` : html`<div class="grow" style="min-width:260px"><h2>Write before the posting goes up.</h2>
         <p class="m mt1" style="max-width:660px">Someone saying “we're hiring”, a company that just raised money or opened an office: a short note now reaches a person before a hundred applications do. Job Hunt sizes each lead up and says who to write to. Ask, and it writes the note; you read it, change what you like, and send it yourself.</p></div>`}
       <div class="${begun ? 'row wrap' : 'col'}" style="gap:${begun ? 12 : 8}px;align-items:${begun ? 'center' : 'flex-end'}">${look}<button class="btn" data-act="showadd" aria-expanded="${adding ? 'true' : 'false'}" title="Paste a post or an article you came across: someone hiring, a funding round, a new office.">Add a lead</button>
         <label class="row s g3"><button class="switch ${d.auto ? 'on' : ''}" role="switch" aria-checked="${d.auto ? 'true' : 'false'}" aria-label="Look for news by itself" data-act="auto" data-to="${d.auto ? '' : '1'}"></button>Look by itself every day</label>
@@ -64,11 +64,11 @@ function list(d, route) {
           <td class="s ink2">${l.read.who?.[0] ? html`<b>${l.read.who[0].name || l.read.who[0].title}</b>${l.read.who[0].name ? html`<span class="xs m" style="display:block">${l.read.who[0].title}</span>` : ''}` : html`<span class="m">–</span>`}</td>
           <td>${l.read_at && l.read.hiring ? html`<b style="color:${fitTone(l.fit)}">${l.fit}</b>` : html`<span class="m">–</span>`}</td>
           <td>${where(l)}</td>
-          <td style="text-align:right;white-space:nowrap">${show === 'dismissed' ? html`<button class="btn sm" data-act="restore" data-id="${l.id}">Bring back</button>` : html`<a class="btn sm ${!l.sent_at && l.read_at ? 'p' : ''}" href="#/leads/${l.id}">${l.due ? 'Follow up' : 'Open'}</a>`}</td></tr>`)}</tbody></table></div>${endless('leads', d.leads.length, d.total)}`
+          <td class="ta-r nw">${show === 'dismissed' ? html`<button class="btn sm" data-act="restore" data-id="${l.id}">Bring back</button>` : html`<a class="btn sm ${!l.sent_at && l.read_at ? 'p' : ''}" href="#/leads/${l.id}">${l.due ? 'Follow up' : 'Open'}</a>`}</td></tr>`)}</tbody></table></div>${endless('leads', d.leads.length, d.total)}`
         : html`<div class="card empty"><h3>${show === 'written' ? 'Nobody written to yet' : show === 'dismissed' ? 'Nothing set aside' : 'No leads yet'}</h3><p>${show === 'open' ? 'Look for news, paste a post you came across, or open a LinkedIn search beside the side panel.' : ''}</p></div>`}
     </div>
     <div class="under">
-      <div class="card"><h4>Hiring posts on LinkedIn</h4><p class="xs m" style="margin-top:3px">Open a search, then press “Send hiring posts to Leads” in the side panel. It keeps the posts that read like someone hiring.</p>
+      <div class="card"><h4>Hiring posts on LinkedIn</h4><p class="xs m mt1">Open a search, then press “Send hiring posts to Leads” in the side panel. It keeps the posts that read like someone hiring.</p>
         ${d.searches?.length ? html`<div class="col s mt4 g2">${d.searches.map(x => html`<a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer">“hiring” ${x.title}</a>`)}</div>` : html`<p class="s m mt3">Add the titles you look for under Roles, Titles first.</p>`}</div>
     </div></div></div>`;
 }
@@ -116,17 +116,17 @@ function one(l) {
   const r = l.read, url = safeUrl(l.url), authorUrl = safeUrl(l.author_url);
   const w = WORTH[r.worth] || WORTH.maybe;
   return html`<div class="body cols wide"><div class="col g5">
-    <div class="card col g3" style="padding:20px"><div class="row wrap g2">${fresh(l)}<span class="chip">${KINDS[l.kind] || 'Lead'}</span>${l.read_at ? html`<span class="chip ${r.hiring ? w[0] : ''}">${r.hiring ? w[1] : 'Not hiring, as far as Job Hunt can tell'}</span>` : html`<span class="chip">Being read</span>`}${l.sent_at ? where(l) : ''}
+    <div class="card col g3"><div class="row wrap g2">${fresh(l)}<span class="chip">${KINDS[l.kind] || 'Lead'}</span>${l.read_at ? html`<span class="chip ${r.hiring ? w[0] : ''}">${r.hiring ? w[1] : 'Not hiring, as far as Job Hunt can tell'}</span>` : html`<span class="chip">Being read</span>`}${l.sent_at ? where(l) : ''}
         <span class="grow"></span>${l.read_at && r.hiring ? html`<span class="s m">fit</span><b style="font-size:18px;color:${fitTone(l.fit)}">${l.fit}</b>` : ''}</div>
-      <h2 style="font-size:21px">${title(l)}</h2>
+      <h2>${title(l)}</h2>
       <div class="s m">${l.company_id ? employer(l.company, l.company_id) : l.company}${r.place ? ` · ${r.place}` : ''} · found ${rel(l.found_at)}${l.source === 'linkedin' ? ' on LinkedIn' : l.source === 'web' ? ' in the news' : ''}${l.posted_at ? html` · ${postAge(l)}` : ''}</div>
       ${l.fresh ? html`<p class="s c-hot">Up for under a day with under 100 reactions. A short e-mail to the person who posted it, today, reaches them before the crowd does.</p>` : ''}
       ${r.why ? html`<p class="ink2">${r.why}</p>` : ''}
       ${r.help?.length ? html`<div><div class="eb" style="margin:4px 0">Where you would help</div><ul style="margin:0 0 0 18px" class="s">${r.help.map(h => html`<li>${h}</li>`)}</ul></div>` : ''}</div>
     ${l.read_at ? html`<div class="card col g4"><div><div class="eb">${l.sent_at ? html`Your note · sent ${rel(l.sent_at)}` : r.note?.body ? 'Your note · draft' : 'Your note'}</div>
-        <p class="xs m" style="margin-top:2px">${r.note?.body ? html`Job Hunt wrote it when you asked${r.edited ? '; you changed it' : ''}.` : 'Job Hunt writes a short note to the first person under “Who to write to” when you ask.'} Nothing is sent until you send it yourself.</p></div>${note(l, 'note', 'Your note')}</div>
+        <p class="xs m mt0">${r.note?.body ? html`Job Hunt wrote it when you asked${r.edited ? '; you changed it' : ''}.` : 'Job Hunt writes a short note to the first person under “Who to write to” when you ask.'} Nothing is sent until you send it yourself.</p></div>${note(l, 'note', 'Your note')}</div>
       <div class="card col g4"><div class="row"><div class="grow"><div class="eb">${l.followed_at ? html`Follow-up · sent ${rel(l.followed_at)}` : 'One follow-up'}</div>
-        <p class="xs m" style="margin-top:2px">${l.sent_at ? (l.due ? 'A week has gone by with no answer. One follow-up is worth sending; after that, let it go.' : 'For a week after your note, if there is no answer.') : 'For a week after your note, if there is no answer.'}</p></div>${l.due ? html`<span class="chip warn">Due</span>` : ''}</div>${note(l, 'follow_up', 'Follow-up')}</div>`
+        <p class="xs m mt0">${l.sent_at ? (l.due ? 'A week has gone by with no answer. One follow-up is worth sending; after that, let it go.' : 'For a week after your note, if there is no answer.') : 'For a week after your note, if there is no answer.'}</p></div>${l.due ? html`<span class="chip warn">Due</span>` : ''}</div>${note(l, 'follow_up', 'Follow-up')}</div>`
       : html`<div class="card"><p class="s"><span class="spin"></span> Claude is sizing this lead up.</p></div>`}
     <div class="card"><div class="row"><h4 class="grow">What it said</h4>${url ? html`<a class="s" href="${url}" target="_blank" rel="noopener noreferrer">Open the ${l.kind === 'news' ? 'article' : 'post'}</a>` : ''}</div>
       ${l.author ? html`<p class="s mt2">${authorUrl ? html`<a href="${authorUrl}" target="_blank" rel="noopener noreferrer"><b>${l.author}</b></a>` : html`<b>${l.author}</b>`}${l.author_title ? html` <span class="m">· ${l.author_title}</span>` : ''}</p>` : ''}
@@ -134,7 +134,7 @@ function one(l) {
       <div class="quote pre s mt3" style="max-height:none">${l.text}</div></div>
   </div>
   <div class="col g5">
-    ${r.who?.length ? html`<div class="card"><h4>Who to write to</h4><div class="col mt4" style="gap:12px">${r.who.map((x, i) => html`<div class="s"><b>${x.name || x.title}</b>${x.name ? html` <span class="m">· ${x.title}</span>` : ''}<div class="ink2">${x.why}</div>
+    ${r.who?.length ? html`<div class="card"><h4>Who to write to</h4><div class="col mt4 g4">${r.who.map((x, i) => html`<div class="s"><b>${x.name || x.title}</b>${x.name ? html` <span class="m">· ${x.title}</span>` : ''}<div class="ink2">${x.why}</div>
         <div class="row wrap g3 mt1">${x.search ? html`<a href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(x.search)}" target="_blank" rel="noopener noreferrer">Find on LinkedIn</a>` : ''}
         ${x.name && !(l.person_id && i === 0) ? html`<button class="btn sm ghost" data-act="person" data-who="${i}" title="Adds them under People, so the note and their answer are kept with them.">Add to People</button>` : ''}${l.person_id && i === 0 ? html`<a href="#/people/${l.person_id}">In People</a>` : ''}</div>${i === 0 ? mail(l, x) : ''}</div>`)}</div></div>` : ''}
     <div class="card col g3"><h4>What to do with it</h4>

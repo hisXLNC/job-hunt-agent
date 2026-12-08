@@ -37,14 +37,14 @@ function list(d, route) {
   const find = html`<button class="btn ${begun ? '' : 'p'}" data-act="find">${d.finding ? html`<span class="spin"></span>Looking…` : 'Find people for me'}</button>`;
   const add = html`<button class="btn" data-act="showadd" aria-expanded="${adding ? 'true' : 'false'}" title="Someone you came across yourself. Job Hunt writes the note when you ask; you send it.">Add someone</button>`;
   return html`<div class="body">
-    ${begun ? html`<div class="card row wrap g5" style="padding:12px 16px"><b style="font-size:22px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</b><span class="s grow">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'} ${d.know === 1 ? 'knows' : 'know'} who you are. <span class="m">Job Hunt finds people and writes the note; you send it.</span></span>${add}${find}</div>`
-    : html`<div class="card row g7" style="padding:20px">
+    ${begun ? html`<div class="card row wrap g5 tight"><b style="font-size:22px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</b><span class="s grow">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'} ${d.know === 1 ? 'knows' : 'know'} who you are. <span class="m">Job Hunt finds people and writes the note; you send it.</span></span>${add}${find}</div>`
+    : html`<div class="card row g7">
       <div style="text-align:center"><div class="big" style="font-size:40px;color:${d.know ? 'var(--good)' : 'var(--ink)'}">${d.know}</div><div class="xs w6">${d.know === 1 ? 'person' : 'people'} in ${app.state.city || 'your city'}<br>${d.know === 1 ? 'knows' : 'know'} who you are</div></div>
-      <div class="grow"><h2 style="font-size:20px">Newcomers get hired through conversations.</h2><p class="m mt1" style="max-width:640px">Five kinds of people answer a short, specific note from someone new. Job Hunt finds them and writes the note; you read it, change what you like, and send it yourself.</p></div>
+      <div class="grow"><h2>Newcomers get hired through conversations.</h2><p class="m mt1" style="max-width:640px">Five kinds of people answer a short, specific note from someone new. Job Hunt finds them and writes the note; you read it, change what you like, and send it yourself.</p></div>
       <div class="col g3">${find}${add}</div></div>`}
     ${addForm()}
     <div class="col g5"><div class="col g5">
-      <div class="stick"><div class="card col g4" style="padding:12px 14px"><div class="row wrap g2">
+      <div class="stick"><div class="card col g4 tight"><div class="row wrap g2">
         <a class="chip ${!q.kind && !q.know ? 'on' : ''}" href="#/people">Everyone</a>
         ${FIVE.map(k => html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { kind: k, know: ''})}" title="${HINT[k]}">${KIND[k]} <span style="opacity:.7">${count(k)}</span></a>`)}
         <a class="chip ${q.kind === 'recruiter' ? 'on' : ''}" href="${with_(route, { kind: 'recruiter', know: ''})}">Recruiters ${count('recruiter')}</a>
@@ -53,15 +53,15 @@ function list(d, route) {
         ${q.kind && HINT[q.kind] ? html`<p class="s m">${HINT[q.kind]}</p>` : ''}${q.kind === 'recruiter' ? html`<div class="row"><a class="btn sm" href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn, as a file a spreadsheet opens.">Save recruiters as a spreadsheet</a></div>` : ''}</div></div>
       ${d.people.length ? html`<div class="card p0"><table class="tbl long"><thead><tr><th>Person</th><th>Why they would answer</th><th>Where it stands</th><th></th></tr></thead><tbody>
         ${d.people.map(p => html`<tr><td style="width:30%"><div class="row">${tile(p.name, true)}<div><a class="t" href="#/people/${p.id}">${p.name}</a><span class="xs m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</span></div></div></td>
-          <td class="s ink2"><span class="chip" style="margin-bottom:3px">${KIND[p.kind] || 'Contact'}</span><div>${p.why}</div></td><td>${status(p)}</td>
-          <td style="text-align:right;white-space:nowrap">${p.note?.state === 'draft' ? html`<a class="btn sm p" href="#/people/${p.id}">Read and send</a>` : p.note ? html`<a class="btn sm" href="#/people/${p.id}">Open</a>` : html`<button class="btn sm" data-act="draft" data-id="${p.id}" data-busy="Writing…">Write a note</button>`}</td></tr>`)}</tbody></table></div>${endless('people', (d.people || []).length, d.total)}`
+          <td class="s ink2"><span class="chip mb1">${KIND[p.kind] || 'Contact'}</span><div>${p.why}</div></td><td>${status(p)}</td>
+          <td class="ta-r nw">${p.note?.state === 'draft' ? html`<a class="btn sm p" href="#/people/${p.id}">Read and send</a>` : p.note ? html`<a class="btn sm" href="#/people/${p.id}">Open</a>` : html`<button class="btn sm" data-act="draft" data-id="${p.id}" data-busy="Writing…">Write a note</button>`}</td></tr>`)}</tbody></table></div>${endless('people', (d.people || []).length, d.total)}`
         : html`<div class="card empty"><h3>Nobody here yet</h3><p>Press “Find people for me”, or add someone you came across.</p></div>`}
     </div>
     <div class="under">
-      ${d.doors?.doors?.length ? html`<div class="card"><h4>Who to look for</h4><p class="xs m" style="margin-top:3px">Kinds of people Job Hunt couldn't name. Each search opens on LinkedIn; add whoever looks right.</p>
+      ${d.doors?.doors?.length ? html`<div class="card"><h4>Who to look for</h4><p class="xs m mt1">Kinds of people Job Hunt couldn't name. Each search opens on LinkedIn; add whoever looks right.</p>
         <div class="col mt4 g4">${d.doors.doors.slice(0, 5).map(x => html`<div class="s"><span class="chip">${KIND[x.kind] || ''}</span> <b>${x.title}</b>${x.company ? html` <span class="m">· ${x.company}</span>` : ''}<div class="ink2">${x.why}</div>
           <a href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(x.search || x.title)}" target="_blank" rel="noopener noreferrer">Search: ${x.search || x.title}</a></div>`)}</div></div>` : ''}
-      <div class="card"><h4>People you already know</h4><p class="s m" style="margin-top:3px">Upload LinkedIn's Connections.csv (Settings → Data privacy → Get a copy of your data). Job Hunt keeps only the people who work at employers on your list; the rest of the file is not stored.</p>
+      <div class="card"><h4>People you already know</h4><p class="s m mt1">Upload LinkedIn's Connections.csv (Settings → Data privacy → Get a copy of your data). Job Hunt keeps only the people who work at employers on your list; the rest of the file is not stored.</p>
         <label class="btn sm mt3">Choose Connections.csv<input type="file" accept=".csv" hidden data-on="change" data-act="import"></label></div>
       <div class="card col g3">${noteLength(d)}</div>
     </div></div></div>`;
@@ -75,12 +75,12 @@ function one(d) {
   const p = d.person, n = d.notes?.[0], url = safeUrl(p.url);
   const limit = n?.channel === 'linkedin' ? noteLimit(d) : 0;
   return html`<div class="body cols wide"><div class="col g5">
-    <div class="card row" style="gap:16px;padding:20px">${tile(p.name)}<div class="grow"><div class="row wrap g3"><span class="chip">${KIND[p.kind] || 'Contact'}</span>${status({ ...p, note: n })}</div>
-      <h2 style="font-size:21px;margin-top:4px">${p.name}</h2><div class="s m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</div><p class="s ink2 mt2">${p.why}</p></div>
+    <div class="card row g5">${tile(p.name)}<div class="grow"><div class="row wrap g3"><span class="chip">${KIND[p.kind] || 'Contact'}</span>${status({ ...p, note: n })}</div>
+      <h2 class="mt1">${p.name}</h2><div class="s m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</div><p class="s ink2 mt2">${p.why}</p></div>
       <div class="col g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Open profile</a>` : ''}
         <button class="btn sm" data-act="knows" data-on-val="${p.knows_you_at ? '' : '1'}">${p.knows_you_at ? 'Doesn\'t know me yet' : 'We\'ve spoken'}</button></div></div>
     ${n ? html`<div class="card col g4"><div class="row"><div class="grow"><div class="eb">${n.state === 'draft' ? 'Your note · draft' : n.state === 'sent' ? html`Your note · sent ${rel(n.sent_at)}` : 'Your note'}</div>
-        <p class="xs m" style="margin-top:2px">${n.channel === 'linkedin' ? 'For the LinkedIn connect box.' : 'An email.'} Job Hunt wrote it. Nothing is sent until you send it yourself.</p></div>
+        <p class="xs m mt0">${n.channel === 'linkedin' ? 'For the LinkedIn connect box.' : 'An email.'} Job Hunt wrote it. Nothing is sent until you send it yourself.</p></div>
         ${limit ? html`<span class="chip ${n.body.length > limit ? 'crit' : ''}" id="count">${n.body.length} of ${limit}</span>` : ''}</div>
       <form data-act="save" data-id="${n.id}" class="col g3">
         ${n.channel === 'email' && n.state === 'draft' ? toField(p.email) : ''}${n.channel === 'email' ? html`<label class="field">Subject<input type="text" name="subject" value="${n.subject}"></label>` : ''}
