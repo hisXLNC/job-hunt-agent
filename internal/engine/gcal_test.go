@@ -465,3 +465,48 @@ func hasActivity(acts []store.Activity, text string) bool {
 	}
 	return false
 }
+
+// An interview Job Hunt Old had already put in Google Calendar is taken over
+// where it is, not put in a second time. One whose entry is gone is put in afresh.
+func TestAnInterviewTheOldAppPutInGoogleCalendarIsNotPutInTwice(t *testing.T) {
+	e, g := signedInToFakeGoogle(t)
+	at := dayStart(e.Now()).AddDate(0, 0, 4).Add(14 * time.Hour)
+	g.put("old-interview", map[string]any{"summary": "Interview: Northern Rail", "start": when(at), "end": when(at.Add(time.Hour))})
+	g.put("old-prep", map[string]any{"summary": "Prep", "start": when(at.Add(-time.Hour)), "end": when(at)})
+	// Straight into the store, as a bring-over does.
+	kept, _ := e.S.AddTalk(store.Talk{Kind: "interview", Title: "Interview: Northern Rail", At: at.Unix(), Minutes: 60})
+	lost, _ := e.S.AddTalk(store.Talk{Kind: "interview", Title: "Interview: Maple Bank", At: at.AddDate(0, 0, 1).Unix(), Minutes: 60})
+	e.S.Set(gcalOld, map[int64]gOld{kept: {Event: "old-interview", Prep: "old-prep", PrepAt: at.Add(-time.Hour).Unix()}, lost: {Event: "deleted-since"}})
+	if err := e.SyncGoogle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	links := e.gLinks()
+	if l := links[kept]; l.Event != "old-interview" || l.Prep != "old-prep" || !l.Adopted {
+		t.Errorf("the old entry wasn't taken over: %+v", l)
+	}
+	if g.event("old-interview")["summary"] != "Interview: Northern Rail" {
+		t.Error("the words of the person's entry were changed")
+	}
+	if l := links[lost]; l.Event == "" || l.Event == "deleted-since" || g.event(l.Event) == nil {
+		t.Errorf("an interview whose old entry is gone wasn't put in: %+v", l)
+	}
+	g.mu.Lock()
+	n := len(g.events)
+	g.mu.Unlock()
+	if n != 4 { // the two old ones, and the other interview with its prep
+		t.Errorf("%d entries in Google Calendar, want 4", n)
+	}
+	var olds map[int64]gOld
+	e.S.Get(gcalOld, &olds)
+	if _, still := olds[lost]; still || olds[kept].Event != "old-interview" {
+		t.Errorf("what is remembered of the old entries: %+v", olds)
+	}
+	// Signing out and in again empties the links; the old entry is still found, not doubled.
+	e.forgetGoogle()
+	if err := e.SyncGoogle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if l := e.gLinks()[kept]; l.Event != "old-interview" {
+		t.Errorf("after signing in again: %+v", l)
+	}
+}

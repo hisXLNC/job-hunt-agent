@@ -278,6 +278,17 @@ type Profile struct {
 		Avoid        []string `json:"avoid"`
 		Dealbreakers []string `json:"dealbreakers"`
 	} `json:"wants"`
+	// The address the old app watched, how often, and the hours it offered
+	// for interviews.
+	Email        string `json:"email"`
+	InboxMinutes int    `json:"inbox_minutes"`
+	Calendar     struct {
+		ID           string `json:"calendar_id"`
+		WorkStart    int    `json:"work_start"`
+		WorkEnd      int    `json:"work_end"`
+		SlotMinutes  int    `json:"slot_minutes"`
+		ProposeSlots int    `json:"propose_slots"`
+	} `json:"calendar"`
 	Sources struct {
 		Greenhouse      []string `json:"greenhouse"`
 		Lever           []string `json:"lever"`
@@ -449,28 +460,70 @@ func (s *Source) Recruiters() []Recruiter {
 	return out
 }
 
-// Interview is an interview the old app put in the calendar.
+// Interview is an interview the old app put in the calendar. EventID is the
+// entry's name in Google Calendar ("" when Google was off and the entry only
+// lived in the old app); PrepID and PrepStart are the prep block before it.
 type Interview struct {
 	JobID, Title string
 	Start        time.Time
+	EventID      string
+	PrepID       string
+	PrepStart    time.Time
 }
 
 func (s *Source) Interviews() []Interview {
-	rows, err := s.db.Query(`SELECT COALESCE(job_id, ''), title, start FROM calendar_events WHERE kind = 'interview' ORDER BY start`)
+	rows, err := s.db.Query(`SELECT COALESCE(job_id, ''), title, start, event_id FROM calendar_events WHERE kind = 'interview' ORDER BY start`)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 	var out []Interview
 	for rows.Next() {
 		var i Interview
 		var at string
-		rows.Scan(&i.JobID, &i.Title, &at)
+		rows.Scan(&i.JobID, &i.Title, &at, &i.EventID)
+		if strings.HasPrefix(i.EventID, "local:") {
+			i.EventID = ""
+		}
 		if i.Start = when(at); !i.Start.IsZero() {
 			out = append(out, i)
 		}
 	}
+	rows.Close()
+	// The prep block of an interview: the last one for that job that starts before it.
+	preps, err := s.db.Query(`SELECT COALESCE(job_id, ''), start, event_id FROM calendar_events WHERE kind = 'prep' ORDER BY start`)
+	if err != nil {
+		return out
+	}
+	defer preps.Close()
+	for preps.Next() {
+		var job, at, id string
+		preps.Scan(&job, &at, &id)
+		start := when(at)
+		if job == "" || start.IsZero() || strings.HasPrefix(id, "local:") {
+			continue
+		}
+		for n := range out {
+			if out[n].JobID == job && out[n].EventID != "" && start.Before(out[n].Start) {
+				out[n].PrepID, out[n].PrepStart = id, start
+				break
+			}
+		}
+	}
 	return out
+}
+
+// Google says how the old app reached Gmail and Google Calendar: the text of
+// the sign-in key the person made in Google Cloud Console ("" when the old
+// app used the one built into it), the address it was signed in with, and
+// whether it was signed in at all. The sign-in itself is never read out: it
+// also opened the person's mail and Drive, which this program does not ask for.
+func (s *Source) Google() (client, address string, signedIn bool) {
+	var tok struct {
+		Refresh string `json:"refresh_token"`
+		Email   string `json:"email"`
+	}
+	json.Unmarshal([]byte(s.KV("google.token")), &tok)
+	return strings.TrimSpace(s.KV("google.client")), strings.TrimSpace(tok.Email), tok.Refresh != ""
 }
 
 var layouts = []string{time.RFC3339Nano, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02"}

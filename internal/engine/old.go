@@ -56,9 +56,10 @@ type OldResult struct {
 	Employers     int      `json:"employers"`
 	Muted         int      `json:"muted"`
 	Sites         int      `json:"sites"`
-	Claude        string   `json:"claude"`             // "" or how Claude was connected from the old settings
-	Searches      []string `json:"searches,omitempty"` // job searches whose keys came over
-	Notes         []string `json:"notes"`              // anything that did not come over, in words
+	Claude        string   `json:"claude"`                // "" or how Claude was connected from the old settings
+	Searches      []string `json:"searches,omitempty"`    // job searches whose keys came over
+	Connections   []string `json:"connections,omitempty"` // what came over of the inbox and Google Calendar set-up, in words
+	Notes         []string `json:"notes"`                 // anything that did not come over, in words
 }
 
 const oldDoneKey = "old.imported"
@@ -308,6 +309,9 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 	// LinkedIn through Apify), where none is saved here yet.
 	res.Searches = e.oldKeys(src)
 	e.oldSignature(src)
+	// The inbox and Google Calendar set-up, as far as it can come.
+	var connNotes []string
+	res.Connections, connNotes = e.oldConnections(src)
 
 	// 2. Who the person is and where they look. Only blanks are filled:
 	// anything already said here stands.
@@ -671,6 +675,10 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 	if len(lost) > 0 {
 		res.Notes = append(res.Notes, "Not brought over, because Job Hunt cannot read them here: "+strings.Join(lost, ", ")+".")
 	}
+	// Interviews the old app had already put in Google Calendar are remembered
+	// by their entries there, so signing in here does not put them in twice.
+	e.oldCalendarEntries(src)
+	res.Notes = append(res.Notes, connNotes...)
 
 	e.S.Set(oldDoneKey, res)
 	e.S.Log(store.Activity{Kind: "import", Text: fmt.Sprintf("Brought over from the old Job Hunt: %s, %s, %s", countWord(res.Roles, "role"), countWord(res.CVs, "CV"), countWord(res.People, "person"))})
@@ -975,6 +983,145 @@ func (e *Engine) oldKeysOnce() {
 	}
 	defer src.Close()
 	e.oldKeys(src)
+}
+
+// oldConnections brings over what can come of the old app's inbox and Google
+// Calendar set-up, where nothing is set here yet. It names what came, and
+// says in words what is left for the person to do.
+//
+// The old app reached both through one Google sign-in. This program reads
+// the inbox with an app password, which the old data does not hold, and asks
+// Google for calendar events only. So: the inbox address and how often it
+// was read come over, switched off until the person enters an app password;
+// the sign-in key the person made in Google Cloud Console comes over, and
+// they sign in once; the old sign-in itself is left behind, because it also
+// opened their mail and Drive. Neither the key nor the address goes into
+// what is returned, the activity list or the debugging record.
+func (e *Engine) oldConnections(src *old.Source) (came, notes []string) {
+	op := src.Profile()
+	client, addr, signedIn := src.Google()
+	if !signedIn && client == "" {
+		return nil, nil // the old app was never connected to mail or the calendar
+	}
+	if addr == "" {
+		addr = strings.TrimSpace(op.Email)
+	}
+	var m MailSet
+	e.S.Get("mail", &m)
+	if signedIn && m.User == "" && !m.On && strings.Count(addr, "@") == 1 && !strings.ContainsAny(addr, " \t\r\n<>\"") && len(addr) < 200 {
+		m.User = addr
+		if op.InboxMinutes > 0 {
+			m.Every = min(max(op.InboxMinutes, 5), 240)
+		}
+		if e.S.Set("mail", m) == nil {
+			came = append(came, "your inbox address")
+			notes = append(notes, "Your inbox: the address is filled in, switched off. Job Hunt Old read your mail through a Google sign-in; this Job Hunt uses an app password, which only you can make. Under Settings, Connections, Your inbox, paste one and tick \"Watch my inbox for replies\".")
+		}
+	}
+	if g := e.GoogleSet(); g.ClientID == "" {
+		switch {
+		case client != "" && e.SetGoogleClient(GoogleClientInput{File: client}) == nil:
+			came = append(came, "your Google Calendar sign-in key")
+			notes = append(notes, "Google Calendar: your sign-in key came over. Press \"Sign in with Google\" once under Settings, Connections, Google Calendar. The old sign-in was left behind, because it also opened your mail and Drive, which this Job Hunt does not ask for.")
+		case client == "" && signedIn:
+			notes = append(notes, "Google Calendar: Job Hunt Old signed in with a key built into it, which cannot be brought over. Settings, Connections, Google Calendar lists the steps to make your own, about ten minutes, once.")
+		}
+	}
+	// The hours offered for interviews, where none were chosen here.
+	var chosen TalkSet
+	if ok, _ := e.S.Get("talkset", &chosen); !ok {
+		c := op.Calendar
+		was := TalkSet{From: c.WorkStart, To: c.WorkEnd, Minutes: c.SlotMinutes, Offer: c.ProposeSlots}
+		if (was != TalkSet{} && was != TalkSet{From: 9, To: 17, Minutes: 60, Offer: 3}) && e.SetTalkSet(was) == nil {
+			came = append(came, "your interview hours")
+		}
+	}
+	if id := strings.TrimSpace(op.Calendar.ID); id != "" && id != "primary" && (client != "" || signedIn) {
+		notes = append(notes, "Google Calendar: Job Hunt Old kept interviews in a calendar of its own choosing. This Job Hunt uses your main calendar.")
+	}
+	if len(came) > 0 {
+		e.S.Log(store.Activity{Kind: "import", Text: "Brought over from the old Job Hunt: " + strings.Join(came, ", ")})
+		e.S.Changed("connections")
+	}
+	return came, notes
+}
+
+// oldCalendarEntries remembers, for each coming interview the old app had put
+// in Google Calendar, which entry there is that interview (see oldGoogleEntry).
+func (e *Engine) oldCalendarEntries(src *old.Source) {
+	now := e.Now().Add(-time.Hour).Unix()
+	var olds map[int64]gOld
+	e.S.Get(gcalOld, &olds)
+	if olds == nil {
+		olds = map[int64]gOld{}
+	}
+	links, changed := e.gLinks(), false
+	for _, iv := range src.Interviews() {
+		at := iv.Start.Unix()
+		if iv.EventID == "" || at < now {
+			continue
+		}
+		talks, _ := e.S.Talks(at, at+1)
+		var mine []store.Talk
+		for _, t := range talks {
+			if t.At == at && t.Kind == "interview" && t.RoleID != 0 {
+				mine = append(mine, t)
+			}
+		}
+		if len(mine) != 1 {
+			continue // none, or two at the very same minute: not guessed at
+		}
+		id := mine[0].ID
+		if _, linked := links[id]; linked {
+			continue
+		}
+		was := gOld{Event: iv.EventID, Prep: iv.PrepID}
+		if !iv.PrepStart.IsZero() {
+			was.PrepAt = iv.PrepStart.Unix()
+		}
+		if olds[id] != was {
+			olds[id], changed = was, true
+		}
+	}
+	if changed {
+		e.S.Set(gcalOld, olds)
+	}
+}
+
+// oldConnectionsOnce brings over, once, the inbox and Google Calendar set-up
+// a bring-over from before 26.12.41 left behind, and says so under the bell.
+// Only the old app's own data folder is read.
+func (e *Engine) oldConnectionsOnce() {
+	if e.S.GetInt("old.conn") != 0 || e.Busy("old") {
+		return
+	}
+	var last OldResult
+	if ok, _ := e.S.Get(oldDoneKey, &last); !ok {
+		return
+	}
+	e.S.Set("old.conn", e.Now().Unix())
+	if old.Default() == "" {
+		return
+	}
+	src, err := e.oldOpen("")
+	if err != nil {
+		trace.Log("problem", "reading the old Job Hunt's connections: %v", err)
+		return
+	}
+	defer src.Close()
+	came, notes := e.oldConnections(src)
+	e.oldCalendarEntries(src)
+	if len(came) == 0 && len(notes) == 0 {
+		return
+	}
+	last.Connections = append(last.Connections, came...)
+	last.Notes = append(last.Notes, notes...)
+	e.S.Set(oldDoneKey, last)
+	title := "Brought over from Job Hunt Old: " + strings.Join(came, ", ")
+	if len(came) == 0 {
+		title = "Your inbox and calendar in Job Hunt Old"
+	}
+	e.Keep("app", title, strings.Join(notes, " "), "#/settings/connections")
 }
 
 // oldSignature brings over the picture of the person's signature the old app

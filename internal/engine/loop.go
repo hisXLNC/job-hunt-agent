@@ -166,6 +166,7 @@ func (e *Engine) tick() {
 	e.clearOldOnce()
 	e.oldKeysOnce()
 	e.oldSignatureOnce()
+	e.oldConnectionsOnce()
 	if e.Paused() || e.Busy("search") || e.heldBack("search") {
 		return
 	}

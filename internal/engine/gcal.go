@@ -103,6 +103,10 @@ const (
 	gcalLooks  = "google:lookalikes"
 	gcalEvents = "google:events"
 	gcalNo     = "google:dismissed"
+	// Interviews Job Hunt Old had already put in Google Calendar, by their
+	// entries there. Kept through signing out and a change of key, which empty
+	// the links: the entries are still in the calendar.
+	gcalOld = "google:old"
 )
 
 // googleState is what lives only in memory: the short-lived access token
@@ -132,6 +136,38 @@ type gLink struct {
 	// The person's own entry, linked to a role: Job Hunt moves it when the
 	// conversation moves here, and leaves its words alone.
 	Adopted bool `json:"adopted,omitempty"`
+}
+
+// gOld is an interview's entry in Google Calendar as Job Hunt Old made it.
+type gOld struct {
+	Event  string `json:"event"`
+	Prep   string `json:"prep,omitempty"`
+	PrepAt int64  `json:"prep_at,omitempty"`
+}
+
+// oldGoogleEntry answers, for a conversation not yet in Google Calendar,
+// whether Job Hunt Old already put it there. If its entry is still there it
+// is taken over as the person's own (moved when the conversation moves, its
+// words left alone) instead of a second one being made. An entry that is
+// gone is forgotten, and the conversation is put in afresh.
+func (e *Engine) oldGoogleEntry(ctx context.Context, t store.Talk) (gLink, bool, error) {
+	var olds map[int64]gOld
+	e.S.Get(gcalOld, &olds)
+	was, ok := olds[t.ID]
+	if !ok || was.Event == "" {
+		return gLink{}, false, nil
+	}
+	var ev gEvent
+	err := e.gcall(ctx, "GET", evPath(was.Event), nil, &ev)
+	if err != nil && !gGone(err) {
+		return gLink{}, false, err
+	}
+	if err != nil || ev.ID == "" || ev.Status == "cancelled" {
+		delete(olds, t.ID)
+		e.S.Set(gcalOld, olds)
+		return gLink{}, false, nil
+	}
+	return gLink{Event: was.Event, Prep: was.Prep, PrepAt: was.PrepAt, Adopted: true}, true, nil
 }
 
 // GoogleLookalike is an entry in the person's Google Calendar that names an
@@ -932,6 +968,14 @@ func (e *Engine) pushGoogle(ctx context.Context, links map[int64]gLink, save fun
 		want := e.talkEvent(t)
 		switch {
 		case !ok:
+			was, there, err := e.oldGoogleEntry(ctx, t)
+			if err != nil {
+				return err
+			}
+			if there {
+				l = was
+				break
+			}
 			var made gEvent
 			if err := e.gcall(ctx, "POST", gEventsPath, want, &made); err != nil {
 				return err

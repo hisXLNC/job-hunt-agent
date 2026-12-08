@@ -98,6 +98,8 @@ func oldData(t *testing.T, modern, withCV bool, secrets map[string]string) strin
 		"certifications":    []map[string]string{{"name": "CPA", "issuer": "CPA Ontario", "issued": "2020"}},
 		"stories":           "At Northwind I cut the close by four days.\n\nAt Contoso I trained forty people.",
 		"wants":             map[string]any{"dealbreakers": []string{"more than 25% travel"}},
+		"inbox_minutes":     45,
+		"calendar":          map[string]any{"calendar_id": "primary", "work_start": 10, "work_end": 16, "slot_minutes": 45, "propose_slots": 2, "prep_minutes": 60},
 	}
 	pb, _ := json.Marshal(profile)
 	db.Exec(`INSERT INTO kv (key, value) VALUES ('profile', ?)`, string(pb))
@@ -548,5 +550,171 @@ func TestAFreshBringOverIsNotClearedByItself(t *testing.T) {
 	e.clearOldOnce()
 	if !e.oldWasCleared() {
 		t.Fatal("data brought over before the clear-out existed was not cleared")
+	}
+}
+
+// The old app's Google sign-in, as it kept it in its settings.
+const (
+	oldGoogleClient = `{"installed":{"client_id":"` + fakeClient + `","client_secret":"` + fakeSecret + `","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token"}}`
+	oldGoogleToken  = `{"access_token":"old-access","refresh_token":"old-refresh-token","expires_at":1,"email":"sam@example.com"}`
+)
+
+// oldExec changes the old data folder's database, as the old app would have.
+func oldExec(t *testing.T, dir, q string, args ...any) {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "jobhunt.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(q, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The old app read mail and kept the calendar through one Google sign-in.
+// What can come over does: the inbox address (off, until an app password is
+// entered), the sign-in key the person made, the interview hours. The old
+// sign-in itself stays behind, and no secret is said back.
+func TestTheInboxAndCalendarSetUpComeOver(t *testing.T) {
+	e, _ := newEngine(t)
+	dir := oldData(t, true, false, map[string]string{"google.client": oldGoogleClient, "google.token": oldGoogleToken})
+	res, err := e.ImportOld(context.Background(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m MailSet
+	e.S.Get("mail", &m)
+	if m.User != "sam@example.com" || m.On || m.Pass != "" || m.Every != 45 {
+		t.Errorf("the inbox: %+v", m)
+	}
+	g := e.GoogleSet()
+	if g.ClientID != fakeClient || g.Secret != fakeSecret {
+		t.Errorf("the sign-in key didn't come over: %q", g.ClientID)
+	}
+	if g.Refresh != "" || e.GoogleOn() {
+		t.Error("the old sign-in, which also opened mail and Drive, was carried over")
+	}
+	if got := e.TalkSet(); got != (TalkSet{From: 10, To: 16, Minutes: 45, Offer: 2}) {
+		t.Errorf("interview hours = %+v", got)
+	}
+	if len(res.Connections) != 3 {
+		t.Errorf("connections = %v", res.Connections)
+	}
+	said := strings.Join(res.Notes, "\n")
+	if !strings.Contains(said, "app password") || !strings.Contains(said, "Sign in with Google") {
+		t.Errorf("the steps left to the person aren't said: %s", said)
+	}
+	// Nothing that works as a key, and not the address, is said back or written down.
+	out, _ := json.Marshal(res)
+	acts, _ := e.S.ActivityList(store.ActivityFilter{Limit: 200})
+	told := string(out)
+	for _, a := range acts {
+		told += "\n" + a.Text
+	}
+	seen, _ := e.LookAtOld(dir)
+	look, _ := json.Marshal(seen)
+	told += string(look)
+	for _, secret := range []string{fakeSecret, "old-refresh-token", "old-access", "sam@example.com", fakeClient} {
+		if strings.Contains(told, secret) {
+			t.Errorf("%q is said back", secret)
+		}
+	}
+
+	// What is already set here is left alone.
+	e2, _ := newEngine(t)
+	e2.S.Set("mail", MailSet{User: "mine@example.org", Every: 20})
+	const mine = "999-mine.apps.googleusercontent.com"
+	if err := e2.SetGoogleClient(GoogleClientInput{ClientID: mine, Secret: "mine-secret"}); err != nil {
+		t.Fatal(err)
+	}
+	e2.SetTalkSet(TalkSet{From: 8, To: 12, Minutes: 30, Offer: 4})
+	res2, err := e2.ImportOld(context.Background(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e2.S.Get("mail", &m)
+	if m.User != "mine@example.org" || m.Every != 20 || e2.GoogleSet().ClientID != mine || e2.TalkSet().From != 8 || len(res2.Connections) != 0 {
+		t.Errorf("what was set here was replaced: %+v, %v", m, res2.Connections)
+	}
+
+	// Signed in with the key built into the old app: only the address can come.
+	e3, _ := newEngine(t)
+	built := oldData(t, true, false, map[string]string{"google.token": oldGoogleToken})
+	res3, err := e3.ImportOld(context.Background(), built, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = MailSet{}
+	e3.S.Get("mail", &m)
+	if m.User != "sam@example.com" || e3.GoogleSet().ClientID != "" || !strings.Contains(strings.Join(res3.Notes, " "), "built into it") {
+		t.Errorf("the built-in key: %+v, %v", m, res3.Notes)
+	}
+
+	// Never connected: nothing comes and nothing is said.
+	e4, _ := newEngine(t)
+	res4, err := e4.ImportOld(context.Background(), oldData(t, true, false, nil), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = MailSet{}
+	e4.S.Get("mail", &m)
+	if m.User != "" || len(res4.Connections) != 0 || strings.Contains(strings.Join(res4.Notes, " "), "Google") {
+		t.Errorf("an old app that was never connected: %+v, %v", m, res4.Notes)
+	}
+	if set, _ := e4.S.Get("talkset", &TalkSet{}); set {
+		t.Error("interview hours were set from an old app that never used the calendar")
+	}
+}
+
+// A person who brought their things over before this existed gets the
+// connections once, with a line under the bell saying what is left to do.
+func TestTheConnectionsComeOverOnceForSomeoneAlreadySetUp(t *testing.T) {
+	e, _ := newEngine(t)
+	dir := oldData(t, true, false, nil)
+	if _, err := e.ImportOld(context.Background(), dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	// The old app was connected after all, and has an interview next week in Google Calendar.
+	oldExec(t, dir, `INSERT INTO kv (key, value) VALUES ('google.client', ?), ('google.token', ?)`, oldGoogleClient, oldGoogleToken)
+	next := time.Now().UTC().AddDate(0, 0, 6).Truncate(time.Hour)
+	oldExec(t, dir, `INSERT INTO calendar_events (event_id, job_id, kind, start, title) VALUES ('gcal-interview-9', 'lever:x1', 'interview', ?, 'Interview: Northern Rail'), ('gcal-prep-9', 'lever:x1', 'prep', ?, 'Prep'), ('local:interview:lever:x1:z', 'lever:x1', 'interview', ?, 'Second round')`,
+		next.Format(time.RFC3339), next.Add(-time.Hour).Format(time.RFC3339), next.AddDate(0, 0, 2).Format(time.RFC3339))
+	t.Setenv("JOBHUNT_OLD", dir)
+	e.S.Set("old.conn", 0)
+	// The interviews themselves come with a bring-over; the top-up only notes their entries.
+	if _, err := e.ImportOld(context.Background(), dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.S.Set("mail", MailSet{})
+	e.S.Set(gcalKey, GoogleSet{})
+	e.S.Set(gcalOld, map[int64]gOld{})
+	e.oldConnectionsOnce()
+	var m MailSet
+	e.S.Get("mail", &m)
+	if m.User != "sam@example.com" || m.On || e.GoogleSet().ClientID != fakeClient {
+		t.Fatalf("the top-up brought nothing: %+v", m)
+	}
+	notices, unread := e.Notices()
+	if unread == 0 || !strings.Contains(notices[0].Title, "Brought over from Job Hunt Old") || notices[0].Page != "#/settings/connections" || strings.Contains(notices[0].Text+notices[0].Title, "sam@example.com") {
+		t.Errorf("the bell: %+v", notices)
+	}
+	var olds map[int64]gOld
+	e.S.Get(gcalOld, &olds)
+	if len(olds) != 1 {
+		t.Fatalf("the entry in Google Calendar wasn't noted (or the one that never was in Google was): %+v", olds)
+	}
+	for id, was := range olds {
+		tk, _ := e.S.Talk(id)
+		if was.Event != "gcal-interview-9" || was.Prep != "gcal-prep-9" || was.PrepAt != next.Add(-time.Hour).Unix() || tk.At != next.Unix() {
+			t.Errorf("noted %+v for %+v", was, tk)
+		}
+	}
+	// Once only.
+	e.S.Set("mail", MailSet{})
+	e.oldConnectionsOnce()
+	e.S.Get("mail", &m)
+	if m.User != "" {
+		t.Error("the top-up ran twice")
 	}
 }
