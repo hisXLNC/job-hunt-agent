@@ -48,6 +48,8 @@ var (
 // answer is to use a name from tokens.css (or add the name there).
 func TestTheLookIsNamedOnce(t *testing.T) {
 	css, js := read(t, "app.css"), pageCode(t)
+	// The phone's pages started on this look, so nothing of theirs goes round it.
+	phone, phoneCode := read(t, "phone/phone.css"), read(t, "phone/phone.js")
 	for _, c := range []struct {
 		what  string
 		found int
@@ -59,6 +61,9 @@ func TestTheLookIsNamedOnce(t *testing.T) {
 		{"colours written out in the pages", len(hexColour.FindAllString(js, -1)), 12},
 		{"text sizes written into the pages", len(rawSize.FindAllString(js, -1)), 6},
 		{"styles written into the pages one at a time", len(inline.FindAllString(js, -1)), 371},
+		{"colours written out in the phone's pages", len(hexColour.FindAllString(phone, -1)) + len(ownShade.FindAllString(phone, -1)), 0},
+		{"text sizes written out in the phone's pages", len(rawSize.FindAllString(phone, -1)) + len(rawFont.FindAllString(phone, -1)), 0},
+		{"styles written into the phone's pages one at a time", strings.Count(phoneCode, "style:") + strings.Count(phoneCode, ".style."), 0},
 	} {
 		if c.found > c.most {
 			t.Errorf("%s: %d, and there were %d. Use a name from tokens.css instead of a new one.", c.what, c.found, c.most)

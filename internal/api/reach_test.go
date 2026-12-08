@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -259,5 +261,37 @@ func TestThePhonesPageCanBeInstalledAndSharedTo(t *testing.T) {
 	}
 	if csp := page.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") {
 		t.Fatalf("the page lost its policy: %q", csp)
+	}
+}
+
+// The phone's pages use the look and the typeface of the computer's pages, so the door hands out
+// those two things, and still none of the computer's own pages or code.
+func TestThePhonesDoorHandsOutTheLookAndNothingElseOfTheComputersPages(t *testing.T) {
+	s, _ := newServer(t)
+	s.Web = web.FS
+	h := s.phoneHandler()
+	s.S.Set("phoneaccess", PhoneAccess{On: true})
+	for _, p := range []string{"/tokens.css", "/say.js", "/fonts/geist-latin.woff2", "/fonts/geist-latin-ext.woff2", "/phone.css", "/phone.js"} {
+		if w := phoneDo(h, "GET", p, "", false); w.Code != 200 || w.Body.Len() < 100 {
+			t.Errorf("%s answered %d", p, w.Code)
+		}
+	}
+	page := phoneDo(h, "GET", "/", "", false).Body.String()
+	if !strings.Contains(page, `href="/tokens.css"`) {
+		t.Error("the phone's page doesn't use the look in tokens.css")
+	}
+	// say.js stands alone: a phone that asks for it is not led on to any other file.
+	if say, _ := fs.ReadFile(web.FS, "say.js"); bytes.Contains(say, []byte("import ")) || bytes.Contains(say, []byte("fetch(")) {
+		t.Error("say.js must not load or ask for anything")
+	}
+	for _, p := range []string{"/app.js", "/app.css", "/assistant.js", "/old.js", "/pages/today.js", "/pages/you.js", "/fonts/OFL.txt", "/fonts/../app.js"} {
+		w := phoneDo(h, "GET", p, "", false)
+		if body := w.Body.String(); w.Code == 200 && (strings.Contains(body, "export ") || strings.Contains(body, ".card{") || strings.Contains(body, "Open Font")) {
+			t.Errorf("%s was handed to a phone", p)
+		}
+	}
+	s.S.Set("phoneaccess", PhoneAccess{On: false})
+	if w := phoneDo(h, "GET", "/tokens.css", "", false); w.Code == 200 {
+		t.Error("the look was handed out with the door shut")
 	}
 }

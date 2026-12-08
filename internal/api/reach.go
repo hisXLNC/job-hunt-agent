@@ -230,6 +230,10 @@ func (s *Server) phoneDevice(r *http.Request) *PhoneDevice {
 func (s *Server) phoneHandler() http.Handler {
 	sub, _ := fs.Sub(s.Web, "phone")
 	files := http.FileServerFS(sub)
+	// The phone's pages wear the same look as the computer's and say things the same way: the names in
+	// tokens.css, the typeface that travels with the program, and say.js (how a place, a pay range and a
+	// count are worded; it reads and keeps nothing). Those, and nothing else of the computer's pages.
+	look := http.FileServerFS(s.Web)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -270,6 +274,10 @@ func (s *Server) phoneHandler() http.Handler {
 			s.mux.ServeHTTP(w, r)
 		case r.Method == http.MethodGet:
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+			if r.URL.Path == "/tokens.css" || r.URL.Path == "/say.js" || (strings.HasPrefix(r.URL.Path, "/fonts/") && strings.HasSuffix(r.URL.Path, ".woff2")) {
+				look.ServeHTTP(w, r)
+				return
+			}
 			files.ServeHTTP(w, r)
 		default:
 			http.Error(w, "not allowed", http.StatusForbidden)

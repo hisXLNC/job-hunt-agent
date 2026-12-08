@@ -1,23 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#121829">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171C28">
 <title>Job Hunt</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Job Hunt">
+<link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/phone.css">
 </head>
 <body>
-<header><img src="/logo.svg" alt="" width="26" height="26"><h1 id="title">Job Hunt</h1><button id="again" type="button" aria-label="Load again">Refresh</button></header>
+<header id="bar"><a id="back" class="back" hidden></a><h1 id="title">Job Hunt</h1><button id="again" type="button" aria-label="Load again"></button></header>
 <main id="page"></main>
-<nav id="tabs"></nav>
-<div id="toast" role="status"></div>
+<nav id="tabs" aria-label="Job Hunt"></nav>
+<div id="toast" role="status" hidden></div>
 <script type="module" src="/phone.js"></script>
 </body>
 </html>

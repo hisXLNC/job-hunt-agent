@@ -46,7 +46,9 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   requests to outside services other than the ones they chose.
 - The look is decided once, in `web/tokens.css`: the colours (light, dark, and the person's own colour),
   one typeface that travels with the program (`web/fonts/`), seven text sizes, eight spaces, four corners,
-  three heights, the edge and two shadows, the main button's gradient and the one wash on Today.
+  three heights (and one more for a thumb, on the phone), the edge and two shadows, the main button's gradient and the one wash on Today.
+  The phone's pages (`web/phone/`) wear the same names: the phone's door hands them `tokens.css`, the typeface and `say.js`
+  (how a place, a pay range and a count are worded) and nothing else of the computer's pages.
   `web/app.css` and the pages use those names and nothing else: no new colour, text size, shadow or
   gradient, no capitals for labels, and nothing fetched from outside. Something that needs a new one
   gets a name in `tokens.css` first. A class in `app.css` is better than a `style="…"` in a page.

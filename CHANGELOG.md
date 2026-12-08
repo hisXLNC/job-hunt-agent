@@ -2,6 +2,32 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.40
+
+- **Job Hunt on the phone has the same look as on the computer.** The phone's pages had their own
+  older colours and a typeface the phone didn't have, so they fell back to whatever the phone uses;
+  the words on buttons came out small, and tapping a box to type made the iPhone zoom in. They now use the program's own typeface, colours and corners, in light or dark
+  as the phone is set. Everything typed in is large enough that the iPhone no longer zooms, and
+  everything pressed is a thumb high.
+- **Today on the phone is grouped as on the computer**: They are waiting, Ready to send, Worth
+  preparing, People and follow-ups, with the four numbers on top. A tag says what a row asks only
+  where a group holds more than one kind. A person on Today now opens that person.
+- **A way back.** A role or a person has "‹ Today" (or wherever you came from) along the top, and going
+  back lands where you were in the list. The page's name shows along the top once its heading has
+  scrolled away.
+- **A role on the phone** says the place and pay the short way ("Toronto, ON · Hybrid · C$110k–150k"),
+  names its groups of buttons, and shows the letter as it prints, without the asterisks, with
+  "Edit the letter" to change the words. "Copy" copies it without the asterisks too.
+- **Interviews on the phone**: "Join" is the main button only within a day of the conversation.
+- **The tabs along the bottom have their pictures.**
+- The phone says things the computer's way: "under 25 applicants", "Shares your roots", and pairing
+  is under Settings, Connections, "Job Hunt on your phone".
+- **The words along the top of the computer's pages stand on one line.** "Today", the date beside it
+  and the numbers were each centred in the bar, which put the larger title a pixel or two lower than
+  the rest. They now share one baseline, on every screen.
+
+Not tried on a real iPhone: the phone's pages were checked at iPhone sizes in a desktop browser.
+
 ## 26.12.39
 
 - **Settings no longer shows the page's own markings as text.** Under Connections, a connected side

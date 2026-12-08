@@ -17,6 +17,10 @@
 --r-s:5px;--r-m:7px;--r-l:12px;--r-pill:999px;
 /* Heights of things to press or type in: small, usual, the one main button. */
 --h-s:28px;--h:32px;--h-l:38px;
+/* On a phone, anything pressed with a thumb. */
+--h-touch:46px;
+/* Words and marks on something filled with a solid colour (the main button, a count), in either theme. */
+--on-solid:#fff;
 }
 
 /* Colours, light. */

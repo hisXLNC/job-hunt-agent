@@ -2,6 +2,7 @@
 // adding a role from a link. A small
 // page of its own, because the phone can only make a few calls (see
 // internal/api/reach.go). Everything shown is put in as text, never as HTML.
+import { tidyPlace, shortPay, applicantsText, KIND } from '/say.js';
 
 const el = (tag, attrs, ...kids) => {
   const n = document.createElement(tag);
@@ -14,7 +15,25 @@ const el = (tag, attrs, ...kids) => {
   for (const kid of kids.flat()) if (kid != null && kid !== false && kid !== '') n.append(kid.nodeType ? kid : String(kid));
   return n;
 };
+// A small drawing, built piece by piece like everything else here.
+const draw = (...shapes) => {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of shapes) { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); s.append(n); }
+  return s;
+};
+const ICON = {
+  today: () => draw(['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2' }]),
+  replies: () => draw(['rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ['path', { d: 'M3 7l9 6 9-6' }]),
+  interviews: () => draw(['path', { d: 'M4 5h16v11H9l-5 4z' }]),
+  people: () => draw(['circle', { cx: 9, cy: 8, r: 3.5 }], ['path', { d: 'M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.500M16 4.800a3.500 3.500 0 010 6.400M18.500 14.800c1.700.8 2.700 2.500 3 5.200' }]),
+  add: () => draw(['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M12 8v8M8 12h8' }]),
+  back: () => draw(['path', { d: 'M15 5l-7 7 7 7' }]),
+  again: () => draw(['path', { d: 'M20 12a8 8 0 1 1-2.340-5.660M20 4v5h-5' }]),
+};
 const page = document.getElementById('page'), tabs = document.getElementById('tabs'), title = document.getElementById('title');
+const bar = document.getElementById('bar'), back = document.getElementById('back'), againButton = document.getElementById('again');
+againButton.append(ICON.again());
 let me = null;
 
 async function call(method, path, body) {
@@ -45,8 +64,8 @@ let shared = '';
 let toastTimer;
 function toast(text) {
   const t = document.getElementById('toast');
-  t.textContent = text; t.style.display = 'block';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
 }
 const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '');
 function ago(ts, now) {
@@ -57,90 +76,152 @@ function ago(ts, now) {
   return Math.round(s / 86400) + ' days ago';
 }
 const when = ts => new Date(ts * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const fitTone = n => (n >= 80 ? 'var(--good)' : n >= 60 ? 'var(--warn)' : 'var(--crit)');
+const fitTone = n => (n >= 80 ? 'good' : n >= 60 ? 'ok' : 'low');
+const applicants = n => `${applicantsText(n)} applicant${n === 1 ? '' : 's'}`;
+const dots = (...parts) => parts.filter(Boolean).join(' · ');
+const sec = text => el('h3', { class: 'sec' }, text);
 
 const TODO = { apply: ['Send', 'hot'], decide: ['Prepare', 'blue'], mail: ['Reply', 'blue'], talk: ['Interview', 'blue'], chase: ['Follow up', 'warn'], send: ['Send note', 'good'], meet: ['Write to', 'good'] };
+// Today's groups, in the computer's words.
+const SECTION = { talk: 'They are waiting', mail: 'They are waiting', apply: 'Ready to send', decide: 'Worth preparing' };
+const sectionOf = c => SECTION[c.kind] || 'People and follow-ups';
 
-function unpaired(old) {
-  title.textContent = 'Job Hunt';
-  tabs.replaceChildren();
-  page.replaceChildren(el('div', { class: 'card' }, el('h2', {}, old ? 'That code has been used or has run out' : 'This phone isn\'t paired yet'),
-    el('p', { class: 's', style: 'margin-top:8px' }, 'On your computer open Job Hunt, go to You, then Connections, then Phone access, and press "Add a phone". Point this phone\'s camera at the code it shows.')));
+// What stands along the top: the page's name, or on a page about one thing the way back and whose it is.
+const LISTS = { today: 'Today', replies: 'Replies', interviews: 'Interviews', people: 'People', add: 'Add' };
+let lastList = 'today', heading = null;
+function top(text, backTo) {
+  heading?.disconnect(); heading = null;
+  title.textContent = text; title.hidden = false;
+  bar.className = backTo ? 'one' : '';
+  back.hidden = !backTo;
+  if (backTo) { back.href = '#' + backTo; back.replaceChildren(ICON.back(), LISTS[backTo] || 'Back'); }
+}
+// A page about one thing says its name once: in the page while that is in view, along the top once it has scrolled away.
+function nameOnce(node) {
+  title.hidden = true;
+  heading = new IntersectionObserver(([e]) => { title.hidden = e.isIntersecting; }, { rootMargin: `-${bar.offsetHeight}px 0px 0px 0px` });
+  heading.observe(node);
 }
 
-function nav(on, counts) {
-  const tab = (key, label, n) => el('a', { href: '#' + key, class: on === key ? 'on' : '' }, label, n ? el('b', {}, n) : '');
-  tabs.replaceChildren(tab('today', 'Today'), tab('replies', 'Replies', counts?.replies), tab('interviews', 'Interviews'), tab('people', 'People'), tab('add', 'Add'));
+function unpaired(old) {
+  top('Job Hunt');
+  tabs.replaceChildren();
+  page.replaceChildren(el('div', { class: 'card col' }, el('h2', {}, old ? 'That code has been used or has run out' : 'This phone isn\'t paired yet'),
+    el('p', { class: 's' }, 'On your computer open Job Hunt, go to Settings, then Connections, then "Job Hunt on your phone", and press "Add a phone". Point this phone\'s camera at the code it shows.')));
+}
+
+let waiting = 0;
+function nav(on) {
+  const tab = (key, label, n) => el('a', { href: '#' + key, class: on === key ? 'on' : '', 'aria-current': on === key ? 'page' : null }, ICON[key](), label, n ? el('b', {}, n) : '');
+  tabs.replaceChildren(tab('today', 'Today'), tab('replies', 'Replies', waiting), tab('interviews', 'Interviews'), tab('people', 'People'), tab('add', 'Add'));
+}
+
+// One thing on Today. What it asks of you is said by the group it is under, and by a tag only where a group holds more than one kind.
+function todayItem(c, mixed, now) {
+  const [word, tone] = TODO[c.kind] || ['', ''];
+  const href = c.kind === 'mail' ? '#replies' : c.kind === 'talk' ? '#interviews' : c.role_id ? '#role/' + c.role_id : c.person_id ? '#person/' + c.person_id : null;
+  const role = c.kind === 'apply' || c.kind === 'decide' || c.kind === 'chase';
+  const time = c.kind === 'talk' ? when(c.at) : c.at ? ago(c.at, now) : '';
+  const small = dots(time, role && c.fit > 0 && c.seen != null && c.seen >= 0 ? applicants(c.seen) : '');
+  const body = el('div', { class: 'row top' }, el('div', { class: 'grow' },
+    el('div', { class: 't' }, c.title), el('div', { class: 's cut' }, c.sub),
+    !role && c.why ? el('div', { class: 's two-lines' }, c.why) : '',
+    (mixed && word) || c.fresh || small ? el('div', { class: 'line' }, mixed && word ? el('span', { class: 'tag ' + tone }, word) : '', c.fresh ? el('span', { class: 'tag hot' }, 'Fresh') : '', small ? el('span', { class: 'm' }, small) : '') : '',
+    href ? '' : el('div', { class: 'm gap' }, 'Done on your computer.')),
+    c.fit > 0 ? el('div', { class: 'fit ' + fitTone(c.fit) }, c.fit, el('small', {}, 'fit')) : '');
+  return href ? el('a', { href }, body) : el('div', {}, body);
 }
 
 async function today() {
   const d = await get('today'), now = Date.now() / 1000;
-  title.textContent = 'Today';
-  nav('today', { replies: d.cards.filter(c => c.kind === 'mail').length });
-  const cards = d.cards.map(c => {
-    const [word, tone] = TODO[c.kind] || ['', ''];
-    const href = c.role_id && c.kind !== 'mail' ? '#role/' + c.role_id : c.kind === 'mail' ? '#replies' : c.kind === 'talk' ? '#interviews' : null;
-    const body = [el('div', { class: 'row' }, el('div', { class: 'grow' },
-      el('div', { class: 'row', style: 'gap:6px;margin-bottom:4px' }, el('span', { class: 'chip ' + tone }, word), c.fresh ? el('span', { class: 'chip hot' }, 'Fresh') : '', c.at && c.kind !== 'talk' ? el('span', { class: 'm' }, ago(c.at, now)) : '', c.kind === 'talk' ? el('span', { class: 'm' }, when(c.at)) : ''),
-      el('div', { class: 't' }, c.title), el('div', { class: 's cut' }, c.sub)),
-      c.fit > 0 ? el('div', { class: 'fit', style: 'color:' + fitTone(c.fit) }, c.fit, el('small', {}, c.seen >= 0 && c.seen != null ? c.seen + ' applied' : 'fit')) : '')];
-    if (!href) body.push(el('div', { class: 'm', style: 'margin-top:6px' }, c.why || '', ' Done on your computer.'));
-    return href ? el('a', { class: 'card', href }, body) : el('div', { class: 'card' }, body);
+  top('Today');
+  waiting = d.cards.filter(c => c.kind === 'mail').length;
+  nav('today');
+  const groups = new Map();
+  for (const c of d.cards) { const g = sectionOf(c); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+  const lists = [...groups].flatMap(([name, cards]) => {
+    const mixed = new Set(cards.map(c => (TODO[c.kind] || [])[0])).size > 1;
+    return [sec(name), el('div', { class: 'card list' }, cards.map(c => todayItem(c, mixed, now)))];
   });
   const unwritten = d.cards.filter(c => c.kind === 'chase' && !c.body).length;
-  page.replaceChildren(el('div', { class: 'm', style: 'padding:0 2px' }, d.numbers.map(n => `${n.value} ${n.value === '1' && n.label === 'People who know you' ? 'person who knows you' : n.label.toLowerCase()}`).join(' · ')),
-    el('div', { class: unwritten > 1 ? 'two' : '' }, doing('Search now', async b => { b.textContent = 'Starting…'; await post('search'); toast('Searching. New roles show up here in a few minutes.'); }),
-      unwritten > 1 ? doing(`Write all ${unwritten} follow-ups`, async b => { b.textContent = 'Starting…'; const r = await post('roles/chaseall'); toast(r.writing ? `Writing ${r.writing}. Press Refresh in a minute.` : 'Every follow-up is written already.'); }) : ''),
-    ...(cards.length ? cards : [el('div', { class: 'empty' }, 'Your list is clear.')]));
+  const numbers = el('div', { class: 'card stats' }, d.numbers.map(n => el('div', {},
+    el('b', { class: n.tone === 'hot' ? 'hot' : n.tone === 'good' ? 'good' : '' }, n.of ? [String(n.done || 0), el('small', {}, ' of ' + n.of)] : n.value),
+    el('span', {}, n.value === '1' && n.label === 'People who know you' ? 'person who knows you' : n.label.toLowerCase()))));
+  page.replaceChildren(numbers,
+    ...(lists.length ? lists : [el('div', { class: 'empty' }, 'Your list is clear.')]),
+    el('div', { class: 'col gap' }, doing('Search for new roles now', async b => { b.textContent = 'Starting…'; await post('search'); toast('Searching. New roles show up here in a few minutes.'); }),
+      unwritten > 1 ? doing(`Write all ${unwritten} follow-ups`, async b => { b.textContent = 'Starting…'; const r = await post('roles/chaseall'); toast(r.writing ? `Writing ${r.writing}. Load again in a minute.` : 'Every follow-up is written already.'); }) : ''));
+}
+
+// The letter as it prints: words between two asterisks in bold, a line that starts with a dash as a bullet.
+function letterView(text) {
+  const box = el('div', { class: 'letter' });
+  String(text || '').split('\n').forEach((line, i) => {
+    if (i) box.append('\n');
+    const parts = line.replace(/^(\s*)- /, '$1• ').split('**');
+    if (parts.length % 2 === 0) box.append(parts.join(''));
+    else parts.forEach((x, j) => { if (x) box.append(j % 2 ? el('b', {}, x) : x); });
+  });
+  return box;
 }
 
 async function role(id, stay) {
   const d = await get('roles/' + id), r = d.role, now = d.now;
-  title.textContent = r.company;
-  nav('today');
+  top(r.title, lastList === 'people' || lastList === 'add' ? 'today' : lastList);
+  nav(lastList === 'replies' ? 'replies' : 'today');
   const url = safeUrl(r.apply_url || r.url), ready = !!d.letter, later = !r.closed && r.later_until > now;
   const act = (name, body, done) => async ev => {
     const b = ev.currentTarget; b.disabled = true;
     try { await post(`roles/${id}/${name}`, body); toast(done); await role(id); } catch (e) { fail(e); b.disabled = false; }
   };
-  const facts = [r.location, r.workplace, r.pay].filter(Boolean).join(' · ');
+  const workplace = r.workplace ? r.workplace[0].toUpperCase() + r.workplace.slice(1) : '';
+  const facts = dots(tidyPlace(r.location), workplace, shortPay(r.pay));
+  const state = dots(r.posted_at ? 'Posted ' + ago(r.posted_at, now) : '', r.applicants >= 0 ? applicants(r.applicants) : '', r.applied_at ? 'You applied ' + ago(r.applied_at, now) : '', r.closed ? 'Closed: ' + (r.closed_why || r.closed) : '', later ? 'Saved for later' : '');
+  const tailored = r.fit_tailored > r.fit;
   const kids = [
-    el('div', { class: 'card' }, el('div', { class: 'row' }, el('div', { class: 'grow' }, el('h2', {}, r.title), el('div', { class: 's', style: 'margin-top:4px' }, r.company), facts ? el('div', { class: 'm' }, facts) : ''),
-      r.fit >= 0 ? el('div', { class: 'fit', style: 'color:' + fitTone(r.fit) }, r.fit_tailored > r.fit ? `${r.fit} → ${r.fit_tailored}` : r.fit, el('small', {}, r.fit_tailored > r.fit ? 'fit, tailored' : 'fit')) : ''),
-      el('div', { class: 'm', style: 'margin-top:8px' }, [r.posted_at ? 'Posted ' + ago(r.posted_at, now) : '', r.applicants >= 0 ? (r.applicants === 24 ? 'under 25' : r.applicants === 200 || (r.applicants > 100 && r.applicants % 100 === 1) ? `${r.applicants - r.applicants % 100}+` : r.applicants) + ' applicants' : '', r.applied_at ? 'You applied ' + ago(r.applied_at, now) : '', r.closed ? 'Closed: ' + (r.closed_why || r.closed) : '', later ? 'Saved for later' : ''].filter(Boolean).join(' · ')),
-      d.reading?.summary ? el('p', { class: 's', style: 'margin-top:10px' }, d.reading.summary) : ''),
+    el('div', { class: 'card col' }, el('div', { class: 'row top' }, el('div', { class: 'grow' }, el('h2', {}, r.title), el('div', { class: 's' }, r.company), facts ? el('div', { class: 's' }, facts) : ''),
+      r.fit >= 0 ? el('div', { class: 'fit ' + fitTone(tailored ? r.fit_tailored : r.fit) }, tailored ? r.fit_tailored : r.fit, el('small', {}, tailored ? `fit, from ${r.fit}` : 'fit')) : ''),
+      state ? el('div', { class: 'm' }, state) : '',
+      d.reading?.summary ? el('p', { class: 's' }, d.reading.summary) : ''),
   ];
   if (!r.closed) {
     if (url) kids.push(el('a', { class: 'btn p', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the posting'));
-    if (ready) kids.push(el('div', { class: 'three' }, el('a', { class: 'btn', href: `/api/roles/${id}/cv.pdf` }, 'CV'), el('a', { class: 'btn', href: `/api/roles/${id}/letter.pdf` }, 'Letter'), el('a', { class: 'btn', href: `/api/roles/${id}/both.pdf` }, 'Both')));
-    else if (d.preparing) kids.push(el('div', { class: 'card m' }, 'Writing your CV and letter. About a minute; press Refresh.'));
+    if (ready) kids.push(sec('Your CV and letter, ready to attach'), el('div', { class: 'three' }, el('a', { class: 'btn', href: `/api/roles/${id}/cv.pdf` }, 'CV'), el('a', { class: 'btn', href: `/api/roles/${id}/letter.pdf` }, 'Letter'), el('a', { class: 'btn', href: `/api/roles/${id}/both.pdf` }, 'Both')));
+    else if (d.preparing) kids.push(el('div', { class: 'card s' }, 'Writing your CV and letter. About a minute, then load again.'));
     else if (r.fit >= 0 && r.stage !== 'applied') kids.push(el('button', { class: 'btn', type: 'button', on: { click: act('prepare', {}, 'Writing your CV and letter') } }, 'Prepare my CV and letter'));
     if (r.stage === 'applied') kids.push(el('button', { class: 'btn', type: 'button', on: { click: act('unapply', {}, 'Put back') } }, 'I didn\'t send it'));
-    else if (!r.applied_at) kids.push(el('div', { class: 'two' }, el('button', { class: 'btn', type: 'button', on: { click: act('applied', {}, 'Marked as applied') } }, 'I applied'),
+    else if (!r.applied_at) kids.push(sec('Once you have decided'), el('div', { class: 'two' }, el('button', { class: 'btn', type: 'button', on: { click: act('applied', {}, 'Marked as applied') } }, 'I applied'),
       el('button', { class: 'btn q', type: 'button', on: { click: ev => { if (confirm('Not for you? Job Hunt will never bring this role back.')) act('no', {}, 'Set aside')(ev); } } }, 'Not for me')));
-    if (!r.applied_at) kids.push(later ? el('button', { class: 'btn', type: 'button', on: { click: act('later', { days: 0 }, 'Back on Today') } }, 'Bring back to Today')
-      : el('div', {}, el('h3', {}, 'Save for later'), el('div', { class: 'three', style: 'margin-top:6px' }, [[1, 'Tomorrow'], [3, '3 days'], [7, 'Next week']].map(([n, label]) => el('button', { class: 'btn', type: 'button', on: { click: act('later', { days: n }, 'Saved for later') } }, label)))));
+    if (!r.applied_at) kids.push(...(later ? [el('button', { class: 'btn', type: 'button', on: { click: act('later', { days: 0 }, 'Back on Today') } }, 'Bring back to Today')]
+      : [sec('Save for later'), el('div', { class: 'three' }, [[1, 'Tomorrow'], [3, '3 days'], [7, 'Next week']].map(([n, label]) => el('button', { class: 'btn', type: 'button', on: { click: act('later', { days: n }, 'Saved for later') } }, label)))]));
   }
   kids.push(...chasePart(id, d));
   if (d.letter) {
+    // Read first, edit when asked: the words themselves stay in the page, so nothing typed is lost.
     const text = el('textarea', { rows: 12, 'aria-label': 'Your letter' }, d.letter);
-    kids.push(el('h3', {}, 'Your letter'), el('div', { class: 'card col' }, text,
-      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/letter`, { text: text.value }); toast('Letter saved'); }), doing('Copy', () => copyText(text.value))),
-      ask(id, 'askletter', 'undoletter', d.letter_prev, 'What to change in the letter', 'Shorter, and open with the project I led', 'Letter written again', 'The letter is as it was')));
+    const view = letterView(d.letter);
+    const reading = el('div', { class: 'col' }, view, el('div', { class: 'two' },
+      el('button', { class: 'btn', type: 'button', on: { click: () => { reading.hidden = true; editing.hidden = false; text.focus(); } } }, 'Edit the letter'), doing('Copy', () => copyText(view.textContent))));
+    const editing = el('div', { class: 'col', hidden: true }, text, el('p', { class: 'm' }, 'Words between two asterisks print in bold; a line that starts with a dash is a bullet.'),
+      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/letter`, { text: text.value }); toast('Letter saved'); await role(id, true); }, 'btn p'),
+        el('button', { class: 'btn', type: 'button', on: { click: () => { text.value = text.defaultValue; editing.hidden = true; reading.hidden = false; } } }, 'Cancel')));
+    kids.push(sec('Your letter'), el('div', { class: 'card col' }, reading, editing,
+      ask(id, 'askletter', 'undoletter', d.letter_prev, 'What to change in the letter', 'Shorter, and lead with my project', 'Letter written again', 'The letter is as it was')));
   }
-  if (d.cv?.doc) kids.push(el('h3', {}, 'Your CV for this role'), el('div', { class: 'card col' },
+  if (d.cv?.doc) kids.push(sec('Your CV for this role'), el('div', { class: 'card col' },
     el('p', { class: 's' }, `${(d.cv.doc.changes || []).filter(c => !c.off).length} changes to your CV for this role. Read them on your computer, or ask for something different here.`),
     ask(id, 'askcv', 'undocv', d.cv.doc.prev, 'What to change in the CV', 'Make more of the team I managed', 'CV tailored again', 'The CV changes are as they were')));
   const notes = el('textarea', { rows: 3, 'aria-label': 'Your notes on this role', placeholder: 'Who referred you, what the recruiter said…' }, d.my_notes || '');
-  kids.push(el('h3', {}, 'Your notes'), el('div', { class: 'card col' }, notes, doing('Save notes', async () => { await post(`roles/${id}/notes`, { text: notes.value }); toast('Saved'); })));
-  kids.push(el('p', { class: 'm', style: 'text-align:center' }, 'Filling the form for you happens in the side panel on your computer.'));
+  kids.push(sec('Your notes'), el('div', { class: 'card col' }, notes, doing('Save notes', async () => { await post(`roles/${id}/notes`, { text: notes.value }); toast('Saved'); })));
+  kids.push(el('p', { class: 'm mid' }, 'Filling the form for you happens in the side panel on your computer.'));
   page.replaceChildren(...kids);
-  if (!stay) scrollTo(0, 0);
+  nameOnce(page.querySelector('h2'));
+  return stay;
 }
 
 // Asking Claude to change the letter or the CV, with a way back.
 function ask(id, what, undo, prev, label, example, done, undone) {
-  const box = el('input', { type: 'text', 'aria-label': label, placeholder: 'For example: ' + example });
+  const box = el('input', { type: 'text', 'aria-label': label, placeholder: example });
   return el('div', { class: 'col' }, el('div', { class: 's' }, label),
     box, doing('Ask for this change', async b => {
       if (!box.value.trim()) { toast('Say what to change.'); return; }
@@ -154,22 +235,21 @@ function ask(id, what, undo, prev, label, example, done, undone) {
 function chasePart(id, d) {
   const r = d.role, c = d.chase;
   if (r.closed || r.stage !== 'applied' || !r.applied_at) return [];
-  if (c?.sent_at) return [el('div', { class: 'card m' }, 'You followed up ' + ago(c.sent_at, d.now) + '. One is enough.')];
+  if (c?.sent_at) return [el('div', { class: 'card s' }, 'You followed up ' + ago(c.sent_at, d.now) + '. One is enough.')];
   if (c?.body && !c.dropped_at) {
     const subj = el('input', { type: 'text', 'aria-label': 'Subject', value: c.subject || '' }), text = el('textarea', { rows: 8, 'aria-label': 'Your follow-up' }, c.body);
-    return [el('h3', {}, 'Your follow-up'), el('div', { class: 'card col' }, c.to ? el('div', { class: 's' }, 'To ' + c.to + (c.email ? ' · ' + c.email : '')) : '', subj, text,
+    return [sec('Your follow-up'), el('div', { class: 'card col' }, c.to ? el('div', { class: 's' }, 'To ' + dots(c.to, c.email)) : '', subj, text,
       el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); toast('Saved'); }), doing('Copy', () => copyText(text.value))),
       el('div', { class: 'two' }, doing('I sent it', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); await post(`roles/${id}/chasesent`); toast('Noted'); await role(id, true); }, 'btn p'),
         doing('Let it go', async () => { await post(`roles/${id}/chasedrop`); toast('No follow-up for this one'); await role(id, true); }, 'btn q')),
       el('p', { class: 'm' }, 'Job Hunt wrote it; you send it, from your own mail.'))];
   }
   if (!d.chase_due) return [];
-  return [el('div', { class: 'card col' }, el('div', { class: 't' }, 'No reply yet'), el('p', { class: 's' }, 'One short follow-up is normal. Job Hunt writes it; you send it.'),
+  return [el('div', { class: 'card col' }, el('div', {}, el('div', { class: 't' }, 'No reply yet'), el('p', { class: 's' }, 'One short follow-up is normal. Job Hunt writes it; you send it.')),
     el('div', { class: 'two' }, doing('Write follow-up', async b => { b.textContent = 'Writing…'; await post(`roles/${id}/chase`); await role(id, true); }, 'btn p'),
       doing('Let it go', async () => { await post(`roles/${id}/chasedrop`); await role(id, true); }, 'btn q')))];
 }
 
-const KINDS = { knows_work: 'Knows your work', made_move: 'Made the same move', same_roots: 'Same roots', same_craft: 'Same craft', mentor: 'Mentor', recruiter: 'Recruiter', contact: 'You know them' };
 function noteState(n) {
   if (!n) return ['Not written to', ''];
   return { draft: ['Note drafted', 'warn'], sent: ['Written to', 'blue'], quiet: ['No answer', ''], replied: ['Answered', 'good'] }[n.state] || ['', ''];
@@ -177,30 +257,30 @@ function noteState(n) {
 
 async function people() {
   const d = await get('people?size=60&page=1'), now = Date.now() / 1000;
-  title.textContent = 'People';
+  top('People');
   nav('people');
-  page.replaceChildren(el('div', { class: 'm', style: 'padding:0 2px' }, `${d.know} ${d.know === 1 ? 'person knows' : 'people know'} who you are`),
-    ...(d.people.length ? d.people.map(p => {
+  page.replaceChildren(el('div', { class: 's' }, `${d.know} ${d.know === 1 ? 'person knows' : 'people know'} who you are`),
+    d.people.length ? el('div', { class: 'card list' }, d.people.map(p => {
       const [word, tone] = p.knows_you_at ? ['Knows you', 'good'] : noteState(p.note);
-      return el('a', { class: 'card', href: '#person/' + p.id }, el('div', { class: 'row', style: 'gap:6px;margin-bottom:4px' }, el('span', { class: 'chip ' + tone }, word), el('span', { class: 'm' }, KINDS[p.kind] || ''), p.note?.sent_at ? el('span', { class: 'm' }, ago(p.note.sent_at, now)) : ''),
-        el('div', { class: 't' }, p.name), el('div', { class: 's cut' }, [p.title, p.company].filter(Boolean).join(' · ')));
-    }) : [el('div', { class: 'empty' }, 'Nobody here yet. Job Hunt finds people to write to from your computer.')]),
-    d.total > d.people.length ? el('p', { class: 'm', style: 'text-align:center' }, `The first ${d.people.length} of ${d.total}. The rest are on your computer.`) : '');
+      return el('a', { href: '#person/' + p.id }, el('div', { class: 't' }, p.name), el('div', { class: 's cut' }, dots(p.title, p.company)),
+        el('div', { class: 'line' }, word ? el('span', { class: 'tag ' + tone }, word) : '', el('span', { class: 'm' }, dots(KIND[p.kind], p.note?.sent_at ? ago(p.note.sent_at, now) : ''))));
+    })) : el('div', { class: 'empty' }, 'Nobody here yet. Job Hunt finds people to write to from your computer.'),
+    d.total > d.people.length ? el('p', { class: 'm mid' }, `The first ${d.people.length} of ${d.total}. The rest are on your computer.`) : '');
 }
 
-async function person(id) {
+async function person(id, stay) {
   const d = await get('people/' + id), p = d.person, n = d.notes?.[0], url = safeUrl(p.url), now = Date.now() / 1000;
-  title.textContent = p.name;
-  nav('people');
-  const again = purpose => async b => { b.textContent = 'Writing…'; await post(`people/${id}/note`, purpose ? { purpose } : {}); await person(id); };
-  const kids = [el('div', { class: 'card' }, el('h2', {}, p.name), el('div', { class: 's', style: 'margin-top:4px' }, [p.title, p.company].filter(Boolean).join(' · ')), p.why ? el('p', { class: 's', style: 'margin-top:8px' }, p.why) : '')];
+  top(p.name, lastList === 'today' ? 'today' : 'people');
+  nav(lastList === 'today' ? 'today' : 'people');
+  const again = purpose => async b => { b.textContent = 'Writing…'; await post(`people/${id}/note`, purpose ? { purpose } : {}); await person(id, true); };
+  const kids = [el('div', { class: 'card col' }, el('div', {}, el('h2', {}, p.name), el('div', { class: 's' }, dots(p.title, p.company))), p.why ? el('p', { class: 's' }, p.why) : '')];
   if (url) kids.push(el('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Open their profile'));
   if (n) {
     const subj = n.channel === 'email' ? el('input', { type: 'text', 'aria-label': 'Subject', value: n.subject || '' }) : null;
     const body = el('textarea', { rows: n.channel === 'email' ? 9 : 6, 'aria-label': 'Your note' }, n.body);
     const save = () => put(`notes/${n.id}`, { subject: subj?.value || '', body: body.value });
-    const mark = (what, said) => async () => { await save(); await post(`notes/${n.id}/${what}`); toast(said); await person(id); };
-    kids.push(el('h3', {}, n.state === 'draft' ? 'Your note · draft' : n.sent_at ? 'Your note · sent ' + ago(n.sent_at, now) : 'Your note'),
+    const mark = (what, said) => async () => { await save(); await post(`notes/${n.id}/${what}`); toast(said); await person(id, true); };
+    kids.push(sec(n.state === 'draft' ? 'Your note, a draft' : n.sent_at ? 'Your note, sent ' + ago(n.sent_at, now) : 'Your note'),
       el('div', { class: 'card col' }, el('p', { class: 'm' }, (n.channel === 'linkedin' ? 'For the LinkedIn connect box. ' : 'An email. ') + 'Nothing is sent until you send it yourself.'), subj || '', body,
         el('div', { class: 'two' }, doing('Save', async () => { await save(); toast('Saved'); }), doing('Copy', async () => { await save(); copyText(body.value); })),
         n.state === 'draft' ? doing('I sent it', mark('sent', 'Noted. A reminder comes in a week if they are quiet.'), 'btn p') : '',
@@ -209,22 +289,24 @@ async function person(id) {
         doing('Write it again', again(''))));
   } else kids.push(doing('Write a note', again(''), 'btn p'));
   page.replaceChildren(...kids);
-  scrollTo(0, 0);
+  nameOnce(page.querySelector('h2'));
+  return stay;
 }
 
 // Adding a role from a link: pasted, or shared to Job Hunt from another app.
 function add() {
-  title.textContent = 'Add a role';
+  top('Add a role');
   nav('add');
   const box = el('textarea', { rows: 3, 'aria-label': 'The link to the posting', placeholder: 'https://…' }, shared);
   shared = '';
-  page.replaceChildren(el('div', { class: 'card col' }, el('div', { class: 't' }, 'Add a role from a link'),
+  page.replaceChildren(el('div', { class: 'card col' },
     el('p', { class: 's' }, 'Paste the link to a job posting, or share it to Job Hunt from your browser. Job Hunt reads it and scores it against your CV.'),
     box, doing('Add it', async b => {
       if (!/https?:\/\//i.test(box.value)) { toast('Paste a link that starts with https://'); return; }
       b.textContent = 'Reading…';
       const r = await post('roles/link', { text: box.value });
       toast('Added. Claude is reading it.');
+      box.defaultValue = box.value;
       location.hash = 'role/' + r.id;
     }, 'btn p'),
     el('p', { class: 'm' }, 'A role you said no to stays closed. Some sites can only be read on your computer, with the side panel.')));
@@ -232,24 +314,25 @@ function add() {
 
 async function replies() {
   const d = await get('mail'), now = Date.now() / 1000;
-  title.textContent = 'Replies';
+  top('Replies');
   nav('replies');
-  const KIND = { interview: ['They want to talk', 'good'], rejection: ['No', ''], offer: ['Offer', 'good'], question: ['A question', 'blue'], receipt: ['Received', ''] };
-  page.replaceChildren(...(d.mail.length ? d.mail.map(m => {
-    const [word, tone] = KIND[m.kind] || [m.kind || 'Mail', ''];
-    return el(m.role_id ? 'a' : 'div', { class: 'card', href: m.role_id ? '#role/' + m.role_id : null }, el('div', { class: 'row', style: 'gap:6px;margin-bottom:4px' }, el('span', { class: 'chip ' + tone }, word), el('span', { class: 'm' }, ago(m.at, now))),
-      el('div', { class: 't' }, m.subject), el('div', { class: 's' }, m.from_name || m.from_addr), m.summary ? el('p', { class: 's', style: 'margin-top:8px' }, m.summary) : '');
-  }) : [el('div', { class: 'empty' }, d.on ? 'No replies yet.' : 'Job Hunt isn\'t watching your inbox. Turn it on under Settings, Connections on your computer.')]));
+  const WHAT = { interview: ['They want to talk', 'good'], rejection: ['No', ''], offer: ['Offer', 'good'], question: ['A question', 'blue'], receipt: ['Received', ''] };
+  page.replaceChildren(d.mail.length ? el('div', { class: 'card list' }, d.mail.map(m => {
+    const [word, tone] = WHAT[m.kind] || [m.kind || 'Mail', ''];
+    return el(m.role_id ? 'a' : 'div', { href: m.role_id ? '#role/' + m.role_id : null }, el('div', { class: 't' }, m.subject), el('div', { class: 's cut' }, m.from_name || m.from_addr),
+      m.summary ? el('p', { class: 's gap' }, m.summary) : '', el('div', { class: 'line' }, el('span', { class: 'tag ' + tone }, word), el('span', { class: 'm' }, ago(m.at, now))));
+  })) : el('div', { class: 'empty' }, d.on ? 'No replies yet.' : 'Job Hunt isn\'t watching your inbox. Turn it on under Settings, Connections on your computer.'));
 }
 
 async function interviews() {
-  const d = await get('talks');
-  title.textContent = 'Interviews';
+  const d = await get('talks'), now = Date.now() / 1000;
+  top('Interviews');
   nav('interviews');
-  const one = t => { const link = safeUrl(t.link); return el('div', { class: 'card' }, el('div', { class: 't' }, t.title), el('div', { class: 's' }, [t.person, t.company].filter(Boolean).join(' · ')), el('div', { class: 'm' }, `${when(t.at)} · ${t.minutes} min`),
-    link ? el('a', { class: 'btn p', style: 'margin-top:10px', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Join') : ''); };
+  // "Join" stands out only on the day: a conversation next week is not something to press now.
+  const one = coming => t => { const link = coming && safeUrl(t.link), soon = t.at - now < 86400; return el('div', { class: 'col' }, el('div', {}, el('div', { class: 't' }, t.title), el('div', { class: 's' }, dots(t.person, t.company)), el('div', { class: 'm' }, dots(when(t.at), `${t.minutes} min`))),
+    link ? el('a', { class: soon ? 'btn p' : 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, soon ? 'Join' : 'Open the meeting link') : ''); };
   const up = d.upcoming || [], past = (d.past || []).slice(0, 5);
-  page.replaceChildren(...(up.length ? up.map(one) : [el('div', { class: 'empty' }, 'Nothing booked.')]), ...(past.length ? [el('h3', {}, 'Behind you'), ...past.map(one)] : []));
+  page.replaceChildren(up.length ? el('div', { class: 'card list' }, up.map(one(true))) : el('div', { class: 'empty' }, 'Nothing booked.'), ...(past.length ? [sec('Behind you'), el('div', { class: 'card list' }, past.map(one(false)))] : []));
 }
 
 function fail(e) {
@@ -257,28 +340,38 @@ function fail(e) {
   toast(e.message || 'That didn\'t work.');
 }
 
+// Where each page was scrolled to, so the way back lands where you were.
+const places = {};
+let shown = null;
 async function show() {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1) || 'today';   // no name in the address is Today
+  if (shown != null && shown !== h) places[shown] = scrollY;
+  againButton.classList.add('busy');
   try {
     if (!me) me = await get('phone/me').catch(e => { if (e.pair && h === 'old') return null; throw e; });
     if (!me) return unpaired(true);
     if (h === 'old') { history.replaceState(null, '', '/'); }
     const m = /^role\/(\d+)$/.exec(h), who = /^person\/(\d+)$/.exec(h);
-    if (m) await role(m[1]);
-    else if (who) await person(who[1]);
+    const one = m || who, fresh = shown !== h;
+    if (one && fresh) places[h] = 0;
+    if (!one) lastList = LISTS[h] ? h : 'today';
+    if (m) await role(m[1], !fresh);
+    else if (who) await person(who[1], !fresh);
     else if (h === 'people') await people();
     else if (h === 'add') add();
     else if (h === 'replies') await replies();
     else if (h === 'interviews') await interviews();
     else await today();
+    if (fresh) scrollTo(0, places[h] || 0);
+    shown = h;
   } catch (e) {
     if (e.pair) return unpaired(false);
-    if (!page.children.length) page.replaceChildren(el('div', { class: 'empty' }, 'Can\'t reach Job Hunt. Your computer has to be on, with Job Hunt running, and this phone on the same Wi-Fi (or Tailscale on both).'));
+    if (!page.children.length) { top('Job Hunt'); page.replaceChildren(el('div', { class: 'empty' }, 'Can\'t reach Job Hunt. Your computer has to be on, with Job Hunt running, and this phone on the same Wi-Fi (or Tailscale on both).')); }
     else fail(e);
-  }
+  } finally { againButton.classList.remove('busy'); }
 }
 addEventListener('hashchange', show);
-document.getElementById('again').addEventListener('click', show);
+againButton.addEventListener('click', show);
 // Coming back to the page draws it again, unless something typed isn't saved.
 const typed = () => [...document.querySelectorAll('textarea, input')].some(x => x.value !== x.defaultValue);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !typed()) show(); });
