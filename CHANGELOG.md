@@ -2,6 +2,26 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.35
+
+- **The new look, on every screen.** This is "Crisp", the one you picked from the four. Buttons,
+  fields and cards have a fine edge and a soft shadow instead of a grey outline, on a white page.
+  The main button carries your colour; the button on each row of a list stays quiet so the rows
+  read first. States (Send, Prepare, Follow up) are small flat tags, and filters are plain words
+  that light up when chosen. Headings and column names are written in ordinary letters, not
+  capitals. Today's "next up" card has the one wash of colour in the app.
+- **The same letters on every computer.** Job Hunt now carries its own typeface (Geist, free to
+  use; its licence is inside the program). Before, it asked for a typeface most PCs don't have and
+  fell back to whatever Windows offered.
+- **Dark and every look option still work.** Dark has its own version of the new look. Your
+  colour (blue, green, plum, slate), the light or dark menu, roomy or compact lists and boxed or
+  open pages are all kept; buttons are a little shorter than before in every one of them.
+- **The look is now written down in one place.** Every colour, text size, space, corner and
+  shadow has a name in one file, and a check fails if a new one is added anywhere else. This is
+  what stops screens drifting apart again. The pages still hold many one-off sizes and gaps from
+  before; they move onto the names over the next versions, a few screens at a time.
+- Not changed yet: the phone pages and the browser side panel keep their old look for now.
+
 ## 26.12.34
 
 - **Corners match.** Every button, field, drop-down and menu button now has the same corner, every

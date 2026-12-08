@@ -33,7 +33,8 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
 - `web/`             the pages (plain ES modules, embedded into the program)
 - `extension/`       the browser side panel
 - `installer/`       the Windows installer and the app icon
-- `design/mockups/`  the screens the person approved; the reference for look and wording
+- `design/mockups/`  the screens the person approved; the reference for layout and wording
+- `design/crisp/`    the look the person chose after that (Crisp), as pictures of the real screens
 
 ## Rules
 
@@ -43,6 +44,14 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
 - Job Hunt writes only when asked; the person sends. It never drafts a message unasked, and it sends a message to someone or submits a form only when the person presses Send/Submit on that one item (the assistant's button counts). A file the person asks to be e-mailed to themselves goes at once.
 - The person's e-mail address and other personal details never go into code, tests, commits or
   requests to outside services other than the ones they chose.
+- The look is decided once, in `web/tokens.css`: the colours (light, dark, and the person's own colour),
+  one typeface that travels with the program (`web/fonts/`), six text sizes, seven spaces, four corners,
+  three heights, the edge and two shadows, the main button's gradient and the one wash on Today.
+  `web/app.css` and the pages use those names and nothing else: no new colour, text size, shadow or
+  gradient, no capitals for labels, and nothing fetched from outside. Something that needs a new one
+  gets a name in `tokens.css` first. A class in `app.css` is better than a `style="…"` in a page.
+  `web/tokens_test.go` counts what still goes round this; the counts only go down. Every look under
+  Settings (light, dark, match Windows, the four colours, either menu, either rows, either page) keeps working.
 - A list is one list: the whole page scrolls (nothing scrolls inside a box), more rows come in as the
   end comes near (`endless` in `web/app.js`), and no Next button. Sort header rows and filters stay in view.
 - The assistant (the Claude panel) says yes and does it: it reaches every screen through the calls

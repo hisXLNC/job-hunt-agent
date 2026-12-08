@@ -1,0 +1,70 @@
+/* The look, decided once. Every colour, text size, space, corner, shadow and the one typeface are named here.
+   app.css and the pages use these names; a new colour, size or shadow is added here or not at all (web/tokens_test.go keeps count).
+   Light is the default; dark is chosen under Settings, The app, or follows Windows. A CV shown as paper (.sheet) is always light. */
+
+/* The typeface travels with the program (fonts/OFL.txt is its licence), so every computer shows the same letters. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+/* Type: one family; six sizes (small print, labels, reading text, a block's heading, a page's heading, a big number). */
+--font:"Geist","Segoe UI",system-ui,-apple-system,sans-serif;
+--mono:ui-monospace,Consolas,monospace;
+--t-xs:11.5px;--t-s:12.5px;--t-m:13.5px;--t-l:16px;--t-xl:20px;--t-2xl:26px;
+/* Space: seven steps, for gaps, padding and margins. */
+--sp-1:4px;--sp-2:6px;--sp-3:8px;--sp-4:10px;--sp-5:14px;--sp-6:18px;--sp-7:24px;
+/* Corners: small things (tags, logo tiles, keys), controls (buttons, fields, menus), blocks (cards, panels, pop-ups), pills (counts, switches). */
+--r-s:5px;--r-m:7px;--r-l:12px;--r-pill:999px;
+/* Heights of things to press or type in: small, usual, the one main button. */
+--h-s:28px;--h:32px;--h-l:38px;
+}
+
+/* Colours, light. */
+:root,.sheet{
+--bg:#fff;--surface:#fff;--s2:#F5F7FA;--raised:#fff;--field:#fff;
+--ink:#1A2333;--ink2:#3D4A5F;--muted:#677489;--on-ink:#fff;
+--line:#E2E7EE;--line2:#EDF0F5;
+--accent:#2456E0;--accent-soft:#E8EEFE;--accent-solid:#2A5BE8;--accent-solid-hover:#1F4DD4;--ask-hover:#DCE6FD;
+--row-hover:#F9FAFC;--row-sel:#F1F5FF;--row-cur:#F5F8FF;
+--good:#0A7448;--good-soft:#DAF4E6;--good-solid:#0A7448;
+--warn:#855300;--warn-soft:#FCEFCB;--warn-card:#FFFDF6;
+--crit:#B4232C;--crit-soft:#FDE3E3;--crit-solid:#B4232C;--crit-card:#FFF8F7;
+--hot:#B04407;--hot-soft:#FEE9D6;--hot-solid:#C2410C;
+--info:#2456E0;--info-soft:#E8EEFE;
+--fit-good:#0A7448;--fit-ok:#855300;--fit-ok-ring:#D49A1E;--fit-low:#B4232C;--stars:#B7791F;
+--ring-track:#E8ECF2;--bulk:#1A2333;--side:#121829;
+/* The menu when it takes the page's colours. */
+--menu:#F6F8FB;--menu-hover:#ECEFF4;
+/* Edges and depth: a hairline round anything raised, a soft shadow under it, a deeper one under the one thing to see first. */
+--edge:rgba(26,35,51,.12);--edge-h:rgba(26,35,51,.24);
+--sh-1:0 1px 1px rgba(26,35,51,.05),0 2px 5px rgba(26,35,51,.05);
+--sh-2:0 1px 2px rgba(26,35,51,.05),0 10px 24px -8px rgba(26,35,51,.14);
+--shadow:rgba(26,35,51,.14);--veil:rgba(18,24,41,.45);
+--wash-2:#0EAA96;
+color-scheme:light}
+
+/* Colours, dark. The second block is the same list, for "match Windows" (tokens_test.go checks they agree). */
+:root[data-theme=dark]{--bg:#0E121A;--surface:#171C28;--s2:#1F2535;--raised:#222939;--field:#11151F;--ink:#E9ECF4;--ink2:#BCC3D4;--muted:#939CB2;--on-ink:#11151F;--line:#2E364A;--line2:#242B3C;--accent:#9DB5FF;--accent-soft:#232D55;--accent-solid:#3D62E0;--accent-solid-hover:#4A6EEA;--ask-hover:#2C3868;--row-hover:#1B2130;--row-sel:#1F2847;--row-cur:#1C2440;--good:#57C990;--good-soft:#15332A;--good-solid:#0E8A44;--warn:#E5AC45;--warn-soft:#3A2E13;--warn-card:#2A2413;--crit:#F48279;--crit-soft:#421F1F;--crit-solid:#C23A3A;--crit-card:#2C1919;--hot:#FF9257;--hot-soft:#43240F;--hot-solid:#C2410C;--info:#86B6EE;--info-soft:#1B2D47;--fit-good:#57C990;--fit-ok:#E5AC45;--fit-ok-ring:#E5AC45;--fit-low:#F48279;--stars:#E5AC45;--ring-track:#2E364A;--bulk:#2A3352;--side:#090C13;--menu:#131824;--menu-hover:#1F2535;--edge:rgba(255,255,255,.1);--edge-h:rgba(255,255,255,.24);--sh-1:0 1px 2px rgba(0,0,0,.3);--sh-2:0 1px 2px rgba(0,0,0,.3),0 12px 28px -8px rgba(0,0,0,.6);--shadow:rgba(0,0,0,.5);--veil:rgba(0,0,0,.6);--wash-2:#2DD4BF;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme=system]{--bg:#0E121A;--surface:#171C28;--s2:#1F2535;--raised:#222939;--field:#11151F;--ink:#E9ECF4;--ink2:#BCC3D4;--muted:#939CB2;--on-ink:#11151F;--line:#2E364A;--line2:#242B3C;--accent:#9DB5FF;--accent-soft:#232D55;--accent-solid:#3D62E0;--accent-solid-hover:#4A6EEA;--ask-hover:#2C3868;--row-hover:#1B2130;--row-sel:#1F2847;--row-cur:#1C2440;--good:#57C990;--good-soft:#15332A;--good-solid:#0E8A44;--warn:#E5AC45;--warn-soft:#3A2E13;--warn-card:#2A2413;--crit:#F48279;--crit-soft:#421F1F;--crit-solid:#C23A3A;--crit-card:#2C1919;--hot:#FF9257;--hot-soft:#43240F;--hot-solid:#C2410C;--info:#86B6EE;--info-soft:#1B2D47;--fit-good:#57C990;--fit-ok:#E5AC45;--fit-ok-ring:#E5AC45;--fit-low:#F48279;--stars:#E5AC45;--ring-track:#2E364A;--bulk:#2A3352;--side:#090C13;--menu:#131824;--menu-hover:#1F2535;--edge:rgba(255,255,255,.1);--edge-h:rgba(255,255,255,.24);--sh-1:0 1px 2px rgba(0,0,0,.3);--sh-2:0 1px 2px rgba(0,0,0,.3),0 12px 28px -8px rgba(0,0,0,.6);--shadow:rgba(0,0,0,.5);--veil:rgba(0,0,0,.6);--wash-2:#2DD4BF;color-scheme:dark}}
+
+/* The person's own colour for buttons, links and the entry they are on. Blue is what the lists above say. */
+:root[data-accent=green],:root[data-accent=green] .sheet{--accent:#0F6B4F;--accent-soft:#DDF0E8;--accent-solid:#0F6B4F;--accent-solid-hover:#0B5740;--ask-hover:#C9E6DA;--row-sel:#EEF7F3;--row-cur:#F3F9F6}
+:root[data-accent=plum],:root[data-accent=plum] .sheet{--accent:#7A2E8E;--accent-soft:#F1E4F5;--accent-solid:#7A2E8E;--accent-solid-hover:#652377;--ask-hover:#E6D2EC;--row-sel:#F8F0FA;--row-cur:#FAF4FC}
+:root[data-accent=slate],:root[data-accent=slate] .sheet{--accent:#3B5378;--accent-soft:#E3E9F2;--accent-solid:#3B5378;--accent-solid-hover:#2F4463;--ask-hover:#D3DCE9;--row-sel:#F0F3F8;--row-cur:#F5F7FA}
+:root[data-theme=dark][data-accent=green]{--accent:#6FD3A8;--accent-soft:#16382D;--accent-solid:#0F7A58;--accent-solid-hover:#10805C;--ask-hover:#1E4A3B;--row-sel:#172F28;--row-cur:#152A24}
+:root[data-theme=dark][data-accent=plum]{--accent:#D9A3EA;--accent-soft:#3A2145;--accent-solid:#8A3BA0;--accent-solid-hover:#9A48B1;--ask-hover:#4A2B58;--row-sel:#2B1F36;--row-cur:#271C30}
+:root[data-theme=dark][data-accent=slate]{--accent:#A9BDD9;--accent-soft:#253246;--accent-solid:#48628C;--accent-solid-hover:#5470A0;--ask-hover:#2F3F58;--row-sel:#1F2838;--row-cur:#1C2432}
+@media(prefers-color-scheme:dark){:root[data-theme=system][data-accent=green]{--accent:#6FD3A8;--accent-soft:#16382D;--accent-solid:#0F7A58;--accent-solid-hover:#10805C;--ask-hover:#1E4A3B;--row-sel:#172F28;--row-cur:#152A24}:root[data-theme=system][data-accent=plum]{--accent:#D9A3EA;--accent-soft:#3A2145;--accent-solid:#8A3BA0;--accent-solid-hover:#9A48B1;--ask-hover:#4A2B58;--row-sel:#2B1F36;--row-cur:#271C30}:root[data-theme=system][data-accent=slate]{--accent:#A9BDD9;--accent-soft:#253246;--accent-solid:#48628C;--accent-solid-hover:#5470A0;--ask-hover:#2F3F58;--row-sel:#1F2838;--row-cur:#1C2432}}
+
+/* Made from the colours above, so they follow light, dark and the person's colour by themselves. */
+:root,.sheet{
+--ring:0 0 0 1px var(--edge),var(--sh-1);
+--focus:0 0 0 3px color-mix(in srgb,var(--accent-solid) 22%,transparent);
+/* The one main button: the person's colour, a shade lighter at the top, a shade darker round the edge. */
+--btn-p:linear-gradient(color-mix(in srgb,var(--accent-solid) 88%,#fff),var(--accent-solid));
+--btn-p-h:linear-gradient(var(--accent-solid),var(--accent-solid-hover));
+--btn-p-edge:color-mix(in srgb,var(--accent-solid) 84%,#000);
+--btn-p-sh:0 1px 2px var(--shadow),inset 0 1px 0 rgba(255,255,255,.2);
+/* The one wash of colour, behind the thing to see first on Today. */
+--wash:radial-gradient(110% 170% at 0% 0%,color-mix(in srgb,var(--accent-solid) 14%,transparent),transparent 55%),radial-gradient(80% 150% at 100% 0%,color-mix(in srgb,var(--wash-2) 12%,transparent),transparent 60%);
+}
