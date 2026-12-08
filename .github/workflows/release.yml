@@ -59,13 +59,33 @@ jobs:
         run: go vet ./... && go test ./...
 
       - name: Build the program
+        id: build
         if: steps.v.outputs.publish == 'true'
         shell: bash
         env:
           CGO_ENABLED: "0"
+          # The "Desktop app" client file from Google Cloud Console that "Sign in with Google"
+          # uses, when the repository has one (the old Job Hunt was built with the same).
+          GOOGLE_CLIENT_JSON: ${{ secrets.GOOGLE_CLIENT_JSON }}
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags "-s -w -H=windowsgui -X jobhunt/internal/api.Version=${{ steps.v.outputs.version }}" -o dist/JobHunt3.exe ./cmd/jobhunt
+          flags="-s -w -H=windowsgui -X jobhunt/internal/api.Version=${{ steps.v.outputs.version }}"
+          google=false
+          if [ -n "$GOOGLE_CLIENT_JSON" ]; then
+            key=$(printf '%s' "$GOOGLE_CLIENT_JSON" | base64 -w0)
+            # Never in the log, in this form either.
+            echo "::add-mask::$key"
+            if go test -count=1 -ldflags "-X jobhunt/internal/engine.BuiltinGoogle=$key" -run '^TestTheSignInKeyThisBuildComesWith$' ./internal/engine/ > /dev/null 2>&1; then
+              flags="$flags -X jobhunt/internal/engine.BuiltinGoogle=$key"
+              google=true
+            else
+              echo "::warning::GOOGLE_CLIENT_JSON is not a Desktop app client file, so this build has no Google sign-in of its own"
+            fi
+          else
+            echo "::notice::GOOGLE_CLIENT_JSON isn't set, so this build has no Google sign-in of its own"
+          fi
+          echo "google=$google" >> "$GITHUB_OUTPUT"
+          go build -trimpath -ldflags "$flags" -o dist/JobHunt3.exe ./cmd/jobhunt
 
       - name: Build the installer
         if: steps.v.outputs.publish == 'true'
@@ -276,5 +296,12 @@ jobs:
             echo "Built from ${GITHUB_SHA::7}. Tested on Windows (installed, started, updated, removed) and scanned with Windows Defender."
             echo
             echo "SHA-256 of JobHunt3-Setup.exe: \`$(sha256sum dist/JobHunt3-Setup.exe | cut -d' ' -f1)\`"
+            echo
+            # Whether "Sign in with Google" needs nothing from the person in this build.
+            if [ "${{ steps.build.outputs.google }}" = "true" ]; then
+              echo "Sign in with Google: built in."
+            else
+              echo "Sign in with Google: not built into this one (the repository had no usable GOOGLE_CLIENT_JSON), so it needs a sign-in key of your own, made under Settings, Connections."
+            fi
           } >> dist/notes.md
           gh release create "v$v" dist/JobHunt3-Setup.exe --title "Job Hunt $v" --notes-file dist/notes.md --target "$GITHUB_SHA" --latest

@@ -1015,16 +1015,19 @@ func (e *Engine) oldConnections(src *old.Source) (came, notes []string) {
 		}
 		if e.S.Set("mail", m) == nil {
 			came = append(came, "your inbox address")
-			notes = append(notes, "Your inbox: the address is filled in, switched off. Job Hunt Old read your mail through a Google sign-in; this Job Hunt uses an app password, which only you can make. Under Settings, Connections, Your inbox, paste one and tick \"Watch my inbox for replies\".")
 		}
 	}
-	if g := e.GoogleSet(); g.ClientID == "" {
-		switch {
-		case client != "" && e.SetGoogleClient(GoogleClientInput{File: client}) == nil:
-			came = append(came, "your Google Calendar sign-in key")
-			notes = append(notes, "Google Calendar: your sign-in key came over. Press \"Sign in with Google\" once under Settings, Connections, Google Calendar. The old sign-in was left behind, because it also opened your mail and Drive, which this Job Hunt does not ask for.")
-		case client == "" && signedIn:
-			notes = append(notes, "Google Calendar: Job Hunt Old signed in with a key built into it, which cannot be brought over. Settings, Connections, Google Calendar lists the steps to make your own, about ten minutes, once.")
+	if g := e.GoogleSet(); g.ClientID == "" && client != "" && e.SetGoogleClient(GoogleClientInput{File: client}) == nil {
+		came = append(came, "your Google sign-in key")
+	}
+	// What is left for the person: one sign-in where there is a key to sign in
+	// with (their own, or the one this Job Hunt came with), and the long way
+	// round only where there is none.
+	if signedIn || client != "" {
+		if id, _, _ := e.GoogleSet().key(); id != "" {
+			notes = append(notes, "Your inbox and Google Calendar: press \"Sign in with Google\" once under Settings, Connections, and both are back. Job Hunt Old's own sign-in was left behind, because it also opened your Drive, which this Job Hunt does not ask for.")
+		} else {
+			notes = append(notes, "Your inbox and Google Calendar: this copy of Job Hunt has no Google sign-in of its own, so they are set up by hand under Settings, Connections: an app password for the inbox, and a sign-in key you make for the calendar.")
 		}
 	}
 	// The hours offered for interviews, where none were chosen here.
@@ -1122,6 +1125,26 @@ func (e *Engine) oldConnectionsOnce() {
 		title = "Your inbox and calendar in Job Hunt Old"
 	}
 	e.Keep("app", title, strings.Join(notes, " "), "#/settings/connections")
+}
+
+// googleNudgeOnce tells, once, someone whose inbox address is filled in but
+// not read (as the bring-over leaves it) that one Google sign-in now does
+// it, where there is a key to sign in with.
+func (e *Engine) googleNudgeOnce() {
+	const key = "google.nudge"
+	var done bool
+	if e.S.Get(key, &done); done {
+		return
+	}
+	g, m := e.GoogleSet(), e.MailSet()
+	if id, _, _ := g.key(); id == "" {
+		return // asked again in a version that comes with a key
+	}
+	e.S.Set(key, true)
+	if m.On || strings.TrimSpace(m.User) == "" || g.Refresh != "" && g.Mail {
+		return
+	}
+	e.Keep("app", "Your inbox and calendar: one Google sign-in", "Job Hunt can sign in with Google the way Job Hunt Old did. Press \"Sign in with Google\" once under Settings, Connections: replies in your inbox are noticed and interviews are kept in Google Calendar. No app password, and no key to make.", "#/settings/connections")
 }
 
 // oldSignature brings over the picture of the person's signature the old app

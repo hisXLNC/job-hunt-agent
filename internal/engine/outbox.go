@@ -437,6 +437,20 @@ func dropDraft(c *imapConn, d savedDraft) {
 
 type smtpPlain struct{ user, pass string }
 
+// smtpToken signs in to the sending server with a Google access token. A
+// refusal asks for more first and is answered with nothing.
+type smtpToken struct{ user, token string }
+
+func (a smtpToken) Start(*smtp.ServerInfo) (string, []byte, error) {
+	return "XOAUTH2", []byte("user=" + a.user + "\x01auth=Bearer " + a.token + "\x01\x01"), nil
+}
+func (a smtpToken) Next(_ []byte, more bool) ([]byte, error) {
+	if more {
+		return []byte{}, nil
+	}
+	return nil, nil
+}
+
 func (a smtpPlain) Start(*smtp.ServerInfo) (string, []byte, error) {
 	return "PLAIN", []byte("\x00" + a.user + "\x00" + a.pass), nil
 }
@@ -553,7 +567,15 @@ func (e *Engine) smtpSend(ctx context.Context, set MailSet, to string, msg []byt
 		return errors.New("the mail server didn't answer")
 	}
 	defer c.Close()
-	if err := c.Auth(smtpPlain{set.User, set.Pass}); err != nil {
+	var auth smtp.Auth = smtpPlain{set.User, set.Pass}
+	if set.Google {
+		token, err := e.googleAccess(ctx)
+		if err != nil {
+			return err
+		}
+		auth = smtpToken{set.User, token}
+	}
+	if err := c.Auth(auth); err != nil {
 		return errors.New("the mail server refused the sign-in for sending")
 	}
 	if err := c.Mail(set.User); err != nil {

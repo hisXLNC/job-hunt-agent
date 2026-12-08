@@ -395,6 +395,8 @@ type fakeIMAP struct {
 	msgs map[int]string // uid → raw message
 	mu   sync.Mutex
 	log  []string
+	// token is the sign-in a Google access token makes, when the server takes one.
+	token string
 }
 
 // lines is what Job Hunt sent so far; the server answers on its own goroutine.
@@ -426,6 +428,18 @@ func (f *fakeIMAP) serve(c net.Conn) {
 				continue
 			}
 			fmt.Fprintf(c, "%s OK\r\n", tag)
+		case strings.HasPrefix(up, "AUTHENTICATE XOAUTH2 "):
+			// As Google's server does: yes at once, or a line asking for more,
+			// which must be answered with an empty one before it says no.
+			if f.token != "" && strings.Fields(rest)[2] == f.token {
+				fmt.Fprintf(c, "%s OK Success\r\n", tag)
+				continue
+			}
+			fmt.Fprintf(c, "+ eyJzdGF0dXMiOiI0MDEifQ==\r\n")
+			if more, err := r.ReadString('\n'); err != nil || strings.TrimRight(more, "\r\n") != "" {
+				return
+			}
+			fmt.Fprintf(c, "%s NO SASL authentication failed\r\n", tag)
 		case strings.HasPrefix(up, "EXAMINE"):
 			fmt.Fprintf(c, "* OK [UIDVALIDITY 9] ok\r\n%s OK [READ-ONLY]\r\n", tag)
 		case strings.HasPrefix(up, "UID SEARCH"):

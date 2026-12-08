@@ -47,6 +47,9 @@ type MailSet struct {
 	Box string `json:"box,omitempty"`
 	// Every is how often the inbox is read, in minutes (10 when 0).
 	Every int `json:"every,omitempty"`
+	// Google says the inbox is read through the Google sign-in (Settings,
+	// Connections) and not with a password kept here.
+	Google bool `json:"google,omitempty"`
 
 	Drafts     bool `json:"drafts"`     // save written replies as drafts in the mailbox
 	Labels     bool `json:"labels"`     // label matched mail JobHunt/Applied and JobHunt/Recruiters (Gmail)
@@ -111,6 +114,12 @@ func (e *Engine) SetMail(ctx context.Context, set MailSet) error {
 	old := e.MailSet()
 	set.User = strings.TrimSpace(set.User)
 	set.Pass = strings.ReplaceAll(strings.TrimSpace(set.Pass), " ", "")
+	// The Google sign-in goes on being the way in until a password is typed:
+	// the page can change how often and the switches, not whose inbox it is.
+	set.Google = old.Google && set.Pass == ""
+	if set.Google {
+		set.User, set.Host = old.User, old.Host
+	}
 	if set.Pass == "" {
 		set.Pass = old.Pass
 	}
@@ -130,8 +139,11 @@ func (e *Engine) SetMail(ctx context.Context, set MailSet) error {
 	}
 	set.Note = ""
 	if set.On {
-		if set.User == "" || set.Pass == "" {
-			return errors.New("enter the address and the app password")
+		if set.Google && !e.GoogleSet().Mail {
+			return errors.New("Sign in with Google first: the button is above.")
+		}
+		if set.User == "" || set.Pass == "" && !set.Google {
+			return errors.New("Sign in with Google above, or enter the address and an app password.")
 		}
 		c, err := e.openMail(ctx, set)
 		if err != nil {
@@ -216,6 +228,43 @@ func (c *imapConn) cmd(format string, args ...any) ([]imapLine, error) {
 	}
 }
 
+// xoauth2 is what a mail server is told to sign in with a Google access
+// token in place of a password (Google's XOAUTH2).
+func xoauth2(user, token string) string {
+	return base64.StdEncoding.EncodeToString([]byte("user=" + user + "\x01auth=Bearer " + token + "\x01\x01"))
+}
+
+// signInWithToken signs in with a Google access token. A refusal comes as a
+// line asking for more first; it is answered with an empty line, as the
+// server expects, and then the server says no.
+func (c *imapConn) signInWithToken(user, token string) error {
+	c.tag++
+	tag := fmt.Sprintf("a%d", c.tag)
+	c.c.SetDeadline(time.Now().Add(60 * time.Second))
+	if _, err := fmt.Fprintf(c.c, "%s AUTHENTICATE XOAUTH2 %s\r\n", tag, xoauth2(user, token)); err != nil {
+		return err
+	}
+	for range 50 {
+		l, err := c.readLine()
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(l.text, "+") {
+			if _, err := fmt.Fprint(c.c, "\r\n"); err != nil {
+				return err
+			}
+			continue
+		}
+		if rest, ok := strings.CutPrefix(l.text, tag+" "); ok {
+			if strings.HasPrefix(strings.ToUpper(rest), "OK") {
+				return nil
+			}
+			return errors.New("refused")
+		}
+	}
+	return errors.New("the mail server didn't answer the sign-in")
+}
+
 func (c *imapConn) close() {
 	c.c.SetDeadline(time.Now().Add(5 * time.Second))
 	fmt.Fprintf(c.c, "z9 LOGOUT\r\n")
@@ -244,9 +293,21 @@ func (e *Engine) openMail(ctx context.Context, set MailSet) (*imapConn, error) {
 		nc.Close()
 		return nil, errors.New("the mail server didn't answer")
 	}
+	if set.Google {
+		token, err := e.googleAccess(ctx)
+		if err != nil {
+			nc.Close()
+			return nil, err
+		}
+		if err := c.signInWithToken(set.User, token); err != nil {
+			nc.Close()
+			return nil, errors.New("Google's mail server refused the sign-in. Press Sign in with Google again under Settings, Connections, and leave the box for mail ticked.")
+		}
+		return c, nil
+	}
 	if _, err := c.cmd("LOGIN %s %s", imapQuote(set.User), imapQuote(set.Pass)); err != nil {
 		nc.Close()
-		return nil, errors.New("the mail server refused the sign-in. For Gmail this needs an app password (Google Account → Security → 2-Step Verification → App passwords), not your normal password")
+		return nil, errors.New("the mail server refused the sign-in. It needs an app password, not your normal password. For Gmail, Sign in with Google under Settings, Connections needs no password at all")
 	}
 	return c, nil
 }

@@ -30,6 +30,8 @@ type fakeGoogle struct {
 	revoked   []string
 	refuse    bool // the refresh token was taken back
 	calls     []string
+	grant     string // the boxes ticked on Google's page; the calendar's when ""
+	who       string // the address of the account that signs in, when Google says
 }
 
 const (
@@ -61,7 +63,12 @@ func (g *fakeGoogle) serve(w http.ResponseWriter, r *http.Request) {
 				fmt.Fprint(w, `{"error":"invalid_grant"}`)
 				return
 			}
-			json.NewEncoder(w).Encode(map[string]any{"access_token": fakeAccess, "refresh_token": fakeRefresh, "expires_in": 3599, "scope": GoogleScope})
+			out := map[string]any{"access_token": fakeAccess, "refresh_token": fakeRefresh, "expires_in": 3599, "scope": firstOf(g.grant, GoogleScope)}
+			if g.who != "" {
+				part := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
+				out["id_token"] = part(map[string]string{"alg": "RS256"}) + "." + part(map[string]any{"email": g.who, "email_verified": true}) + ".c2ln"
+			}
+			json.NewEncoder(w).Encode(out)
 		case "refresh_token":
 			if g.refuse || f.Get("refresh_token") != fakeRefresh {
 				w.WriteHeader(400)
@@ -177,7 +184,7 @@ func signedInToFakeGoogle(t *testing.T) (*Engine, *fakeGoogle) {
 	}
 	u, _ := url.Parse(addr)
 	q := u.Query()
-	if q.Get("scope") != GoogleScope || q.Get("code_challenge_method") != "S256" || q.Get("client_id") != fakeClient || !strings.HasPrefix(q.Get("redirect_uri"), "http://127.0.0.1:") || q.Get("access_type") != "offline" {
+	if q.Get("scope") != googleAsks || q.Get("code_challenge_method") != "S256" || q.Get("client_id") != fakeClient || !strings.HasPrefix(q.Get("redirect_uri"), "http://127.0.0.1:") || q.Get("access_type") != "offline" {
 		t.Fatalf("the sign-in address asks for the wrong things: %s", addr)
 	}
 	if strings.Contains(addr, fakeSecret) {

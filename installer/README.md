@@ -12,6 +12,18 @@ A version that is already published is never built again.
 
 Running copies check once a day for a newer release and show a download link.
 
+## Sign in with Google
+
+"Sign in with Google" (Settings, Connections) needs a sign-in key: a "Desktop app" client made in
+Google Cloud Console. The release build puts one into the program when the repository has the
+secret `GOOGLE_CLIENT_JSON` (the whole client file, from `{` to `}`; the old Job Hunt was built
+with the same secret). The build checks the file is of the right kind and keeps it out of its log.
+Each release's notes end with whether that build has it. A build without it still works: the
+person makes a key of their own once, following the steps on that screen. A build made by hand
+has none unless it is given one:
+
+    go build -ldflags "-X jobhunt/internal/engine.BuiltinGoogle=$(base64 -w0 client.json)" ./cmd/jobhunt
+
 ## The icon
 
 `installer/logo.svg` is the logo and `jobhunt.ico` the same picture in the sizes Windows wants.

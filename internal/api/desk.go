@@ -197,7 +197,7 @@ func (s *Server) deskRoutes(h func(string, handler)) {
 		}
 		set := e.MailSet()
 		if set.User == "" {
-			return nil, bad("The inbox isn't connected yet. Enter its address and app password under Settings, Connections.")
+			return nil, bad("The inbox isn't connected yet. Sign in with Google under Settings, Connections.")
 		}
 		for _, sw := range []struct {
 			to   *bool

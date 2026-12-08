@@ -602,7 +602,7 @@ func TestTheInboxAndCalendarSetUpComeOver(t *testing.T) {
 		t.Errorf("connections = %v", res.Connections)
 	}
 	said := strings.Join(res.Notes, "\n")
-	if !strings.Contains(said, "app password") || !strings.Contains(said, "Sign in with Google") {
+	if !strings.Contains(said, "Sign in with Google") || strings.Contains(said, "app password") {
 		t.Errorf("the steps left to the person aren't said: %s", said)
 	}
 	// Nothing that works as a key, and not the address, is said back or written down.
@@ -647,9 +647,20 @@ func TestTheInboxAndCalendarSetUpComeOver(t *testing.T) {
 	}
 	m = MailSet{}
 	e3.S.Get("mail", &m)
-	if m.User != "sam@example.com" || e3.GoogleSet().ClientID != "" || !strings.Contains(strings.Join(res3.Notes, " "), "built into it") {
-		t.Errorf("the built-in key: %+v, %v", m, res3.Notes)
+	if m.User != "sam@example.com" || e3.GoogleSet().ClientID != "" || !strings.Contains(strings.Join(res3.Notes, " "), "no Google sign-in of its own") {
+		t.Errorf("the built-in key, in a copy that has none: %+v, %v", m, res3.Notes)
 	}
+	// The same, in a copy of Job Hunt that comes with a key: one sign-in is all that is left.
+	builtIn(t)
+	e5, _ := newEngine(t)
+	res5, err := e5.ImportOld(context.Background(), oldData(t, true, false, map[string]string{"google.token": oldGoogleToken}), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := strings.Join(res5.Notes, " "); !strings.Contains(said, "Sign in with Google") || strings.Contains(said, "app password") || e5.GoogleSet().ClientID != "" || e5.GoogleSignedIn() {
+		t.Errorf("with a key built in: %v", res5.Notes)
+	}
+	BuiltinGoogle = ""
 
 	// Never connected: nothing comes and nothing is said.
 	e4, _ := newEngine(t)

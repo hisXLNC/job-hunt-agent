@@ -2,6 +2,33 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.44
+
+- **One "Sign in with Google" for your inbox and your calendar**, as the old Job Hunt had. Under
+  Settings, Connections there is one button. Press it, choose your account on Google's page, tick the
+  two boxes, and replies are noticed and interviews are kept in Google Calendar. No app password, no
+  address and no mail server to type.
+- **Nothing to make in Google Cloud Console**, when the release was built with Job Hunt's own sign-in
+  key: the last line of each release's notes says whether it was. Without one, the screen shows the
+  steps for making a key of your own, once; that key now covers the inbox as well as the calendar.
+- **What Google's page will say is said first.** Beside mail, Google shows "Read, compose, send and
+  permanently delete all your email from Gmail". It has no smaller permission for reading an inbox
+  this way. Job Hunt goes on opening the inbox read-only and deletes nothing; drafts, labels and
+  sending stay switches that start off, and a message goes only when you press Send on it.
+- **Only what you tick is switched on.** Tick one box and that part works; the last page and the
+  screen say what was left out and how to add it.
+- **If Google ends the sign-in**, the inbox says it is not being read and a notice goes under the bell,
+  rather than replies quietly going unnoticed.
+- **Coming from the old Job Hunt it is one press, not none.** The old sign-in is not taken over: it
+  also opened your Drive, which this Job Hunt does not ask for, and its permission for mail is not
+  the one this way of reading needs. A notice under the bell says so once.
+- **An app password still works**, under "Another mail service, or an app password instead" on the
+  inbox's row, which now says what an app password is. An inbox already read with one is left as it
+  is, and so is a calendar signed in with a key of your own.
+
+Tried against stand-ins for Google and for its mail server, on this side only. Signing in to Google
+itself needs a real account, so that part is not tried until someone presses the button.
+
 ## 26.12.43
 
 - **More employers show their logo.** A logo is the icon of the employer's own website. Some sites

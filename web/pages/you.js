@@ -47,9 +47,9 @@ const SETTINGS = [
   ['connections', 'phoneaccess', '', 'Job Hunt on your phone', 'phone mobile access remote browser wifi tailscale away qr code pair'],
   ['connections', 'owncal', 'talkset', 'When you can do interviews', 'interview hours availability times to offer length slots time zone'],
   ['connections', 'owncal', '', 'Your Google Calendar', 'google calendar sync busy free times outlook icloud ical ics availability'],
-  ['connections', 'google', '', 'Google Calendar, both ways: sign in', 'google calendar sign in signin oauth client id secret cloud console two-way both ways sync push interviews prep block link to application'],
+  ['connections', 'google', '', 'Sign in with Google: your inbox and calendar', 'google gmail inbox mail email calendar sign in signin oauth client id secret cloud console two-way both ways sync push interviews prep block link to application'],
   ['computer', 'cloud', '', 'Copies in Google Drive or OneDrive', 'sync google drive onedrive dropbox cloud another computer second pc laptop move'],
-  ['connections', 'mail', '', 'Your inbox', 'inbox mail email e-mail gmail imap app password replies'],
+  ['connections', 'mail', '', 'Your inbox', 'inbox mail email e-mail gmail imap app password replies google sign in outlook icloud yahoo'],
   ['computer', 'desk', 'notify', 'Windows notifications', 'notification windows toast alert desktop popup'],
   ['computer', 'desk', 'awake', 'Keep this computer awake', 'awake sleep power standby'],
   ['computer', 'desk', 'morning', 'Morning summary and reminders', 'morning summary reminder remind interview tomorrow closing weekly review thank you'],
@@ -288,34 +288,50 @@ function ownCalendar(c) {
     <div data-set="talkset"><div class="eb">When you can do interviews</div><p class="xs m mt1">When an employer asks for your availability, the drafted reply offers free times inside these hours${c.on ? '' : ' (once your calendar is connected; until then the draft leaves gaps for you to fill)'}. A message that fixes one time puts the interview into Interviews by itself.</p>
       <div class="grid4 mt3"><label class="field">From <span class="h">Hour, 0 to 22.</span><input type="number" name="t_from" min="0" max="22" value="${c.talkset?.from ?? 9}"></label><label class="field">Until <span class="h">Hour, up to 24.</span><input type="number" name="t_to" min="1" max="24" value="${c.talkset?.to ?? 17}"></label><label class="field">Minutes each<input type="number" name="t_minutes" min="15" max="240" step="15" value="${c.talkset?.minutes ?? 60}"></label><label class="field">Times to offer<input type="number" name="t_offer" min="1" max="6" value="${c.talkset?.offer ?? 3}"></label></div>
       <button type="button" class="btn sm mt3" data-act="savetalkset">Save these hours</button></div>
-    <p class="xs m">Outlook and iCloud calendars have such an address too (Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS). To have Job Hunt put interviews <b>into</b> Google Calendar and follow moves made there, sign in under <b>Google Calendar, both ways</b>.</p></form>`;
+    <p class="xs m">Outlook and iCloud calendars have such an address too (Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS). To have Job Hunt put interviews <b>into</b> Google Calendar and follow moves made there, press <b>Sign in with Google</b> above.</p></form>`;
 }
 
-// Google Calendar both ways, through a sign-in key the person makes once in
-// Google Cloud Console. The secret and the sign-in are never sent back here.
+// One Google sign-in for the inbox and Google Calendar. Job Hunt comes with
+// a sign-in key; someone can make their own in Google Cloud Console instead.
+// The secret and the sign-in are never sent back here.
 const GCC = 'https://console.cloud.google.com';
-const googleState = g => !g ? ['', 'Off'] : g.signed_in ? (g.note ? ['crit', 'Problem'] : ['good', 'Signed in']) : g.has_client ? ['warn', 'Not signed in'] : ['', 'Off'];
-function googleCard(g) {
+const googleState = g => !g ? ['', 'Off'] : g.signed_in ? (g.note ? ['crit', 'Problem'] : ['good', 'Signed in']) : g.note ? ['crit', 'Signed out'] : g.has_client ? ['warn', 'Not signed in'] : ['', 'Off'];
+function googleCard(g, m) {
   if (!g) return '';
   const a = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const [tone, word] = googleState(g);
-  return html`<form data-act="savegoogle" class="card col g4" data-set="google"><div class="row"><h3 class="grow">Google Calendar, both ways</h3><span class="chip ${tone}">${word}</span></div>
-    <p class="s m">Signed in, Job Hunt puts each interview into your Google Calendar with a prep block before it and reminders the evening before and half an hour before, and changes it there when it changes here. Move or delete one in Google Calendar and Job Hunt follows, with a note on the role. Entries you made yourself that name an employer you applied to are offered under Interviews with <b>Link to application</b>. What it reads stays on this computer and is never given to Claude.</p>
-    ${g.note ? html`<p class="s c-crit">${g.note}</p>` : ''}
-    ${g.signed_in ? html`<p class="s">${g.syncing ? 'Syncing now' : g.at ? html`Synced ${rel(g.at)}` : 'Not synced yet'} · ${g.pushed} ${g.pushed === 1 ? 'conversation' : 'conversations'} kept in Google Calendar${g.lookalikes ? html` · <a href="#/interviews">${g.lookalikes} to link under Interviews</a>` : ''}. Synced every half hour, and within two minutes of a change here.</p>` : html`
-    <details ${g.has_client ? '' : 'open'}><summary class="s"><b>Once: make your own sign-in key in Google Cloud Console</b> (about ten minutes, free)</summary><ol class="numbered s mt2">
-      <li>Open ${a(GCC + '/projectcreate', 'Google Cloud Console')} and sign in with the Google account whose calendar you use. Make a new project named <b>Job Hunt</b> and press <b>Create</b>.</li>
-      <li>Open the ${a(GCC + '/apis/library/calendar-json.googleapis.com', 'Google Calendar API')} page for that project and press <b>Enable</b>.</li>
+  const again = 'Not part of this sign-in. Sign in again and tick its box';
+  const inbox = !g.mail ? `${again} to have replies noticed.`
+    : m?.on && !m.google ? 'Still read with the app password you gave.'
+    : m?.on ? html`Read through this sign-in${m.last_at ? html`, last ${rel(m.last_at)}` : ''}.` : 'Allowed. It is switched off under Your inbox.';
+  const cal = !g.cal ? `${again} to have interviews put in your calendar.`
+    : html`${g.syncing ? 'Syncing now' : g.at ? html`Synced ${rel(g.at)}` : 'Not synced yet'} · ${g.pushed} ${g.pushed === 1 ? 'conversation' : 'conversations'} kept in Google Calendar${g.lookalikes ? html` · <a href="#/interviews">${g.lookalikes} to link under Interviews</a>` : ''}. Synced every half hour, and within two minutes of a change here.`;
+  const key = html`<details ${g.has_client ? '' : 'open'}><summary class="s"><b>${g.builtin ? 'Use a sign-in key of your own instead' : g.own_key ? 'Your own sign-in key' : 'Once: make a sign-in key in Google Cloud Console'}</b>${g.own_key ? '' : ' (about ten minutes, free)'}</summary>
+      ${g.builtin ? html`<p class="s m mt2">Not needed: Job Hunt comes with a key. This is for anyone who would rather sign in through a Google project of their own.</p>` : ''}
+      <ol class="numbered s mt2">
+      <li>Open ${a(GCC + '/projectcreate', 'Google Cloud Console')} and sign in with the Google account whose mail and calendar you use. Make a new project named <b>Job Hunt</b> and press <b>Create</b>.</li>
+      <li>Open the ${a(GCC + '/apis/library/calendar-json.googleapis.com', 'Google Calendar API')} page for that project and press <b>Enable</b>. Do the same on the ${a(GCC + '/apis/library/gmail.googleapis.com', 'Gmail API')} page.</li>
       <li>Open ${a(GCC + '/auth/overview', 'Google Auth Platform')} and press <b>Get started</b>. App name <b>Job Hunt</b>, your own address for support and contact, audience <b>External</b>. Agree and press <b>Create</b>.</li>
       <li>On the left, press <b>Audience</b>, then <b>Publish app</b>. Without this, Google ends the sign-in every seven days.</li>
       <li>On the left, press <b>Clients</b>, then <b>Create client</b>. Application type <b>Desktop app</b>, name <b>Job Hunt</b>, then <b>Create</b>.</li>
-      <li>Copy the <b>Client ID</b> and the <b>Client secret</b> it shows into the boxes below and press <b>Save</b>.</li>
-      <li>Press <b>Sign in with Google</b>. Google warns that it hasn't verified the app: it is your own, so press <b>Advanced</b>, then <b>Go to Job Hunt</b>, and allow it to see and edit events in your calendars.</li></ol></details>
-    <div class="grid2"><label class="field">Client ID<input type="text" name="client_id" placeholder="${g.has_client ? 'Saved. Paste to replace.' : '…apps.googleusercontent.com'}" autocomplete="off" spellcheck="false"></label><label class="field">Client secret <span class="h">Kept only in Job Hunt's data file on this computer.</span><input type="password" name="client_secret" placeholder="${g.has_client ? 'Saved. Paste to replace.' : 'GOCSPX-…'}" autocomplete="off"></label></div>`}
-    ${g.waiting && !g.signed_in ? html`<p class="s"><span class="spin"></span> Waiting for Google. Finish signing in in your browser; this page updates by itself.</p>` : ''}
-    <div class="row wrap">${g.signed_in ? html`<button type="button" class="btn p" data-act="syncgoogle" data-busy="Syncing…">Sync now</button><button type="button" class="btn" data-act="testgoogle" data-busy="Asking Google…">Test</button><button type="button" class="btn danger" data-act="signoutgoogle" data-confirm="Sign out of Google? Job Hunt stops changing your Google Calendar. Entries already there stay; the client ID and secret are kept so you can sign in again.">Sign out</button>`
-      : html`<button class="btn ${g.has_client ? '' : 'p'}">Save</button>${g.has_client ? html`<button type="button" class="btn p" data-act="signingoogle">Sign in with Google</button><button type="button" class="btn danger" data-act="forgetgoogle" data-confirm="Remove the client ID and secret from Job Hunt?">Remove the key</button>` : ''}`}</div>
-    <p class="xs m">Job Hunt asks Google only to see and edit calendar events, and keeps no password. Without signing in, the read-only address under Your calendar keeps working.</p></form>`;
+      <li>Copy the <b>Client ID</b> and the <b>Client secret</b> it shows into the boxes below and press <b>Save the key</b>.</li>
+      <li>Press <b>Sign in with Google</b>.</li></ol>
+      <div class="grid2 mt3"><label class="field">Client ID<input type="text" name="client_id" placeholder="${g.own_key ? 'Saved. Paste to replace.' : '…apps.googleusercontent.com'}" autocomplete="off" spellcheck="false"></label><label class="field">Client secret <span class="h">Kept only in Job Hunt's data file on this computer.</span><input type="password" name="client_secret" placeholder="${g.own_key ? 'Saved. Paste to replace.' : 'GOCSPX-…'}" autocomplete="off"></label></div>
+      <div class="row wrap mt3"><button class="btn ${g.has_client ? '' : 'p'}">Save the key</button>${g.own_key ? html`<button type="button" class="btn danger" data-act="forgetgoogle" data-confirm="Remove your client ID and secret from Job Hunt?">Remove the key</button>` : ''}</div></details>`;
+  return html`<form data-act="savegoogle" class="card col g4" data-set="google"><div class="row"><h3 class="grow">Sign in with Google</h3><span class="chip ${tone}">${word}</span></div>
+    <p class="s m">One sign-in connects your Gmail inbox and your Google Calendar, with nothing to type. Replies are noticed the moment they arrive, and each interview goes into your calendar with a prep block and reminders; move or delete one there and Job Hunt follows. What it reads from your calendar stays on this computer and is never given to Claude.</p>
+    ${g.note ? html`<p class="s c-crit">${g.note}</p>` : ''}
+    ${g.signed_in ? html`<p class="s"><b>Inbox.</b> ${inbox}</p><p class="s"><b>Calendar.</b> ${cal}</p>`
+      : g.has_client ? html`<div class="col g2"><b class="s">What Google's page shows</b><ol class="numbered s">
+      <li>Choose your Google account. ${g.builtin ? 'Google may say it hasn\'t verified this app: Job Hunt has not been through Google\'s review.' : 'Google warns that it hasn\'t verified the app: it is your own.'} Press <b>Advanced</b>, then <b>Go to Job Hunt</b>.</li>
+      <li>Tick both boxes: mail and calendar. Beside mail, Google says "Read, compose, send and permanently delete all your email from Gmail": it has no smaller permission for reading an inbox this way. Job Hunt opens your inbox read-only and deletes nothing. It saves a draft, adds a label or sends a message only if you switch that on under Your inbox, and sends only the one message you press Send on.</li>
+      <li>Press <b>Continue</b>. The tab says Signed in, and this page follows by itself.</li></ol></div>`
+      : html`<p class="s">This copy of Job Hunt has no Google sign-in of its own, so the key is made once by you. After that it is one press.</p>`}
+    ${g.waiting ? html`<p class="s"><span class="spin"></span> Waiting for Google. Finish signing in in your browser; this page updates by itself.</p>` : ''}
+    ${g.signed_in || g.has_client ? html`<div class="row wrap">${g.signed_in ? html`${g.cal ? html`<button type="button" class="btn p" data-act="syncgoogle" data-busy="Syncing…">Sync now</button><button type="button" class="btn" data-act="testgoogle" data-busy="Asking Google…">Test</button>` : ''}${g.mail && g.cal ? '' : html`<button type="button" class="btn ${g.cal ? '' : 'p'}" data-act="signingoogle">Sign in again</button>`}<button type="button" class="btn danger" data-act="signoutgoogle" data-confirm="Sign out of Google? Job Hunt stops reading your inbox through this sign-in and stops changing your Google Calendar. Entries already there stay. Signing in again is one press.">Sign out</button>`
+      : html`<button type="button" class="btn p" data-act="signingoogle">Sign in with Google</button>`}</div>` : ''}
+    ${g.signed_in ? '' : key}
+    <p class="xs m">Job Hunt keeps no password. Signing out here ends it, and so does removing Job Hunt under Google Account → Security → Your connections to third-party apps. Another mail service, or an app password instead, is under Your inbox; without signing in, the read-only address under Your calendar keeps working.</p></form>`;
 }
 const clockOf = ts => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -360,11 +376,15 @@ function connRows(d) {
   const mail = html`<form data-act="savemail" data-busy="Checking…" class="card col g4" data-set="mail"><div class="row"><h3 class="grow">Your inbox</h3><span class="chip ${m.on ? (m.note ? 'crit' : 'good') : ''}">${m.on ? (m.note ? 'Problem' : 'Connected') : 'Off'}</span></div>
       <p class="s m">So replies are noticed the moment they arrive. Job Hunt opens the inbox read-only and reads only mail from employers you applied to, hiring systems, people you wrote to, and job alerts from job sites. Replies it reads are passed to Claude to be understood; job alerts are not. It writes a reply only when you ask for one. Anything more is a switch below, and each starts off.</p>
       ${m.note ? html`<p class="s c-crit">${m.note}</p>` : ''}
+      ${m.google ? html`<p class="s">${gg?.signed_in && gg.mail ? html`Read through your Google sign-in${m.user ? html`, as <b>${m.user}</b>` : ''}. Nothing to type here.` : m.note ? '' : html`Read through your Google sign-in, which has ended. Press <b>Sign in with Google</b> in the row above and it carries on.`}</p>`
+        : !m.on && gg?.has_client ? html`<p class="s"><b>Gmail:</b> nothing to type here. Press <b>${gg.signed_in ? 'Sign in again' : 'Sign in with Google'}</b> in the row above${gg.signed_in ? ', tick the box for mail,' : ''} and this switches on by itself.</p>` : ''}
       <label class="row s w5"><input type="checkbox" name="on" ${m.on ? 'checked' : ''}> Watch my inbox for replies</label>
-      <div class="grid2"><label class="field">Address<input type="email" name="user" value="${m.user}" autocomplete="off"></label><label class="field">App password <span class="h">Not your normal password.</span><input type="password" name="pass" placeholder="${d.mail_has_pass ? 'Saved. Paste to replace.' : '16 letters'}" autocomplete="off"></label></div>
-      <div class="grid2"><label class="field">Mail server<input type="text" name="host" value="${m.host}"></label><label class="field">Check every <span class="h">Minutes, 5 to 240.</span><input type="number" name="every" value="${m.every || 10}" min="5" max="240"></label></div>
+      <div class="grid2"><label class="field">Check every <span class="h">Minutes, 5 to 240.</span><input type="number" name="every" value="${m.every || 10}" min="5" max="240"></label></div>
       <p class="xs m">A "we received your application" message marks that role as applied by itself, and adds the role if Job Hunt never found it. With Gmail, archived messages are read too.</p>
-      <p class="xs m">Gmail: Google Account → Security → 2-Step Verification → App passwords. The password is kept only in Job Hunt's data file on this computer.</p>
+      <details ${!m.google && (m.on || d.mail_has_pass || !gg?.has_client) ? 'open' : ''}><summary class="s"><b>${m.google || gg?.has_client ? 'Another mail service, or an app password instead' : 'Address and app password'}</b></summary>
+        <div class="grid2 mt3"><label class="field">Address<input type="email" name="user" value="${m.google ? '' : m.user}" autocomplete="off"></label><label class="field">App password <span class="h">Not your normal password.</span><input type="password" name="pass" placeholder="${d.mail_has_pass ? 'Saved. Paste to replace.' : '16 letters'}" autocomplete="off"></label>
+          <label class="field">Mail server<input type="text" name="host" value="${m.google ? '' : m.host}" placeholder="imap.gmail.com:993"></label></div>
+        <p class="xs m mt3">An app password is a separate password, 16 letters long, that your mail service makes for one program, so your real password is never typed here. Gmail: Google Account → Security → 2-Step Verification → App passwords. Outlook, iCloud, Yahoo and Fastmail have the same under their security settings. It is kept only in Job Hunt's data file on this computer.${m.google ? ' Saving one here takes over from the Google sign-in.' : ''}</p></details>
       <div class="eb mt1">More, if you want it</div>
       <label class="row top-al s g3"><input type="checkbox" name="drafts" ${m.drafts ? 'checked' : ''}><span><b class="w5">Save replies as drafts in my mail</b><span class="xs m" style="display:block">A "Save as a Gmail draft" button next to Copy puts a reply, follow-up, thank-you or note in your Drafts, in the thread of their message. It waits there for you.</span></span></label>
       <label class="row top-al s g3"><input type="checkbox" name="send" ${m.send ? 'checked' : ''}><span><b class="w5">Let me send mail from Job Hunt</b><span class="xs m" style="display:block">A "Send" button under each message Job Hunt wrote for you. It shows who it goes to and asks once more; one press sends that one message from your address. Nothing is ever sent by itself.</span></span></label>
@@ -383,11 +403,11 @@ function connRows(d) {
     ['otherai', 'Another AI', oa.on ? (oa.ok ? ['good', 'On'] : ['warn', 'Resting']) : ['', 'Off'],
       oa.on ? `${(d.other_services || []).find(x => x.Base === oa.base)?.Name || oa.base} · ${oa.model} · ${oa.use === 'all' ? 'everything it can do' : 'searching only'}${oa.note ? ' · ' + oa.note : ''}` : 'ChatGPT, Grok, Gemini or a model on this computer, for the searching or for more', otherAI(d)],
     ['mail', 'Watching for replies', m.on ? (m.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
-      m.on ? (m.note || html`${m.host || 'Mail'} · ${m.last_at ? html`checked ${rel(m.last_at)}` : 'not checked yet'}${m.every ? `, every ${m.every} minutes` : ''}`) : 'Notices replies the moment they arrive; reads only unless you switch more on', mail],
+      m.on ? (m.note || html`${m.google ? 'Through your Google sign-in' : m.host || 'Mail'} · ${m.last_at ? html`checked ${rel(m.last_at)}` : 'not checked yet'}${m.every ? `, every ${m.every} minutes` : ''}`) : m.google && !(gg?.signed_in && gg.mail) ? 'Sign in with Google again and it carries on' : 'Notices replies the moment they arrive; reads only unless you switch more on', mail],
     ['owncal', 'Your calendar', cal.on ? (cal.note ? ['crit', 'Not working'] : ['good', 'Connected']) : ['', 'Off'],
       `${cal.on ? (cal.note || 'Read only') : 'Not connected'} · interviews ${ts.from ?? 9} to ${ts.to ?? 17}, ${ts.minutes ?? 60} minutes each, ${ts.offer ?? 3} times offered`, ownCalendar(d.owncal)],
-    ['google', 'Google Calendar, both ways', googleState(gg),
-      gg?.signed_in ? (gg.note || html`${gg.pushed} kept in Google Calendar${gg.at ? html` · synced ${rel(gg.at)}` : ''}`) : gg?.has_client ? 'Key saved; press Sign in with Google' : 'Interviews into Google Calendar, and moves made there back here', googleCard(gg)],
+    ['google', 'Your inbox and calendar', googleState(gg),
+      gg?.signed_in ? (gg.note || html`${gg.mail && gg.cal ? 'Inbox and calendar' : gg.mail ? 'Inbox only' : 'Calendar only'}${gg.cal ? html` · ${gg.pushed} kept in Google Calendar${gg.at ? html` · synced ${rel(gg.at)}` : ''}` : ''}`) : gg?.note || (gg?.has_client ? 'One press: replies noticed, and interviews kept in Google Calendar' : 'Needs a sign-in key made once in Google Cloud Console'), googleCard(gg, m), '', gg?.has_client && !gg.signed_in ? 'Sign in' : ''],
     ['phone', 'Phone notices', ph.on ? ['good', 'On'] : ['', 'Off'],
       ph.on ? `For fit ${ph.min_fit} and up${ph.quiet_from !== ph.quiet_to ? ` · quiet ${ph.quiet_from}:00 to ${ph.quiet_to}:00` : ''}${ph.only === 'urgent' ? ' · interviews and offers only' : ''}` : 'A buzz on your phone when a strong role is posted, through the free ntfy app', phone],
     ['phoneaccess', 'Job Hunt on your phone', pa?.on ? (pa.problem ? ['crit', 'Not working'] : ['good', 'On']) : ['', 'Off'],
@@ -452,8 +472,9 @@ function group(tab, d, route) {
     // A side panel asking to connect needs the Approve button in sight.
     const open = openOf(route) || (d.ext_pending ? 'panel' : '');
     return html`<div class="col g5">${folds('Claude', 'Does the reading and writing. Another AI can take the cheaper reading.', [C.claude, C.otherai], open, route)}
+      ${folds('Google', 'One sign-in for your Gmail inbox and your Google Calendar. No password is kept.', [C.google], open, route)}
       ${folds('Your inbox', 'Read-only unless you switch more on. Nothing is sent until you press Send.', [C.mail], open, route)}
-      ${folds('Calendar', 'Two separate parts. Your own calendar is read through its private address, which is never shown back here or given to Claude. Google Calendar both ways needs its own sign-in.', [C.owncal, C.google], open, route)}
+      ${folds('Calendar', 'Read through its private address, which is never shown back here or given to Claude. Putting interviews into Google Calendar is part of the Google sign-in above.', [C.owncal], open, route)}
       ${folds('Your phone', 'Two separate parts: notices through the free ntfy app, and Job Hunt in your phone\'s browser, which can only look and do a few things to roles.', [C.phone, C.phoneaccess], open, route)}
       ${folds('Browser side panel', 'Fills application forms in your browser. You press Submit; it never does.', [C.panel], open, route)}</div>`;
   }

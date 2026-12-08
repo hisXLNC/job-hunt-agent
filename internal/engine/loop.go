@@ -167,6 +167,7 @@ func (e *Engine) tick() {
 	e.oldKeysOnce()
 	e.oldSignatureOnce()
 	e.oldConnectionsOnce()
+	e.googleNudgeOnce()
 	if e.Paused() || e.Busy("search") || e.heldBack("search") {
 		return
 	}

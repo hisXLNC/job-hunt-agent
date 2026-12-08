@@ -54,11 +54,53 @@ type GoogleSet struct {
 	Refresh  string `json:"refresh,omitempty"`
 	At       int64  `json:"at"`   // when it last synced
 	Note     string `json:"note"` // what went wrong the last time, if anything
+	// What the person ticked on Google's page. A sign-in made before the
+	// inbox could be read this way has neither: it is for the calendar.
+	Mail  bool `json:"mail,omitempty"`   // the inbox may be read through this sign-in
+	NoCal bool `json:"no_cal,omitempty"` // the calendar box was left unticked
+}
+
+// BuiltinGoogle is the sign-in key this copy of Job Hunt was built with: the
+// text of a "Desktop app" OAuth client file, base64, put in when a release
+// is built. With it nobody makes a key of their own: they sign in. Empty in
+// a build made without one.
+var BuiltinGoogle string
+
+// builtinKey reads BuiltinGoogle; "" when there is none or it isn't a key.
+func builtinKey() (id, secret string) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(BuiltinGoogle))
+	if err != nil || len(raw) == 0 {
+		return "", ""
+	}
+	var doc struct {
+		Installed struct {
+			ClientID string `json:"client_id"`
+			Secret   string `json:"client_secret"`
+		} `json:"installed"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || !googleClientRe.MatchString(doc.Installed.ClientID) || doc.Installed.Secret == "" {
+		return "", ""
+	}
+	return doc.Installed.ClientID, doc.Installed.Secret
+}
+
+// key is the sign-in key in use: the person's own when they saved one, else
+// the one built in.
+func (g GoogleSet) key() (id, secret string, builtin bool) {
+	if g.ClientID != "" && g.Secret != "" {
+		return g.ClientID, g.Secret, false
+	}
+	id, secret = builtinKey()
+	return id, secret, id != ""
 }
 
 // GoogleView is what the pages are told: nothing that works as a key.
 type GoogleView struct {
 	HasClient  bool   `json:"has_client"`
+	Builtin    bool   `json:"builtin"` // signing in needs no key of the person's own
+	OwnKey     bool   `json:"own_key"` // a key of their own is saved
+	Mail       bool   `json:"mail"`    // the sign-in may read the inbox
+	Cal        bool   `json:"cal"`     // the sign-in may keep the calendar
 	SignedIn   bool   `json:"signed_in"`
 	Waiting    bool   `json:"waiting"` // a sign-in page is open, waiting for Google
 	At         int64  `json:"at"`
@@ -92,8 +134,18 @@ func (h GoogleHosts) or() GoogleHosts {
 	return h
 }
 
-// GoogleScope is the one permission Job Hunt asks for.
+// GoogleScope is the permission for the calendar: seeing and changing events.
 const GoogleScope = "https://www.googleapis.com/auth/calendar.events"
+
+// GoogleMailScope is the permission for the inbox. Google has one
+// permission for reading mail the way every mail program does (IMAP), and
+// it is this wide one; Job Hunt still opens the inbox read-only unless the
+// person switches more on.
+const GoogleMailScope = "https://mail.google.com/"
+
+// googleAsks is everything asked for at sign-in: the two above, and which
+// account signed in (its address is the inbox's).
+const googleAsks = "openid email " + GoogleScope + " " + GoogleMailScope
 
 const (
 	gcalBehind = 2 * 24 * time.Hour   // how far back entries are read
@@ -204,7 +256,11 @@ func (e *Engine) gstate() *googleState {
 }
 
 // GoogleOn says whether Job Hunt is signed in to Google Calendar.
-func (e *Engine) GoogleOn() bool { return e.GoogleSet().Refresh != "" }
+func (e *Engine) GoogleOn() bool { g := e.GoogleSet(); return g.Refresh != "" && !g.NoCal }
+
+// GoogleSignedIn says whether there is a Google sign-in at all, for the
+// calendar, the inbox or both.
+func (e *Engine) GoogleSignedIn() bool { return e.GoogleSet().Refresh != "" }
 
 func (e *Engine) Google() GoogleView {
 	g := e.GoogleSet()
@@ -214,7 +270,9 @@ func (e *Engine) Google() GoogleView {
 	st.mu.Unlock()
 	var looks []GoogleLookalike
 	e.S.Get(gcalLooks, &looks)
-	return GoogleView{HasClient: g.ClientID != "" && g.Secret != "", SignedIn: g.Refresh != "", Waiting: waiting, At: g.At, Note: g.Note,
+	id, _, builtin := g.key()
+	return GoogleView{HasClient: id != "", Builtin: builtin, OwnKey: g.ClientID != "" && g.Secret != "", Mail: g.Refresh != "" && g.Mail, Cal: g.Refresh != "" && !g.NoCal,
+		SignedIn: g.Refresh != "", Waiting: waiting, At: g.At, Note: g.Note,
 		Pushed: len(e.gLinks()), Lookalikes: len(looks), Syncing: e.Busy("google")}
 }
 
@@ -289,8 +347,8 @@ func randomURLSafe(n int) string {
 // sign-in page for the person's browser. Google sends the browser back to a
 // one-time address on this computer, which finishes the sign-in by itself.
 func (e *Engine) GoogleSignIn() (string, error) {
-	g := e.GoogleSet()
-	if g.ClientID == "" || g.Secret == "" {
+	clientID, _, _ := e.GoogleSet().key()
+	if clientID == "" {
 		return "", errors.New("Paste the client ID and secret from Google Cloud Console first.")
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -305,10 +363,10 @@ func (e *Engine) GoogleSignIn() (string, error) {
 	state := hex.EncodeToString(b)
 	hosts := e.GoogleHosts.or()
 	q := url.Values{}
-	q.Set("client_id", g.ClientID)
+	q.Set("client_id", clientID)
 	q.Set("redirect_uri", redirect)
 	q.Set("response_type", "code")
-	q.Set("scope", GoogleScope)
+	q.Set("scope", googleAsks)
 	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
 	q.Set("code_challenge_method", "S256")
 	q.Set("state", state)
@@ -348,9 +406,9 @@ func (e *Engine) GoogleSignIn() (string, error) {
 		}
 		defer finish()
 		if v.Get("error") != "" {
-			msg := "You didn't let Job Hunt use your calendar, so nothing changed."
+			msg := "You didn't let Job Hunt in on Google's page, so nothing changed."
 			if v.Get("error") != "access_denied" {
-				msg = "Google said no. Check the client ID and secret in Job Hunt, then sign in again."
+				msg = "Google said no. Press Sign in with Google again; if it keeps saying no, the sign-in key isn't accepted any more."
 			}
 			e.googleNote(msg)
 			gcalPage(w, 200, "Not signed in", msg)
@@ -358,13 +416,16 @@ func (e *Engine) GoogleSignIn() (string, error) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if err := e.googleExchange(ctx, v.Get("code"), verifier, redirect, v.Get("scope")); err != nil {
+		said, err := e.googleExchange(ctx, v.Get("code"), verifier, redirect, v.Get("scope"))
+		if err != nil {
 			e.googleNote(err.Error())
 			gcalPage(w, 200, "Not signed in", err.Error())
 			return
 		}
-		gcalPage(w, 200, "Signed in", "Job Hunt can now keep your interviews in Google Calendar. You can close this tab and go back to Job Hunt.")
-		e.GoogleSoon()
+		gcalPage(w, 200, "Signed in", said+" You can close this tab and go back to Job Hunt.")
+		if e.GoogleOn() {
+			e.GoogleSoon()
+		}
 	})
 	si.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	st.mu.Lock()
@@ -402,7 +463,28 @@ type gToken struct {
 	Expires int    `json:"expires_in"`
 	Refresh string `json:"refresh_token"`
 	Scope   string `json:"scope"`
+	ID      string `json:"id_token"` // who signed in, when asked for
 	Error   string `json:"error"`
+}
+
+// signedInAs is the address of the account that signed in, read from what
+// Google's own token address sent with the sign-in. "" when it says none.
+func signedInAs(idToken string) string {
+	parts := strings.Split(idToken, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var who struct {
+		Email string `json:"email"`
+	}
+	if json.Unmarshal(raw, &who) != nil || !strings.Contains(who.Email, "@") || strings.ContainsAny(who.Email, " \t\r\n\"\x01") || len(who.Email) > 254 {
+		return ""
+	}
+	return who.Email
 }
 
 func (e *Engine) tokenCall(ctx context.Context, form url.Values) (gToken, int, error) {
@@ -421,41 +503,61 @@ func (e *Engine) tokenCall(ctx context.Context, form url.Values) (gToken, int, e
 	return t, resp.StatusCode, nil
 }
 
-// googleExchange swaps the code Google sent back for a lasting sign-in.
-func (e *Engine) googleExchange(ctx context.Context, code, verifier, redirect, scope string) error {
+// googleExchange swaps the code Google sent back for a lasting sign-in, and
+// says in a sentence what it is now good for. Google's page has a box for
+// the calendar and one for mail; what was ticked is what is switched on.
+func (e *Engine) googleExchange(ctx context.Context, code, verifier, redirect, scope string) (string, error) {
 	if code == "" {
-		return errors.New("Google sent no sign-in code. Sign in again.")
+		return "", errors.New("Google sent no sign-in code. Sign in again.")
 	}
 	g := e.GoogleSet()
-	form := url.Values{"code": {code}, "client_id": {g.ClientID}, "client_secret": {g.Secret}, "redirect_uri": {redirect}, "grant_type": {"authorization_code"}, "code_verifier": {verifier}}
+	clientID, secret, builtin := g.key()
+	form := url.Values{"code": {code}, "client_id": {clientID}, "client_secret": {secret}, "redirect_uri": {redirect}, "grant_type": {"authorization_code"}, "code_verifier": {verifier}}
 	t, status, err := e.tokenCall(ctx, form)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if status != 200 || t.Access == "" {
 		trace.Log("google", "signing in failed: %d %s", status, t.Error)
 		if t.Error == "invalid_client" || t.Error == "unauthorized_client" {
-			return errors.New("Google didn't accept the client ID and secret. Copy them again from Clients in Google Cloud Console.")
+			if builtin {
+				return "", errors.New("Google no longer accepts the sign-in key this Job Hunt came with. Until a newer version brings another, the inbox can be read with an app password, and the calendar with a key of your own; both are under Settings, Connections.")
+			}
+			return "", errors.New("Google didn't accept the client ID and secret. Copy them again from Clients in Google Cloud Console.")
 		}
-		return errors.New("Google didn't finish the sign-in. Try again.")
+		return "", errors.New("Google didn't finish the sign-in. Try again.")
 	}
-	if !strings.Contains(" "+firstOf(t.Scope, scope)+" ", " "+GoogleScope+" ") {
-		return errors.New("Job Hunt wasn't allowed to change calendar events. Sign in again and tick the box for your calendar.")
+	allowed := " " + firstOf(t.Scope, scope) + " "
+	cal, mail := strings.Contains(allowed, " "+GoogleScope+" "), strings.Contains(allowed, " "+GoogleMailScope+" ")
+	if !cal && !mail {
+		return "", errors.New("Neither box was ticked on Google's page, so Job Hunt can't see your mail or your calendar. Sign in again and tick the ones you want.")
 	}
 	if t.Refresh == "" {
-		return errors.New("Google gave no lasting sign-in. Remove Job Hunt at myaccount.google.com/permissions, then sign in again.")
+		return "", errors.New("Google gave no lasting sign-in. Remove Job Hunt at myaccount.google.com/permissions, then sign in again.")
 	}
-	g.Refresh, g.Note = t.Refresh, ""
+	g.Refresh, g.Note, g.Mail, g.NoCal = t.Refresh, "", mail, !cal
 	if err := e.S.Set(gcalKey, g); err != nil {
-		return err
+		return "", err
 	}
 	st := e.gstate()
 	st.mu.Lock()
 	st.access, st.expires = t.Access, e.Now().Add(tokenLife(t.Expires))
 	st.mu.Unlock()
-	trace.Log("google", "signed in to Google Calendar")
+	trace.Log("google", "signed in to Google: calendar %v, mail %v", cal, mail)
+	said := ""
+	if mail {
+		said = e.mailThroughGoogle(signedInAs(t.ID))
+	}
+	switch {
+	case cal && mail:
+		said = "Job Hunt can now keep your interviews in Google Calendar. " + said
+	case cal:
+		said = "Job Hunt can now keep your interviews in Google Calendar. The box for mail wasn't ticked, so your inbox is not read; sign in again and tick it if you want replies noticed."
+	default:
+		said += " The box for your calendar wasn't ticked, so interviews are not put in Google Calendar; sign in again and tick it if you want that."
+	}
 	e.S.Changed("connections")
-	return nil
+	return strings.TrimSpace(said), nil
 }
 
 // tokenLife is how long an access token is used: a minute short of what
@@ -484,7 +586,8 @@ func (e *Engine) googleAccess(ctx context.Context) (string, error) {
 	if g.Refresh == "" {
 		return "", errGoogleOff
 	}
-	t, status, err := e.tokenCall(ctx, url.Values{"client_id": {g.ClientID}, "client_secret": {g.Secret}, "refresh_token": {g.Refresh}, "grant_type": {"refresh_token"}})
+	clientID, secret, builtin := g.key()
+	t, status, err := e.tokenCall(ctx, url.Values{"client_id": {clientID}, "client_secret": {secret}, "refresh_token": {g.Refresh}, "grant_type": {"refresh_token"}})
 	if err != nil {
 		return "", err
 	}
@@ -493,11 +596,19 @@ func (e *Engine) googleAccess(ctx context.Context) (string, error) {
 		if t.Error == "invalid_grant" {
 			// The sign-in ended: taken back in the Google account, or left
 			// in Testing, where Google ends it after seven days.
-			g.Refresh = ""
+			msg := "Google ended the sign-in. Sign in with Google again. If this happens every week, press Publish app under Audience in Google Cloud Console."
+			if builtin {
+				msg = "Google ended the sign-in. Press Sign in with Google again under Settings, Connections."
+			}
+			g.Refresh, g.Note = "", msg
 			e.S.Set(gcalKey, g)
-			return "", errors.New("Google ended the sign-in. Sign in with Google again. If this happens every week, press Publish app under Audience in Google Cloud Console.")
+			e.googleEnded(msg)
+			return "", errors.New(msg)
 		}
 		if t.Error == "invalid_client" {
+			if builtin {
+				return "", errors.New("Google no longer accepts the sign-in key this Job Hunt came with.")
+			}
 			return "", errors.New("Google no longer accepts the client ID and secret. Paste them again from Google Cloud Console.")
 		}
 		return "", fmt.Errorf("Google didn't answer properly (%d). Try again later.", status)
@@ -1250,6 +1361,49 @@ func (e *Engine) forgetGoogle() {
 	e.S.Set(gcalLinks, map[int64]gLink{})
 	e.S.Set(gcalLooks, []GoogleLookalike{})
 	e.S.Set(gcalEvents, []OwnEvent{})
+	// An inbox read through the sign-in stops being read with it. The
+	// address and the switches stay for the next sign-in.
+	if m := e.MailSet(); m.Google && m.On {
+		m.On, m.Note = false, ""
+		e.S.Set("mail", m)
+	}
+}
+
+// googleEnded is told when Google has ended the sign-in by itself: an inbox
+// read through it shows a problem, and a notice goes under the bell, once
+// for each time it ends.
+func (e *Engine) googleEnded(msg string) {
+	if m := e.MailSet(); m.Google && m.On {
+		m.Note = msg
+		e.S.Set("mail", m)
+	}
+	e.Keep("app", "Google ended Job Hunt's sign-in", "Your inbox and calendar are not being read until you press Sign in with Google again under Settings, Connections.", "#/settings/connections")
+	e.S.Changed("connections")
+}
+
+// mailThroughGoogle switches the inbox to the Google sign-in just made and
+// turns reading it on, and says so in a sentence. who is the address of the
+// account that signed in; when Google didn't say, the address already kept
+// is used, and with neither the inbox waits for one.
+func (e *Engine) mailThroughGoogle(who string) string {
+	m := e.MailSet()
+	if m.On && !m.Google && m.Pass != "" {
+		return "Your inbox goes on being read with the app password you gave."
+	}
+	if who == "" {
+		who = strings.TrimSpace(m.User)
+	}
+	if who == "" {
+		return "Google didn't say which address signed in, so your inbox is not read yet. Sign in again; if it says this again, the inbox can be read with an app password, under Settings, Connections, Your inbox."
+	}
+	if !strings.EqualFold(who, m.User) || !m.Gmail() {
+		m.Validity, m.LastUID, m.Box = 0, 0, ""
+	}
+	// A password kept from before is let go: the sign-in is the way in now.
+	m.User, m.Host, m.Pass, m.Google, m.On, m.Note = who, "imap.gmail.com:993", "", true, true, ""
+	e.S.Set("mail", m)
+	e.Go("mail", "", func(ctx context.Context) error { return e.CheckMail(ctx) })
+	return "Replies in your inbox are noticed from now on; it is opened read-only."
 }
 
 // GoogleSignOut ends the sign-in, asking Google to forget it too. The
@@ -1266,7 +1420,7 @@ func (e *Engine) GoogleSignOut(ctx context.Context) error {
 		}
 	}
 	e.forgetGoogle()
-	g.Refresh, g.Note, g.At = "", "", 0
+	g.Refresh, g.Note, g.At, g.Mail, g.NoCal = "", "", 0, false, false
 	err := e.S.Set(gcalKey, g)
 	e.S.Changed("connections", "talks")
 	return err
