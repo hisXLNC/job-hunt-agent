@@ -309,7 +309,7 @@ func (c *Client) LogoFrom(ctx context.Context, link string) ([]byte, string, err
 	}
 	if b := c.Base["logo"]; b != "" { // tests point this at their own server
 		if u, err := url.Parse(link); err == nil {
-			link = b + u.Path
+			link = b + u.EscapedPath()
 		}
 	}
 	b, _, err := c.fetch(ctx, "GET", link, "image/*", nil)

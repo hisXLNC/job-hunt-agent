@@ -2,6 +2,22 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.43
+
+- **More employers show their logo.** A logo is the icon of the employer's own website. Some sites
+  name an icon that isn't there, or none at all, so the employer got its initials although its logo
+  is at the top of its own page. Job Hunt now takes that picture when a site has no icon it can use:
+  the one the page declares as its logo, or the first picture called a logo in the bar along its top
+  (never a social network's or a client's), and only one that suits a small white square. A line of
+  lettering much wider than tall can't be read at that size, and a white logo made for a dark bar
+  can't be seen, so for those the initials stay.
+- **Employers marked "no logo" are looked for once more.** "None found" stood for a week, and the
+  website found for a name (or "none") was kept, so an employer that missed once kept its initials.
+  Both are set aside once with this version.
+
+Some will still show initials: an employer whose website can't be told from its name, and a site with
+no picture of its own to take. Tried on a handful of real employers' sites; the rest with made-up ones.
+
 ## 26.12.42
 
 - **Job Hunt on a wide phone screen** (a phone unfolded, a tablet): the page's name, the button that

@@ -331,8 +331,10 @@ func (e *Engine) Logo(ctx context.Context, id int64) (data []byte, kind string, 
 	}
 	// Then the website found from the name (Clearbit's company suggestions),
 	// whose icon comes from the site or from Google's copy of it.
+	domain := ""
 	if !found && ctx.Err() == nil {
 		if d := e.foundDomain(ctx, id, name); d != "" {
+			domain = d
 			cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			b, kind, err = e.Src.IconOf(cctx, d)
 			cancel()
@@ -349,6 +351,33 @@ func (e *Engine) Logo(ctx context.Context, id int64) (data []byte, kind string, 
 		}
 		if found = try(s, name); found {
 			from = s + " (guessed from the name)"
+		}
+	}
+	// Last, the logo a site shows on its own home page: for a site with no icon
+	// a browser could use (none named, or one that isn't there).
+	if !found {
+		type place struct{ site, mustName string }
+		var places []place
+		for _, s := range sites {
+			places = append(places, place{s, ""})
+		}
+		if domain != "" {
+			places = append(places, place{domain, ""})
+		}
+		for _, s := range guesses {
+			places = append(places, place{s, name})
+		}
+		for _, p := range places {
+			if ctx.Err() != nil {
+				break
+			}
+			cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			b, kind, err = e.Src.PageLogo(cctx, p.site, p.mustName)
+			cancel()
+			if found = err == nil; found {
+				from = "the logo on " + p.site + "'s page"
+				break
+			}
 		}
 	}
 	if found {
@@ -625,24 +654,35 @@ func (e *Engine) askSites() {
 	}
 }
 
-// forgetNoLogos clears, once, the "none found" marks made before employers'
-// websites were found from their names, so each is looked for again.
-var noLogosOnce sync.Once
+// forgetNoLogos clears, once, the "none found" marks made before a way of
+// finding a logo was added (the last: the logo a site shows on its own
+// page), so each employer without one is looked for again. The website
+// kept for such an employer's name is asked about once more too.
+var noLogosDone sync.Map // by data folder
+
+const noLogosKey = "logo_none_cleared_pagelogo"
 
 func (e *Engine) forgetNoLogos(dir string) {
-	noLogosOnce.Do(func() {
-		var done bool
-		if e.S.Get("logo_none_cleared_59", &done); done {
-			return
-		}
-		ents, _ := os.ReadDir(dir)
-		for _, en := range ents {
-			if fi, err := en.Info(); err == nil && fi.Size() == 0 {
-				os.Remove(filepath.Join(dir, en.Name()))
+	if _, did := noLogosDone.LoadOrStore(dir, true); did {
+		return
+	}
+	var done bool
+	if e.S.Get(noLogosKey, &done); done {
+		return
+	}
+	ents, _ := os.ReadDir(dir)
+	for _, en := range ents {
+		if fi, err := en.Info(); err == nil && fi.Size() == 0 {
+			os.Remove(filepath.Join(dir, en.Name()))
+			key := "logo_domain:" + en.Name()
+			// Whatever was kept for the name, a website that gave no picture
+			// as much as "none": the lookup may have had no answer that day.
+			if ok, _ := e.S.Get(key, &struct{}{}); ok {
+				e.S.Set(key, struct{}{})
 			}
 		}
-		e.S.Set("logo_none_cleared_59", true)
-	})
+	}
+	e.S.Set(noLogosKey, true)
 }
 
 // LogoSettled says whether "no logo" for an employer is a settled answer

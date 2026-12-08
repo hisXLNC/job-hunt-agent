@@ -163,3 +163,56 @@ func TestEmployerWebsitesFromClaude(t *testing.T) {
 		t.Errorf("Claude was asked %d times for two employers", asked)
 	}
 }
+
+// An employer whose site names an icon that isn't there, and which was
+// marked "no logo" before this version: it is looked for once more, and the
+// logo its own page shows is taken.
+func TestAnEmployerMarkedNoLogoIsLookedForAgain(t *testing.T) {
+	e, _ := newEngine(t)
+	var pic bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 120, 110))
+	img.Set(5, 5, color.RGBA{20, 90, 200, 255})
+	png.Encode(&pic, img)
+	asked := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		switch r.URL.Path {
+		case "/v1/companies/suggest":
+			w.Write([]byte(`[]`))
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><head><title>NORTHLIGHT STAFFING - people first</title><link rel="icon" href="assets/images/favicon."></head><body><img src="assets/image/Logo Final.png" class="logo_default"></body></html>`))
+		case "/assets/image/Logo Final.png":
+			w.Write(pic.Bytes())
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	e.Src.Base["logo"], e.Src.Base["suggest"] = srv.URL, srv.URL
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Northlight Staffing"})
+	// As the version before left it: "none", and "no website" for the name.
+	dir := filepath.Join(e.Dir, "logos3")
+	os.MkdirAll(dir, 0o700)
+	file := filepath.Join(dir, fmt.Sprint(c.ID))
+	os.WriteFile(file, nil, 0o600)
+	e.S.Set(fmt.Sprintf("logo_domain:%d", c.ID), map[string]any{"domain": "-", "at": e.Now().Unix(), "asked": true})
+	e.S.Set("logo_none_cleared_59", true)
+
+	b, kind, ok := e.Logo(context.Background(), c.ID)
+	if !ok || kind != "image/png" || !bytes.Equal(b, pic.Bytes()) {
+		t.Fatalf("no logo after the update: ok=%v kind=%q (asked %v)", ok, kind, asked)
+	}
+	if asked["/v1/companies/suggest"] == 0 {
+		t.Error("the name was not asked about again")
+	}
+	// Once only: a "none" made from now on stands.
+	other, _, _ := e.S.UpsertCompany(store.Company{Name: "Zyxwv Quarterly Partners"})
+	os.WriteFile(filepath.Join(dir, fmt.Sprint(other.ID)), nil, 0o600)
+	if _, _, ok := e.Logo(context.Background(), other.ID); ok {
+		t.Error("a later \"none\" was set aside")
+	}
+	if st, err := os.Stat(filepath.Join(dir, fmt.Sprint(other.ID))); err != nil || st.Size() != 0 {
+		t.Error("a later \"none\" was removed")
+	}
+}
