@@ -58,7 +58,7 @@ func TestTheLookIsNamedOnce(t *testing.T) {
 		{"text sizes written out in app.css", len(rawSize.FindAllString(css, -1)) + len(rawFont.FindAllString(css, -1)), 12},
 		{"colours written out in the pages", len(hexColour.FindAllString(js, -1)), 12},
 		{"text sizes written into the pages", len(rawSize.FindAllString(js, -1)), 6},
-		{"styles written into the pages one at a time", len(inline.FindAllString(js, -1)), 377},
+		{"styles written into the pages one at a time", len(inline.FindAllString(js, -1)), 371},
 	} {
 		if c.found > c.most {
 			t.Errorf("%s: %d, and there were %d. Use a name from tokens.css instead of a new one.", c.what, c.found, c.most)

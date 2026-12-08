@@ -16,7 +16,7 @@ function list(d, route) {
       <form data-act="paste" data-busy="Reading…" class="col mt3 g3" style="max-width:760px"><div class="grid2"><label class="field">From<input type="text" name="from" placeholder="Dana Lee &lt;dana@company.com&gt;"></label><label class="field">Subject<input type="text" name="subject"></label></div>
         <label class="field">The message<textarea name="body" rows="7" required></textarea></label><div class="row g2"><button class="btn sm p">Read it</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>
     <div class="stick"><div class="card row wrap g2 tight">
-      <a class="chip ${!q.state && !q.kind ? 'on' : ''}" href="#/replies">Needs you <span style="opacity:.7">${d.waiting}</span></a>
+      <a class="chip ${!q.state && !q.kind ? 'on' : ''}" href="#/replies">Needs you <span class="n">${d.waiting}</span></a>
       <a class="chip ${q.state === 'all' && !q.kind ? 'on' : ''}" href="${with_(route, { state: 'all', kind: ''})}">Everything</a>
       ${['interview', 'question', 'person', 'rejection', 'receipt'].map(k => html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { state: 'all', kind: k})}">${KINDS[k][0]}</a>`)}
       <span class="grow"></span>${d.on ? html`<span class="xs m">${d.last_at ? html`Checked ${rel(d.last_at)}` : ''}</span><button class="btn sm" data-act="check">${d.checking ? 'Checking…' : 'Check now'}</button>` : ''}${paste}</div></div>
@@ -53,6 +53,7 @@ function one(m) {
 }
 
 export default {
+  back: route => route.parts[1] && ['#/replies', 'Replies'],
   title: (d, route) => route.parts[1] ? (d.from_name || 'A reply') : 'Replies',
   sub: (d, route) => route.parts[1] ? d.subject : 'What came back, and what to answer',
   topics: ['mail'],

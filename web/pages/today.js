@@ -154,8 +154,6 @@ function nextUp(n, cards) {
   const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / 86400000);
   const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const dayWord = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : at.toLocaleDateString('en-GB', { weekday: 'long' });
-  const count = (k, one, many) => { const c = cards.filter(x => x.kind === k).length; return c ? `${c} ${c === 1 ? one : many}` : ''; };
-  const then = [talk ? count('mail', 'reply to answer', 'replies to answer') : '', count('apply', 'ready to send', 'ready to send')].filter(Boolean).join(' · ');
   const facts = talk ? [n.role, n.sub, n.minutes ? `${n.minutes} minutes` : ''].filter(Boolean).join(' · ') : n.sub;
   const url = talk && days <= 0 ? safeUrl(n.url) : '';
   return html`<div class="card nextup"><div class="row wrap g5">
@@ -163,8 +161,7 @@ function nextUp(n, cards) {
     <div class="grow" style="min-width:240px"><div class="eb c-accent">Next up · ${talk ? `${dayWord} at ${time}` : 'they are waiting'}</div>
       <h3 class="mt0">${n.title}${talk && n.company ? `, ${n.company}` : ''}</h3>
       <p class="s m mt0">${facts}${facts && n.why ? ' · ' : ''}${n.why || ''}</p></div>
-    <div class="col g2" style="align-items:flex-end"><div class="row g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}<a class="btn p" href="${talk ? `#/interviews/${n.talk_id}` : `#/replies/${n.mail_id}`}">${talk ? 'Open prep' : 'Read the reply'}</a></div>
-      ${then ? html`<span class="xs m">then: ${then}</span>` : ''}</div></div></div>`;
+    <div class="col g2" style="align-items:flex-end"><div class="row g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}<a class="btn p" href="${talk ? `#/interviews/${n.talk_id}` : `#/replies/${n.mail_id}`}">${talk ? 'Open prep' : 'Read the reply'}</a></div></div></div></div>`;
 }
 
 function question(q, waiting) {

@@ -118,7 +118,7 @@ function one(l) {
   return html`<div class="body cols wide"><div class="col g5">
     <div class="card col g3"><div class="row wrap g2">${fresh(l)}<span class="chip">${KINDS[l.kind] || 'Lead'}</span>${l.read_at ? html`<span class="chip ${r.hiring ? w[0] : ''}">${r.hiring ? w[1] : 'Not hiring, as far as Job Hunt can tell'}</span>` : html`<span class="chip">Being read</span>`}${l.sent_at ? where(l) : ''}
         <span class="grow"></span>${l.read_at && r.hiring ? html`<span class="s m">fit</span><b style="font-size:18px;color:${fitTone(l.fit)}">${l.fit}</b>` : ''}</div>
-      <h2>${title(l)}</h2>
+      <h2 data-title>${title(l)}</h2>
       <div class="s m">${l.company_id ? employer(l.company, l.company_id) : l.company}${r.place ? ` · ${r.place}` : ''} · found ${rel(l.found_at)}${l.source === 'linkedin' ? ' on LinkedIn' : l.source === 'web' ? ' in the news' : ''}${l.posted_at ? html` · ${postAge(l)}` : ''}</div>
       ${l.fresh ? html`<p class="s c-hot">Up for under a day with under 100 reactions. A short e-mail to the person who posted it, today, reaches them before the crowd does.</p>` : ''}
       ${r.why ? html`<p class="ink2">${r.why}</p>` : ''}
@@ -147,6 +147,7 @@ function one(l) {
 }
 
 export default {
+  back: route => route.parts[1] && ['#/leads', 'Leads'],
   title: (d, route) => (route.parts[1] ? title(d) : 'Leads'),
   sub: (d, route) => (route.parts[1] ? d.company || 'A lead' : 'People hiring before the posting, and who to write to'),
   topics: ['leads', 'status'],

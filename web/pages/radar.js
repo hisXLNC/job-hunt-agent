@@ -1,4 +1,7 @@
-import { html, app, tidyPlace, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText, findTabs } from '../app.js';
+import { html, app, nextStep, tidyPlace, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText, findTabs } from '../app.js';
+
+// Roles this page has been asked to prepare, so the button says so until the role itself does.
+const writing = new Set();
 
 const BOARD = { greenhouse: 'Its own board (Greenhouse)', lever: 'Its own board (Lever)', ashby: 'Its own board (Ashby)', smartrecruiters: 'Its own board (SmartRecruiters)', workday: 'Its own board (Workday)', workable: 'Its own board (Workable)', bamboohr: 'Its own board (BambooHR)', recruitee: 'Its own board (Recruitee)', page: 'Its own careers page' };
 
@@ -41,7 +44,7 @@ function sourcesCard(list, pv, route) {
         ${s.failed?.length ? html`<div class="xs c-crit mt0">${s.failed.length} didn't answer: ${s.failed.map(f => f.split(': ')[0]).join(', ')}</div>
           <div class="xs m pre" id="failed-${s.id}" hidden style="margin-top:4px">${s.failed.join('\n')}
 Each employer's page has its careers page address, which you can correct.</div>`
-          : s.note ? html`<div class="xs" style="margin-top:2px;color:var(--${broken(s) ? 'crit' : 'muted'})">${s.note}</div>` : ''}
+          : s.note && !(s.state === 'none' && s.note === 'Needs a key.') ? html`<div class="xs ${broken(s) ? 'c-crit' : 'm'} mt0">${s.note}</div>` : ''}
         ${s.id === 'sites' && sites.length ? html`<div class="xs m mt0">${sites.length} ${sites.length === 1 ? 'site' : 'sites'}, each below</div>` : ''}</td>
       <td><span class="chip ${tone}">${word}</span></td><td class="s nw">${s.at ? ago(s.at) : none}</td>
       <td class="s nw">${s.at ? html`<b>${s.seen}</b> <span class="m">· ${s.new} new</span>` : none}</td>
@@ -108,7 +111,7 @@ function freshTable(list) {
       <td title="${exact(at)}"><span style="${age < 86400 ? 'color:var(--hot);font-weight:600' : ''}">${short(at)}</span></td>
       ${f.seen ? html`<td>${r.applicants >= 0 ? html`<span style="${r.applicants < 10 ? 'color:var(--hot);font-weight:600' : ''}">${applicantsText(r.applicants)}</span>` : html`<span class="m" title="The posting doesn't say how many have applied.">—</span>`}</td>` : ''}
       ${f.tags ? html`<td class="tags">${(r.tags || []).map(x => html`<span class="chip ${x.tone || ''}">${x.text}</span>`)}</td>` : ''}
-      <td class="do"><div class="row" style="justify-content:flex-end"><a class="btn sm ${r.stage === 'ready' ? 'p' : ''}" href="#/roles/${r.id}">Review</a></div></td></tr>`; })}</tbody></table>`;
+      <td class="do"><div class="row" style="justify-content:flex-end">${nextStep(r, writing.has(String(r.id)))}</div></td></tr>`; })}</tbody></table>`;
 }
 
 const TABS = [['fresh', 'Fresh now'], ['sources', 'Sources'], ['employers', 'Employers'], ['titles', 'Titles']];
@@ -172,6 +175,7 @@ export default {
     </div>`;
   },
   actions: {
+    prepare: ({ d }) => post(`roles/${d.id}/prepare`).then(() => { writing.add(String(d.id)); toast('Preparing. About a minute.'); }),
     showfailed({ d }) { const x = document.getElementById('failed-' + d.id); if (x) x.hidden = !x.hidden; return false; },
     search: ({ d }) => post('search', { kind: d.kind }).then(() => toast('Searching. New roles appear as they are read.')),
     force: () => post('search/force').then(() => toast('Searching every source, a week back. Then the set-aside roles are checked again.')),

@@ -1,4 +1,4 @@
-import { html, tidyPlace, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs, OUT, fillName } from '../app.js';
+import { html, nextStep, tidyPlace, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs, OUT, fillName } from '../app.js';
 
 // On a wide screen a role opened from the list shows beside it, and the list
 // stays where it was. Narrower, a title opens the role's own page.
@@ -41,30 +41,31 @@ function query(route) {
 function filters(d, route) {
   const q = route.q, c = d.counts || {};
   const open = STAGES.reduce((n, s) => n + (c[s] || 0), 0);
-  const chip = (label, n, patch, on) => html`<a class="chip ${on ? 'on' : ''}" href="${with_(route, { stage: '', closed: '', later: '', ...patch })}">${label}${n !== undefined ? html` <span style="opacity:.7">${n}</span>` : ''}</a>`;
+  // A filter with nothing under it is left out, unless it is the one chosen.
+  const chip = (label, n, patch, on) => n === 0 && !on ? '' : html`<a class="chip ${on ? 'on' : ''}" href="${with_(route, { stage: '', closed: '', later: '', ...patch })}">${label}${n !== undefined ? html` <span class="n">${n}</span>` : ''}</a>`;
   const closedOn = q.closed && q.closed !== 'all', ended = q.closed === 'rejected,expired,withdrawn', down = c.taken_down || 0;
+  const gone = (c['closed:rejected'] || 0) + (c['closed:expired'] || 0) + (c['closed:withdrawn'] || 0);
+  // "Ended" stays while there are taken-down roles to clear, because the button for that lives under it.
+  const shut = html`${chip('Set aside', c['closed:screened'] || 0, { closed: 'screened' }, q.closed === 'screened')}${chip('Not interested', c['closed:no'] || 0, { closed: 'no' }, q.closed === 'no')}${chip('Ended', gone, { closed: 'rejected,expired,withdrawn' }, ended || down > 0)}`;
   return html`<div class="stick"><div class="card col g4 tight">
     <div class="row wrap g2">
       ${chip('All open', open, {}, !q.stage && !q.closed && !q.later)}
       ${STAGES.map(s => chip(STAGE[s], c[s] || 0, { stage: s }, q.stage === s))}
       ${c.later || q.later ? chip('Saved for later', c.later || 0, { later: 1 }, !!q.later) : ''}
-      <span class="m">|</span>
-      ${chip('Set aside', c['closed:screened'] || 0, { closed: 'screened' }, q.closed === 'screened')}
-      ${chip('Not interested', c['closed:no'] || 0, { closed: 'no' }, q.closed === 'no')}
-      ${chip('Ended', (c['closed:rejected'] || 0) + (c['closed:expired'] || 0) + (c['closed:withdrawn'] || 0), { closed: 'rejected,expired,withdrawn' }, ended)}
+      ${shut.s ? html`<span class="m">|</span>${shut}` : ''}
       ${q.closed === 'screened' && d.rescore ? again(d.rescore) : ''}
       ${ended ? html`<span class="grow"></span><button class="btn sm" data-act="tidy" ${down ? '' : 'disabled'} data-confirm="Close ${down} role${down === 1 ? '' : 's'} whose posting is gone? Only roles you never prepared or applied to. Nothing is deleted: they are kept here, under Ended."
-        title="Closes open roles whose posting was taken down, or that no search has seen for a month, and that you never prepared or applied to. Roles you applied to or prepared keep everything. ${down ? '' : 'There is nothing to clear right now.'}">Clear taken-down roles${down ? html` <span style="opacity:.7">${down}</span>` : ''}</button>` : ''}
+        title="Closes open roles whose posting was taken down, or that no search has seen for a month, and that you never prepared or applied to. Roles you applied to or prepared keep everything. ${down ? '' : 'There is nothing to clear right now.'}">Clear taken-down roles${down ? html` <span class="n">${down}</span>` : ''}</button>` : ''}
     </div>
     <form data-act="filter" class="row wrap g3">
-      <input type="text" name="q" value="${q.q || ''}" placeholder="Filter by title, employer or place" aria-label="Filter by title, employer or place" style="max-width:300px;min-width:200px;flex:1 1 200px">
+      <input type="text" name="q" value="${q.q || ''}" placeholder="Filter by title, employer or place" aria-label="Filter by title, employer or place" title="Type, then press Enter" data-on="change" data-act="filterchange" style="max-width:300px;min-width:200px;flex:1 1 200px">
       <select name="band" aria-label="Level" style="width:150px" data-on="change" data-act="filterchange"><option value="">Any level</option>${Object.entries(BAND).map(([k, v]) => html`<option value="${k}" ${q.band === k ? 'selected' : ''}>${v}</option>`)}</select>
       <select name="minfit" aria-label="Fit" style="width:130px" data-on="change" data-act="filterchange"><option value="">Any fit</option>${[60, 70, 80, 90].map(n => html`<option value="${n}" ${q.minfit == n ? 'selected' : ''}>Fit ${n} and up</option>`)}</select>
       <select name="minpay" aria-label="Pay" style="width:160px" data-on="change" data-act="filterchange"><option value="">Any pay</option><option value="1" ${q.minpay == 1 ? 'selected' : ''}>Pay named</option>${[80, 100, 120, 150].map(n => html`<option value="${n * 1000}" ${q.minpay == n * 1000 ? 'selected' : ''}>${'$' + n}k a year and up</option>`)}</select>
-      <button class="btn sm">Filter</button>
       ${q.q || q.band || q.minfit || q.minpay || q.company || closedOn || q.stage || q.later ? html`<a class="btn sm ghost" href="#/roles">Clear</a>` : ''}
       <span class="grow"></span>
-      <a class="btn sm" href="/api/roles.csv" download title="Every role Job Hunt knows, as a file a spreadsheet opens.">Save as a spreadsheet</a><a class="btn sm" href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn, as a file a spreadsheet opens.">Recruiters as a spreadsheet</a><button type="button" class="btn sm" data-act="showadd">Add a role yourself</button>
+      <span class="row g2"><button type="button" class="btn sm" data-act="showadd" title="A role you found yourself: its employer, title and link, or the posting's text.">Add a role</button>
+      <details class="menu named"><summary title="Your roles or your recruiters as a file a spreadsheet opens.">Save as a file</summary><div><a href="/api/roles.csv" download title="Every role Job Hunt knows.">Every role</a><a href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn.">Recruiters</a></div></details></span>
     </form></div>${bulk(d)}</div>
     <form data-act="add" id="addrole" hidden class="card col g3 tight">
       <div class="grid3"><label class="field">Employer<input type="text" name="company" required></label><label class="field">Job title<input type="text" name="title" required></label><label class="field">Place<input type="text" name="location"></label></div>
@@ -81,7 +82,7 @@ function again(rs) {
   const reqs = n => `about ${n} request${n === 1 ? '' : 's'} to Claude`;
   return html`<span class="grow"></span>
     <button class="btn sm" data-act="rescore" ${rs.pass ? '' : 'disabled'} data-busy="Starting…" data-confirm="${rs.pass} of the ${rs.by_rules} roles the rules set aside in the last ${rs.days} days pass the rules as they are now. Reading them takes ${reqs(rs.requests)}${fetch}. Roles that fit come back; the rest stay set aside."
-      title="Checks the roles the rules set aside in the last ${rs.days} days against your rules as they are now, which costs nothing, and reads the ones that now pass: ${reqs(rs.requests)}.">Score again${rs.pass ? html` <span style="opacity:.7">${rs.pass}</span>` : ''}</button>
+      title="Checks the roles the rules set aside in the last ${rs.days} days against your rules as they are now, which costs nothing, and reads the ones that now pass: ${reqs(rs.requests)}.">Score again${rs.pass ? html` <span class="n">${rs.pass}</span>` : ''}</button>
     <button class="btn sm" data-act="rescore" data-all="1" ${rs.pass + rs.by_claude ? '' : 'disabled'} data-busy="Starting…" data-confirm="Read again the ${rs.pass + rs.by_claude} roles set aside in the last ${rs.days} days that pass the rules, including the ${rs.by_claude} Claude set aside? It takes ${reqs(rs.requests_all)}${fetch}."
       title="Also reads again the roles Claude set aside after reading them: ${reqs(rs.requests_all)}.">Score all again</button>
     <button class="btn sm ghost" data-act="force" data-busy="Starting…" data-confirm="Search every source now, whatever the schedule says, looking back a week instead of to the last search? Then the roles the rules set aside are checked again (${reqs(rs.requests)}, as well as reading what the search finds)."
@@ -118,7 +119,7 @@ function table(d, route) {
       <td class="s" title="${r.posted_at ? 'Posted' : 'First seen'} ${exact(r.posted_at || r.first_seen_at)}">${age(r)}</td>
       <td class="s" title="${r.applicants >= 0 && r.applicants < 10 ? 'Few have applied so far: be early.' : ''}">${r.applicants >= 0 ? html`<b style="${r.applicants < 10 ? 'color:var(--hot)' : 'font-weight:500'}">${applicantsText(r.applicants)}</b>` : html`<span class="m">–</span>`}</td>
       <td>${stageChip(r)}${r.preparing ? html` <span class="chip blue"><span class="spin" style="width:10px;height:10px"></span>Preparing</span>` : ''}${r.closed === 'screened' ? html`<div class="xs m mt1">${r.closed_why}</div>` : ''}${!r.closed && r.later_until > d.now ? html`<div class="xs m mt1" title="Saved for later. It comes back to Today by itself.">Later · back ${dayName(r.later_until)}</div>` : ''}</td>
-      <td class="ta-r nw">${r.closed ? (r.closed !== 'no' ? html`<button class="btn sm" data-act="reopen" data-id="${r.id}">Bring back</button>` : html`<button class="btn sm ghost" data-act="reopen" data-id="${r.id}" data-confirm="Bring this role back? You said you weren't interested.">Bring back</button>`) : r.stage === 'ready' ? html`<a class="btn sm p" href="#/roles/${r.id}">Review</a>` : html`<a class="btn sm" href="#/roles/${r.id}">Review</a>`}${r.closed ? '' : rowMenu(r, d.now)}</td>
+      <td class="ta-r nw">${r.closed ? (r.closed !== 'no' ? html`<button class="btn sm" data-act="reopen" data-id="${r.id}">Bring back</button>` : html`<button class="btn sm ghost" data-act="reopen" data-id="${r.id}" data-confirm="Bring this role back? You said you weren't interested.">Bring back</button>`) : r.preparing ? '' : nextStep(r)}${r.closed ? '' : rowMenu(r, d.now)}</td>
     </tr>`)}</tbody></table>${endless('roles', d.roles.length, d.total)}</div>`;
 }
 
@@ -205,6 +206,7 @@ export default {
     rescore: ({ d }) => post('rescore', { all: !!d.all }).then(() => toast('Scoring them again. Those that fit come back as they are read.')),
     force: () => post('search/force').then(() => toast('Searching every source, a week back. Then the set-aside roles are checked again.')),
     unsee({ data }) { seeing = null; if (data) data.seeing = null; redraw(); return false; },
+    prepare: ({ d }) => post(`roles/${d.id}/prepare`).then(() => toast('Preparing. About a minute.')),
     async seedo({ d }) {
       await post(`roles/${d.id}/${d.do}`);
       const back = { applied: 'unapply', no: 'reopen' }[d.do];

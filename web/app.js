@@ -332,6 +332,15 @@ const FOOT = [['you', 'You'], ['settings', 'Settings']];
 // button that leaves Job Hunt. Opening a role inside Job Hunt is "Review".
 export const OUT = new Safe('<svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L18 6M10 6h8v8"/></svg>');
 export const fillName = stage => (stage === 'ready' ? 'Open and fill' : 'Open the posting');
+// The one button a role's row carries on a list: its next step, under the same name wherever the role is
+// listed. A role with nothing to do next has no button; its title opens it.
+export const nextStep = (r, writing) => {
+  if (r.closed) return '';
+  const url = safeUrl(r.url);
+  if (r.stage === 'ready') return url ? html`<a class="btn p sm" href="${url}" target="_blank" rel="noopener noreferrer" title="${FILL_TIP}">Open and fill${OUT}</a>` : html`<a class="btn p sm" href="#/roles/${r.id}">Review</a>`;
+  if (r.stage !== 'found') return '';
+  return writing ? html`<span class="btn sm" disabled><span class="spin"></span>Writing</span>` : html`<button class="btn q sm" data-act="prepare" data-id="${r.id}" data-busy="Starting…" title="Tailors your CV and writes the letter for this role. About a minute.">Prepare</button>`;
+};
 export const FILL_TIP = 'Opens the posting in your browser. Your CV and letter are ready; the side panel fills the form. You press Submit.';
 const navItem = (n, active) => html`<a class="nav ${n[0] === active ? 'on' : ''}" href="#/${n[0]}" title="${n[1]}" ${n[0] === active ? new Safe('aria-current="page"') : ''}>${new Safe(IC[n[0]])}${n[1]}<span id="b-${n[0]}" style="margin-left:auto;display:contents">${badge(n[0])}</span></a>`;
 const NAV = [...MENU.flatMap(g => g[1]), ...FOOT];
@@ -373,7 +382,7 @@ function frame() {
     <div class="sp"></div>
     <nav class="col navfoot g0" aria-label="You and settings">${FOOT.map(n => navItem(n, active))}</nav>
     <div class="pilot" id="pilot">${pilot()}</div></aside>
-    <div class="main"><div class="top"><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
+    <div class="main"><div class="top"><a class="back" id="back" hidden></a><h1 id="title"></h1><span class="sub" id="sub"></span><div class="head" id="head"></div>
       <div class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></svg><input id="find" type="text" placeholder="Find a role, employer or person" aria-label="Find a role, employer or person" autocomplete="off" style="height:32px;padding:0;border:0;box-shadow:none"><kbd>Ctrl K</kbd><div class="found" id="found" hidden></div></div>
       ${lookFrame()}${bellFrame()}${assistantButton()}</div>
       <div class="page" id="page" tabindex="-1"></div></div>${assistantFrame()}</div>`;
@@ -617,6 +626,37 @@ function typing() {
   return a && a.closest('#page') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox';
 }
 
+// A page about one thing (a role, a person, an employer) says where "back" goes instead of saying its
+// title a second time: the heading on the page already says it. Back is the page the person came from,
+// by name; opened directly, the list the thing belongs to. Once that heading has scrolled out of view
+// the title shows in the bar after all, so the screen always says what is open, once.
+const trail = [];
+const pathOf = h => h.split('?')[0];
+function step(here) {
+  const last = trail[trail.length - 1];
+  if (trail.length > 1 && pathOf(trail[trail.length - 2].hash) === pathOf(here)) { trail.pop(); trail[trail.length - 1].hash = here; }
+  else if (last && pathOf(last.hash) === pathOf(here)) last.hash = here;   // the same page with another filter or step
+  else trail.push({ hash: here, name: '' });
+  if (trail.length > 24) trail.shift();
+}
+let heroWatch;
+function wayBack(page, route, root) {
+  const top = document.querySelector('.top'), b = document.getElementById('back'), h1 = document.getElementById('title');
+  if (!top || !b) return;
+  if (trail.length) trail[trail.length - 1].name = h1.textContent;
+  heroWatch?.disconnect(); heroWatch = null;
+  const home = page.back?.(route);
+  b.hidden = !home; top.classList.toggle('one', !!home); top.classList.remove('past'); h1.classList.remove('said');
+  if (!home) return;
+  const from = trail.length > 1 && trail[trail.length - 2].name ? trail[trail.length - 2] : { hash: home[0], name: home[1] };
+  b.href = from.hash; b.textContent = '‹ ' + from.name; b.title = 'Back to ' + from.name;
+  const hero = root.querySelector('[data-title]');
+  if (!hero) return;
+  h1.classList.add('said');
+  heroWatch = new IntersectionObserver(es => top.classList.toggle('past', !es[es.length - 1].isIntersecting), { root });
+  heroWatch.observe(hero);
+}
+
 let loadSeq = 0;
 export async function reload(quiet) {
   const page = app.page, route = app.route, seq = ++loadSeq;
@@ -632,6 +672,7 @@ export async function reload(quiet) {
     if (quiet) root.scrollTop = keep;
     document.getElementById('title').textContent = typeof page.title === 'function' ? page.title(data, route) : page.title;
     document.getElementById('sub').textContent = page.sub ? page.sub(data, route) : '';
+    wayBack(page, route, root);
     document.getElementById('head').innerHTML = page.head ? page.head(data, route).s : '';
     page.after?.(root, data, route);
     stickHeight(root); watchEnd(root); noFill(document.getElementById('app') || document);
@@ -652,6 +693,7 @@ export function redraw() {
   const keep = root.scrollTop;
   root.innerHTML = app.page.view(app.data, app.route).s;
   root.scrollTop = keep;
+  wayBack(app.page, app.route, root);   // the heading it watched was drawn again
   app.page.after?.(root, app.data, app.route);
   stickHeight(root); watchEnd(root); noFill(document.getElementById('app') || document);
   if (cursor >= 0) moveCursor(cursor);
@@ -737,6 +779,7 @@ async function navigate() {
   if (app.hash !== undefined && pg) places.set(app.hash, { grown: new Map(grown), top: pg.scrollTop });
   if (places.size > 30) places.delete(places.keys().next().value);
   app.hash = location.hash;
+  step(location.hash || '#/today');
   const back = places.get(location.hash);
   grown.clear();
   back?.grown.forEach((v, k) => grown.set(k, v));

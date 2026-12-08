@@ -46,10 +46,10 @@ function list(d, route) {
     <div class="col g5"><div class="col g5">
       <div class="stick"><div class="card col g4 tight"><div class="row wrap g2">
         <a class="chip ${!q.kind && !q.know ? 'on' : ''}" href="#/people">Everyone</a>
-        ${FIVE.map(k => html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { kind: k, know: ''})}" title="${HINT[k]}">${KIND[k]} <span style="opacity:.7">${count(k)}</span></a>`)}
-        <a class="chip ${q.kind === 'recruiter' ? 'on' : ''}" href="${with_(route, { kind: 'recruiter', know: ''})}">Recruiters ${count('recruiter')}</a>
-        <a class="chip ${q.kind === 'contact' ? 'on' : ''}" href="${with_(route, { kind: 'contact', know: ''})}">You know them ${count('contact')}</a>
-        <a class="chip ${q.know ? 'on' : ''}" href="${with_(route, { know: 1, kind: ''})}">Know you ${d.know}</a></div>
+        ${FIVE.map(k => !count(k) && q.kind !== k ? '' : html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { kind: k, know: ''})}" title="${HINT[k]}">${KIND[k]} <span class="n">${count(k)}</span></a>`)}
+        ${!count('recruiter') && q.kind !== 'recruiter' ? '' : html`<a class="chip ${q.kind === 'recruiter' ? 'on' : ''}" href="${with_(route, { kind: 'recruiter', know: ''})}">Recruiters <span class="n">${count('recruiter')}</span></a>`}
+        ${!count('contact') && q.kind !== 'contact' ? '' : html`<a class="chip ${q.kind === 'contact' ? 'on' : ''}" href="${with_(route, { kind: 'contact', know: ''})}">You know them <span class="n">${count('contact')}</span></a>`}
+        ${!d.know && !q.know ? '' : html`<a class="chip ${q.know ? 'on' : ''}" href="${with_(route, { know: 1, kind: ''})}">Know you <span class="n">${d.know}</span></a>`}</div>
         ${q.kind && HINT[q.kind] ? html`<p class="s m">${HINT[q.kind]}</p>` : ''}${q.kind === 'recruiter' ? html`<div class="row"><a class="btn sm" href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn, as a file a spreadsheet opens.">Save recruiters as a spreadsheet</a></div>` : ''}</div></div>
       ${d.people.length ? html`<div class="card p0"><table class="tbl long"><thead><tr><th>Person</th><th>Why they would answer</th><th>Where it stands</th><th></th></tr></thead><tbody>
         ${d.people.map(p => html`<tr><td style="width:30%"><div class="row">${tile(p.name, true)}<div><a class="t" href="#/people/${p.id}">${p.name}</a><span class="xs m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</span></div></div></td>
@@ -76,7 +76,7 @@ function one(d) {
   const limit = n?.channel === 'linkedin' ? noteLimit(d) : 0;
   return html`<div class="body cols wide"><div class="col g5">
     <div class="card row g5">${tile(p.name)}<div class="grow"><div class="row wrap g3"><span class="chip">${KIND[p.kind] || 'Contact'}</span>${status({ ...p, note: n })}</div>
-      <h2 class="mt1">${p.name}</h2><div class="s m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</div><p class="s ink2 mt2">${p.why}</p></div>
+      <h2 class="mt1" data-title>${p.name}</h2><div class="s m">${p.title}${p.title && p.company ? ' · ' : ''}${employer(p.company, p.company_id)}</div><p class="s ink2 mt2">${p.why}</p></div>
       <div class="col g2">${url ? html`<a class="btn" href="${url}" target="_blank" rel="noopener noreferrer">Open profile</a>` : ''}
         <button class="btn sm" data-act="knows" data-on-val="${p.knows_you_at ? '' : '1'}">${p.knows_you_at ? 'Doesn\'t know me yet' : 'We\'ve spoken'}</button></div></div>
     ${n ? html`<div class="card col g4"><div class="row"><div class="grow"><div class="eb">${n.state === 'draft' ? 'Your note · draft' : n.state === 'sent' ? html`Your note · sent ${rel(n.sent_at)}` : 'Your note'}</div>
@@ -106,6 +106,7 @@ function one(d) {
 }
 
 export default {
+  back: route => route.parts[1] && ['#/people', 'People'],
   title: (d, route) => route.parts[1] ? d.person.name : 'People',
   sub: (d, route) => route.parts[1] ? [d.person.title, d.person.company].filter(Boolean).join(' · ') : 'Who to write to, and who has answered',
   topics: ['people'],

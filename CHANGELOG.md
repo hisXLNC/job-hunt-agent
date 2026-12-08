@@ -2,6 +2,33 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.38
+
+These change screens you approved earlier, so they now differ from the pictures in `design/mockups`.
+
+- **A role's row carries its next step, by the same name everywhere.** On All roles and Fresh now
+  every row said "Review", which only did what pressing the title does. Rows now say "Open and
+  fill" or "Prepare", as on Today. A role with nothing to do next (applied, interviewing) has no
+  button; its title opens it.
+- **A shorter filter bar on All roles.** The "Filter" button is gone: the drop-downs already acted
+  at once, and what you type applies when you press Enter or click away. The two spreadsheet
+  buttons are one "Save as a file" menu, and "Add a role yourself" is "Add a role". It fits on one
+  line.
+- **A page about one thing says where Back goes instead of its title twice.** A role, a person, an
+  employer, an interview, a lead and a reply show "‹ Roles" (or wherever you came from: "‹ Today")
+  at the top left. The title is in the card just below; once that scrolls out of view it appears in
+  the bar after all, so the screen always says what is open, once.
+- **Your letter reads as it will print.** The box showed asterisks around the words that print in
+  bold. It now shows them bold, with real bullets, and "Edit the letter" opens the words. What you
+  type there is kept if the page redraws before you save.
+- **Filters with nothing under them are left out** on All roles, People and an employer's
+  postings, as Today already did. The one you chose always stays.
+- **Small repeats removed.** Today's "Next up" card no longer ends with the counts the top bar
+  shows. Interviews has no "List | Calendar" tabs (Calendar is in the menu, one line down); "Add a
+  conversation" sits on the Coming up card. A source that needs a key says so once, not three
+  times.
+- **Progress: the "By level" table's first column is headed "Level"**, not "Where".
+
 ## 26.12.37
 
 - **"Fresh now" shows one number everywhere.** The menu and the other tabs counted the last day;

@@ -17,7 +17,7 @@ function postings(d, route) {
   if (by) { const dir = q.dir === 'up' ? -1 : 1; rows = rows.map((r, i) => [by(r), i, r]).sort((a, b) => (a[0] < b[0] ? -dir : a[0] > b[0] ? dir : a[1] - b[1])).map(x => x[2]); }
   const shown = rows.slice(0, listSize('employer'));
   const wide = window.innerWidth >= 1280;
-  const chip = (key, label, n) => html`<a class="chip ${(q.show || '') === key ? 'on' : ''}" href="${with_(route, { show: key})}">${label} ${n}</a>`;
+  const chip = (key, label, n) => !n && key && (q.show || '') !== key ? '' : html`<a class="chip ${(q.show || '') === key ? 'on' : ''}" href="${with_(route, { show: key})}">${label} ${n}</a>`;
   const th = (key, label, w) => html`<th style="${w ? `width:${w}` : ''}"><a class="${q.sort === key ? 'on' : ''}" href="${with_(route, { sort: key, dir: q.sort === key && q.dir !== 'up' ? 'up' : ''})}">${label}${q.sort === key ? (q.dir === 'up' ? ' ▲' : ' ▼') : ''}</a></th>`;
   const sel = (name, label, opts) => html`<select name="${name}" aria-label="${label}" data-on="change" data-act="filter" class="mini"><option value="">${label}: any</option>${opts.map(([v, t]) => html`<option value="${v}" ${q[name] == v ? 'selected' : ''}>${t}</option>`)}</select>`;
   const types = [...new Set(all.map(r => (r.job_type || '').split(',')[0]).filter(Boolean))];
@@ -61,6 +61,7 @@ function reviews(d) {
 }
 
 export default {
+  back: () => ['#/radar?tab=employers', 'Employers'],
   title: d => d.company.name,
   sub: () => 'Employer',
   topics: ['companies', 'roles', 'people', 'mail', 'talks', 'status'],
@@ -71,7 +72,7 @@ export default {
     const stat = (n, label) => html`<div class="row g2"><b class="t-l">${n}</b><span class="xs m">${label}</span></div>`;
     return html`<div class="body emp-page">
       <div class="card span row wrap g4 tight">${tile(c.name, 'big', c.id)}
-        <div class="grow" style="min-width:220px"><div class="row wrap g3"><h3 class="t-l">${c.name}</h3>${c.state === 'following' ? html`<span class="chip good">Watching</span>` : c.state === 'muted' ? html`<span class="chip crit">Never shown</span>` : html`<span class="chip">Seen in searches</span>`}${d.reviews?.rating > 0 ? html`${stars(d.reviews)}${d.reviews.count ? html`<span class="xs m">${d.reviews.count.toLocaleString()} employee reviews</span>` : ''}` : ''}</div>
+        <div class="grow" style="min-width:220px"><div class="row wrap g3"><h3 class="t-l" data-title>${c.name}</h3>${c.state === 'following' ? html`<span class="chip good">Watching</span>` : c.state === 'muted' ? html`<span class="chip crit">Never shown</span>` : html`<span class="chip">Seen in searches</span>`}${d.reviews?.rating > 0 ? html`${stars(d.reviews)}${d.reviews.count ? html`<span class="xs m">${d.reviews.count.toLocaleString()} employee reviews</span>` : ''}` : ''}</div>
           <div class="xs m" style="margin-top:1px">${facts || c.why}</div></div>
         <div class="row wrap g5">${stat(d.open, 'open for you')}${stat(d.applied, d.applied === 1 ? 'application' : 'applications')}${stat(d.talks, d.talks === 1 ? 'interview' : 'interviews')}${stat((d.people || []).length, 'people')}</div>
         <div class="row g2">${careers ? html`<a class="btn sm" href="${careers}" target="_blank" rel="noopener noreferrer">Their site ↗</a>` : ''}

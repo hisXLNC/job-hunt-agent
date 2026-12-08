@@ -19,7 +19,8 @@ function row(t, past) {
 
 const ICS_TIP = 'Downloads a calendar file for this one. Open it and your calendar program adds it, with a reminder half an hour before.';
 let adding = false; // the Add a conversation form is open; kept so a redraw doesn't shut it
-const tabs = (on, route, open) => html`<div class="tabs"><a class="on" href="${with_(route, { view: '', m: '' })}">List</a><a href="#/calendar">Calendar</a><span class="grow"></span><button class="btn sm tabbtn" data-act="showadd" aria-expanded="${open ? 'true' : 'false'}" title="An interview, or a coffee with someone in your field. Job Hunt prepares you for it.">Add a conversation</button></div>`;
+// The button that opens the Add a conversation form. It lives on the Coming up card, which is always there.
+const addButton = open => html`<button class="btn sm" data-act="showadd" aria-expanded="${open ? 'true' : 'false'}" title="An interview, or a coffee with someone in your field. Job Hunt prepares you for it.">Add a conversation</button>`;
 
 // ---- the month ---------------------------------------------------------------------
 export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -78,10 +79,10 @@ function list(d, route) {
   const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
   // Coming from a role, a person or a reply, the form is already open and tied to it.
   const open = adding || !!(q.role || q.person || q.mail);
-  return html`<div class="body">${tabs('list', route, open)}<div class="col g5">
+  return html`<div class="body"><div class="col g5">
     ${addForm(q, soon, open)}
     ${lookalikes(d.looks)}
-    <div class="card"><h3>Coming up</h3>${d.upcoming?.length ? html`<div class="col g5 mt4">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m mt3">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
+    <div class="card"><div class="row"><h3 class="grow">Coming up</h3>${addButton(open)}</div>${d.upcoming?.length ? html`<div class="col g5 mt4">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m mt3">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
     ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col g5 mt4">${d.past.map(t => row(t, true))}</div></div>` : ''}
   </div></div>`;
 }
@@ -90,7 +91,7 @@ function one(d) {
   const t = d.talk, p = t.prep && Object.keys(t.prep).length ? t.prep : null, link = safeUrl(t.link), past = t.at < Date.now() / 1000 - 3600;
   return html`<div class="body cols wide"><div class="col g5">
     <div class="card row g5">${tileDay(t.at, past)}<div class="grow"><div class="row wrap g3"><span class="chip blue">${KINDS[t.kind] || t.kind}</span><span class="s m">${when(t.at)} · ${past ? rel(t.at) : soon(t.at)} · ${t.minutes} min</span></div>
-      <h2 class="mt1">${t.title}</h2><div class="s m">${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}${t.role ? html` · ${t.role_id ? html`<a class="emp" href="#/roles/${t.role_id}">${t.role}</a>` : t.role}` : ''}</div></div>
+      <h2 class="mt1" data-title>${t.title}</h2><div class="s m">${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}${t.role ? html` · ${t.role_id ? html`<a class="emp" href="#/roles/${t.role_id}">${t.role}</a>` : t.role}` : ''}</div></div>
       <div class="col g2">${link ? html`<a class="btn p" href="${link}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}${d.in_google ? html`<span class="chip good" title="Job Hunt keeps this in your Google Calendar, with a prep block before it. Move or delete it there and it changes here too.">In Google Calendar</span>` : d.google && !past ? html`<a class="btn sm" href="${d.google}" target="_blank" rel="noopener noreferrer" title="Opens Google Calendar with this conversation filled in. Press Save there.">Add to Google Calendar</a>` : ''}<a class="btn sm" href="/api/talks/${t.id}/invite.ics" title="${ICS_TIP}">Calendar file</a></div></div>
     ${d.clash && !past ? html`<div class="card row" style="border-color:var(--warn);background:var(--warn-soft)"><div class="grow"><h4>This lands on something in your calendar</h4><p class="s">${d.clash.title || 'An entry'} · ${d.clash.all_day ? 'all day' : html`${when(d.clash.start)} until ${clock(d.clash.end)}`}. Move one of them, or ask for another time.</p></div></div>` : ''}
     ${past ? after(d) : ''}
@@ -132,6 +133,7 @@ function after(d) {
 const ts = v => Math.floor(new Date(v).getTime() / 1000);
 
 export default {
+  back: route => route.parts[1] && ['#/interviews', 'Interviews'],
   title: (d, route) => route.parts[1] ? d.talk.title : 'Interviews',
   sub: (d, route) => route.parts[1] ? when(d.talk.at) : 'Conversations and interviews, with you prepared for each',
   topics: ['talks', 'people', 'roles'],

@@ -31,6 +31,11 @@ b,strong{font-weight:650}
 @media(max-width:1900px){.top:has(.head:not(:empty)) .sub{display:none}}
 .top h1{font-size:var(--t-xl);font-weight:650;letter-spacing:-.025em;white-space:nowrap}
 .top .sub{color:var(--muted);font-size:var(--t-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A page about one thing: where back goes, and its title only once the heading below has scrolled away. */
+.top .back{flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);font-size:var(--t-m);font-weight:500;text-decoration:none;padding:var(--sp-1) var(--sp-3);margin-left:calc(-1*var(--sp-3));border-radius:var(--r-m)}
+.top .back:hover{background:var(--s2);color:var(--ink)}
+.top.one h1{font-size:var(--t-l);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top.one:not(.past) h1.said,.top.one:not(.past) h1.said+.sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .find{margin-left:auto;width:clamp(170px,26vw,330px);flex:none;height:34px;border:1px solid var(--edge);border-radius:var(--r-m);background:var(--raised);box-shadow:var(--sh-1);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--muted);font-size:var(--t-s);position:relative}
 .find:focus-within{border-color:var(--accent);box-shadow:var(--focus)}
 .top .find input,.top .find input:focus{border:0;background:transparent;outline:0;box-shadow:none;flex:1;min-width:0}
@@ -229,6 +234,8 @@ button.link:hover{text-decoration:underline}
 .menu>div a,.menu>div button{display:block;text-align:left;padding:7px 10px;border-radius:var(--r-s);border:0;background:none;font:inherit;font-size:var(--t-m);color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap}
 .menu>div a:hover,.menu>div button:hover{background:var(--s2)}
 .menu.up>div{top:auto;bottom:30px}
+/* A menu that opens from a small button with words on it, not the three dots. */
+.menu.named{display:inline-block;text-align:left}.menu.named summary{width:auto;height:var(--h-s);padding:0 var(--sp-4);border:1px solid var(--edge);background:var(--raised);box-shadow:var(--sh-1);color:var(--ink);font-size:var(--t-s);font-weight:500}.menu.named summary::after{content:'▾';margin-left:var(--sp-2);color:var(--muted)}.menu.named summary{display:flex;align-items:center}.menu.named>div{top:calc(var(--h-s) + var(--sp-1))}
 
 /* employer pictures: the employer's own icon over the letters */
 .lg{position:relative;overflow:hidden}.lg.big{width:46px;height:46px;border-radius:var(--r-l);font-size:var(--t-l)}
@@ -514,3 +521,7 @@ svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-wi
 /* A card with less air, for a bar of filters or a one-line notice; and a tinted patch inside a card. */
 .card.tight{padding:var(--sp-4) var(--sp-5)}
 .inset{padding:var(--sp-4) var(--sp-5);border-radius:var(--r-m);background:var(--s2)}.inset.warn{background:var(--warn-soft)}.inset.good{background:var(--good-soft)}
+/* The count beside a filter's or a button's words. */
+.chip .n,.btn .n{opacity:.7}
+/* A letter shown as it will print. */
+.letter{border:1px solid var(--edge);border-radius:var(--r-m);background:var(--field);padding:var(--sp-5) var(--sp-6);font-size:var(--t-m);line-height:1.55;box-shadow:var(--sh-1)}

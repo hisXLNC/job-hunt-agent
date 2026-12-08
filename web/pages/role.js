@@ -1,8 +1,22 @@
-import { html, tidyPlace, Safe, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName, OUT, fillName, FILL_TIP } from '../app.js';
+import { html, esc, redraw, tidyPlace, Safe, api, post, del, ago, when, rings, ring, tile, toast, copy, safeUrl, stageChip, freshness, openAssistant, BAND, STAGE, KIND, employer, rel, LATER, dayName, OUT, fillName, FILL_TIP } from '../app.js';
 import { toField, outButtons, outForm, canOut, outActions } from '../outbox.js';
 
 const NO = ['No reason', 'Pay too low', 'Too junior', 'Too senior', 'Not my field', 'Wrong place or too far', 'Not this kind of contract', 'Not this employer'];
 const STYLE = { standard: 'Standard', formal: 'Formal', short: 'Short', warm: 'Warm' };
+// The letter while it is being edited, so drawing the page again (a switch flipped, a search finishing) keeps what was typed.
+let draft = null;
+// The letter as the files print it: words between two asterisks in bold, a line that starts with a dash as a bullet.
+// An odd number of asterisk pairs on a line is dropped, as the files do. Escaped first; only <b> is ever added.
+const boldLine = l => { const parts = l.replace(/^(\s*)- /, '$1• ').split('**'); return parts.length % 2 === 0 ? esc(parts.join('')) : parts.map((x, i) => (i % 2 ? `<b>${esc(x)}</b>` : esc(x))).join(''); };
+const letterView = t => new Safe(String(t || '').split('\n').map(boldLine).join('\n'));
+// Read first, edit when asked: the letter shows as it will print, and "Edit the letter" opens the words themselves.
+function letterBox(d, r) {
+  const editing = (draft && draft.id === r.id) || !d.letter;
+  return html`<div class="letter pre" ${editing ? 'hidden' : ''}>${letterView(d.letter)}</div>
+    <form data-act="saveletter" id="letteredit" class="col g2" ${editing ? '' : 'hidden'}><textarea name="text" rows="12" aria-label="Your letter">${draft && draft.id === r.id ? draft.text : d.letter || ''}</textarea>
+      <div class="row g2"><span class="xs m grow">Words between two asterisks print in bold; a line that starts with a dash is a bullet.</span>${d.letter ? html`<button type="button" class="btn sm ghost" data-act="letteredit" data-off="1">Cancel</button>` : ''}<button class="btn sm">Save letter</button></div></form>
+    ${editing ? '' : html`<div class="row"><span class="xs m grow">This is what the download contains.</span><button type="button" class="btn sm" data-act="letteredit">Edit the letter</button></div>`}`;
+}
 const words = t => (t || '').trim().split(/\s+/).filter(Boolean).length;
 const days = (from, now) => Math.max(1, Math.floor((now - from) / 86400));
 
@@ -95,7 +109,7 @@ function sent(d) {
       ${d.old_cv ? html`<a class="btn sm" href="/api/roles/${r.id}/old-cv">Download the CV</a>` : ''}</div>
     ${d.old_cv ? '' : html`<p class="s m">The CV file written for this role was not in what was brought over.</p>`}
     ${d.letter ? html`<div class="row wrap"><h4 class="grow">Your letter · ${words(d.letter)} words</h4><button class="btn sm" data-act="copyletter">Copy</button>${files(r, 'letter', 'The letter as it is saved here.')}</div>
-      <form data-act="saveletter" class="col g2"><textarea name="text" rows="9" aria-label="Your letter">${d.letter}</textarea><div class="row"><span class="grow"></span><button class="btn sm">Save letter</button></div></form>` : ''}
+      ${letterBox(d, r)}` : ''}
     ${!r.closed && stageOrder(r.stage) < 3 ? html`<div class="hr"></div><div class="row"><p class="s m grow">Job Hunt can write both again from your CV as it is now, with every change shown.</p><button class="btn" data-act="prepare">Write them again</button></div>` : ''}
   </div>`;
   if (!d.cv) {
@@ -120,7 +134,7 @@ function sent(d) {
     <div class="row wrap" id="s-letter"><h3 class="grow">Your letter · ${words(d.letter)} words</h3>
       <select class="mini" aria-label="Letter style" data-on="change" data-act="letterstyle" title="Writes the letter again in this style. The one you have is kept, so you can put it back.">${(d.letter_styles || []).map(s => html`<option value="${s}" ${s === d.letter_style ? 'selected' : ''}>${STYLE[s] || s}</option>`)}</select>
       <button class="btn sm" data-act="copyletter">Copy</button>${d.own_letter ? '' : files(r, 'letter', 'The letter as it is saved here.')}</div>
-    <form data-act="saveletter" class="col g2"><textarea name="text" rows="9" aria-label="Your letter">${d.letter || ''}</textarea><div class="row"><span class="xs m grow">Edit freely; what you save here is what the download contains.</span><button class="btn sm">Save letter</button></div></form>
+    ${letterBox(d, r)}
     ${d.own_letter || d.pdf_gap ? '' : html`<details><summary class="s">See the letter as it will be sent</summary><p class="xs m" style="margin:8px 0 6px">On your letterhead, with your closing${d.signature_picture ? ' and signature' : html` (no signature picture yet: <a href="#/settings/itself?open=letters">add one under Settings</a>)`}. Save the letter first to see your changes.</p><iframe src="/api/roles/${r.id}/letter.pdf?view=1&v=${stamp(d)}" loading="lazy" title="The letter as it will be sent" style="width:100%;height:1060px;border:1px solid var(--line);border-radius:var(--r-m);background:#fff"></iframe></details>`}
     ${ask('askletter', 'undoletter', d.letter_prev, 'For example: shorter, and open with the Vertex project', 'What to change in the letter')}
     ${d.own_cv || d.own_letter ? '' : html`<div class="row wrap"><span class="s m grow">${d.pdf_gap ? html`<b class="c-warn">A PDF from Job Hunt shows Western European letters only, and these have others.</b> Use Word for this one.` : 'For a form that takes one file: the letter first, then your CV.'}</span><a class="btn sm" href="/api/roles/${r.id}/both.pdf">Letter and CV in one PDF</a></div>`}
@@ -295,6 +309,8 @@ function tabFor(d, route) {
 const nothing = (title, text) => html`<div class="card empty" style="padding:22px"><h3>${title}</h3><p>${text}</p></div>`;
 
 export default {
+  after(root, d) { root.querySelector('#letteredit textarea')?.addEventListener('input', ev => { draft = { id: d.role.id, text: ev.target.value }; }); },
+  back: () => ['#/roles', 'Roles'],
   title: d => d.role.title,
   sub: d => [d.role.company, tidyPlace(d.role.location), d.role.workplace].filter(Boolean).join(' · '),
   topics: ['roles', 'docs', 'people', 'mail'],
@@ -305,7 +321,7 @@ export default {
     return html`<div class="body">
       <div class="card row rolehead g5" style="padding:10px 18px">${tile(r.company, false, r.company_id)}
         <div class="grow col g2"><div class="row wrap g3">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/you?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
-          <h2>${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${tidyPlace(r.location) ? html` · <span title="${r.location}">${tidyPlace(r.location)}</span>` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
+          <h2 data-title>${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${tidyPlace(r.location) ? html` · <span title="${r.location}">${tidyPlace(r.location)}</span>` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
         <div class="col g2">
           ${url ? html`<a class="btn p" href="${url}" target="_blank" rel="noopener noreferrer" title="${r.stage === 'ready' ? FILL_TIP : 'Opens the posting in your browser.'}">${fillName(r.stage)}${OUT}</a>` : ''}
@@ -373,7 +389,8 @@ export default {
     stage: ({ route, value }) => post(`roles/${route.parts[1]}/stage`, { stage: value }),
     toggle: ({ route, d }) => post(`roles/${route.parts[1]}/change`, { index: +d.i, off: !!d.off }),
     switchcv: ({ route, value }) => { toast('Tailoring from the other CV…'); return post(`roles/${route.parts[1]}/cv`, { cv: +value }); },
-    saveletter: ({ route, f }) => post(`roles/${route.parts[1]}/letter`, { text: f.text }).then(() => toast('Letter saved')),
+    saveletter: ({ route, f }) => post(`roles/${route.parts[1]}/letter`, { text: f.text }).then(() => { draft = null; toast('Letter saved'); }),
+    letteredit({ d, route, data }) { draft = d.off ? null : { id: +route.parts[1], text: data.letter || '' }; redraw(); if (!d.off) document.querySelector('#letteredit textarea')?.focus(); return false; },
     copyletter: ({ data }) => { copy((data.letter || '').replaceAll('**', '')); return false; },
     fixabout: ({ data }) => { openAssistant(`About ${data.role.company}: `, false); return false; },
     case: ({ route }) => post(`roles/${route.parts[1]}/case`),
