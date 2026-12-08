@@ -296,7 +296,7 @@ const nothing = (title, text) => html`<div class="card empty" style="padding:22p
 
 export default {
   title: d => d.role.title,
-  sub: d => [d.role.company, d.role.location, d.role.workplace].filter(Boolean).join(' · '),
+  sub: d => [d.role.company, tidyPlace(d.role.location), d.role.workplace].filter(Boolean).join(' · '),
   topics: ['roles', 'docs', 'people', 'mail'],
   load: route => api('roles/' + route.parts[1]),
   view(d, route) {
@@ -305,7 +305,7 @@ export default {
     return html`<div class="body">
       <div class="card row rolehead g5" style="padding:10px 18px">${tile(r.company, false, r.company_id)}
         <div class="grow col g2"><div class="row wrap g3">${stageChip(r)}${BAND[r.band] ? html`<span class="chip">${BAND[r.band]}</span>` : ''}${r.path ? html`<a class="chip ${r.path === 'on' ? 'good' : ''}" href="#/you?open=wants" title="${r.path === 'on' ? 'Moves you along the career path you want' : 'Leads away from the career path you want'}">${r.path === 'on' ? 'On path' : 'Off path'}</a>` : ''}${freshness(r)}${r.pay ? html`<span class="s m">· ${r.pay}</span>` : ''}${r.gone_at ? html`<span class="chip warn">Posting taken down ${rel(r.gone_at)}</span>` : ''}</div>
-          <h2>${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${r.location ? html` · <span title="${r.location}">${tidyPlace(r.location)}</span>` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
+          <h2>${r.title}</h2><div class="s m">${employer(r.company, r.company_id)}${tidyPlace(r.location) ? html` · <span title="${r.location}">${tidyPlace(r.location)}</span>` : ''}${r.closed && r.closed_why ? html` · <b>${r.closed_why}</b>` : ''}</div></div>
         ${forecast(d)}
         <div class="col g2">
           ${url ? html`<a class="btn p" href="${url}" target="_blank" rel="noopener noreferrer" title="${r.stage === 'ready' ? FILL_TIP : 'Opens the posting in your browser.'}">${fillName(r.stage)}${OUT}</a>` : ''}

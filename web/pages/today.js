@@ -64,12 +64,14 @@ function more(c) {
   return html`<details class="menu"><summary aria-label="More for this row" title="More: everything else you can do with this row.">⋯</summary><div>${items}</div></details>`;
 }
 
+// A person's line names the employer once: the link says it, so the words after it are only their title.
+const own = c => { const s = c.sub || '', co = c.company || ''; return s === co ? '' : co && s.endsWith(' · ' + co) ? s.slice(0, -(3 + co.length)) : s; };
 function row(c, f) {
   const [label, cls] = TODO[c.kind] || [c.kind, ''];
   const isRole = c.kind === 'apply' || c.kind === 'decide';
   const go = c.role_id ? `#/roles/${c.role_id}` : c.mail_id ? `#/replies/${c.mail_id}` : c.talk_id ? `#/interviews/${c.talk_id}` : c.person_id ? `#/people/${c.person_id}` : '';
   const age = Date.now() / 1000 - c.at;
-  const line2 = isRole ? html`${employerLink(c)}${c.place ? html` <span class="m" title="${c.place}">· ${tidyPlace(c.place)}</span>` : ''}` : c.kind === 'talk' ? html`${c.sub} <span class="m">· ${when(c.at)}</span>` : c.kind === 'chase' || c.kind === 'silent' ? html`${employerLink(c)} <span class="m">· ${c.sub}</span>` : html`${c.company_id ? html`${employerLink(c)} <span class="m">·</span> ` : ''}${c.sub}`;
+  const line2 = isRole ? html`${employerLink(c)}${tidyPlace(c.place) ? html` <span class="m" title="${c.place}">· ${tidyPlace(c.place)}</span>` : ''}` : c.kind === 'talk' ? html`${c.sub} <span class="m">· ${when(c.at)}</span>` : c.kind === 'chase' || c.kind === 'silent' ? html`${employerLink(c)} <span class="m">· ${c.sub}</span>` : c.company_id ? html`${employerLink(c)}${own(c) ? html` <span class="m">· ${own(c)}</span>` : ''}` : html`${c.sub}`;
   const tick = html`<td class="pick">${isRole ? html`<input type="checkbox" data-on="change" data-act="pick" data-id="${c.role_id}" ${picked.has(String(c.role_id)) ? 'checked' : ''} aria-label="Tick ${c.title}">` : ''}</td>`;
   const first = html`<td><span class="chip ${c.fresh && c.kind === 'apply' ? 'hot' : cls}" title="${c.fresh && c.kind === 'apply' ? 'Still early: few people have applied.' : ''}">${label}</span></td>`;
   const who = html`<div class="row g4">${tile(c.company || c.title, true, c.company_id)}<div class="two"><a class="t" href="${go}" title="${c.title}${c.why ? '\n\n' + c.why : ''}">${c.title}</a><span class="xs ink2">${line2}</span></div></div>`;
@@ -114,8 +116,8 @@ function list(d, route) {
   const unwritten = all.filter(c => c.kind === 'chase' && !c.body).length;
   // Section lines only in Job Hunt's own order with every kind shown; sorting or one kind alone needs none.
   const sections = !q.sort && !q.show && rows.length > 3;
-  // What a row asks of you is said once: by the section line over it, or by the filter chosen. The tag on each row is for a list that mixes kinds with neither.
-  f.todo = !sections && !q.show;
+  // What a row asks of you is said once: by the section line over it, or by the filter chosen when that leaves one kind. The tag on each row is for a list that mixes kinds with neither.
+  f.todo = !sections && (!q.show || new Set(rows.map(c => (TODO[c.kind] || [])[0])).size > 1);
   const span = 5 + f.todo + f.where + f.type + f.pay + f.seen + f.tags;
   const tickTop = top5.length ? html`<button type="button" class="chip top5" data-act="picktop" title="Tick the top ${TOP}: the ${top5.length === TOP ? TOP : top5.length} best roles in this list you haven't ticked yet, so you can prepare or clear them in one go.">Tick top ${TOP}</button>` : '';
   return html`<div class="stick col g3"><div class="row wrap g2">${GROUPS.map(([k, v]) => { const n = k ? all.filter(c => group(c) === k).length : all.length; return n || !k ? html`<a class="chip ${(q.show || '') === k ? 'on' : ''}" href="${with_(route, { show: k})}">${v} ${n}</a>` : ''; })}

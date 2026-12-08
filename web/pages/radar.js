@@ -1,4 +1,4 @@
-import { html, tidyPlace, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText, findTabs } from '../app.js';
+import { html, app, tidyPlace, api, post, put, ago, until, when, clock, rings, tile, toast, listSize, endless, sortHead, with_, href, freshness, BAND, employer, rel, soon, dayName, shortPay, payWidth, fitPair, exact, applicantsText, findTabs } from '../app.js';
 
 const BOARD = { greenhouse: 'Its own board (Greenhouse)', lever: 'Its own board (Lever)', ashby: 'Its own board (Ashby)', smartrecruiters: 'Its own board (SmartRecruiters)', workday: 'Its own board (Workday)', workable: 'Its own board (Workable)', bamboohr: 'Its own board (BambooHR)', recruitee: 'Its own board (Recruitee)', page: 'Its own careers page' };
 
@@ -102,7 +102,7 @@ function freshTable(list) {
   // As on Today, a narrow window drops the columns it has no room for; pay and fit always stay.
   const f = { where: any('workplace') && w >= 1100, pay: true, seen: any('applicants') && w >= 760, tags: any('tags') && w >= 980 };
   return html`<table class="tbl today fresh"><thead><tr><th>Role</th>${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.pay ? html`<th style="width:${payWidth(list.map(r => r.pay))}px">Pay</th>` : ''}<th style="width:94px">Fit</th><th style="width:68px">Posted</th>${f.seen ? html`<th style="width:92px">Applicants</th>` : ''}${f.tags ? html`<th style="width:22%">Worth knowing</th>` : ''}<th style="width:150px"></th></tr></thead>
-    <tbody>${list.map(r => { const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at; return html`<tr><td class="rc"><div class="row g4">${tile(r.company, true, r.company_id)}<div class="two"><a class="t" href="#/roles/${r.id}">${r.title}</a><span class="xs ink2">${employer(r.company, r.company_id)}${r.location ? html` <span class="m" title="${r.location}">· ${tidyPlace(r.location)}</span>` : ''}</span></div></div></td>
+    <tbody>${list.map(r => { const at = r.posted_at || r.first_seen_at, age = Date.now() / 1000 - at; return html`<tr><td class="rc"><div class="row g4">${tile(r.company, true, r.company_id)}<div class="two"><a class="t" href="#/roles/${r.id}">${r.title}</a><span class="xs ink2">${employer(r.company, r.company_id)}${tidyPlace(r.location) ? html` <span class="m" title="${r.location}">· ${tidyPlace(r.location)}</span>` : ''}</span></div></div></td>
       ${f.where ? html`<td>${WHERE[r.workplace] || ''}</td>` : ''}${f.pay ? html`<td title="${r.pay || ''}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>` : ''}
       <td>${fitPair(r.fit, r.stage === 'ready' ? r.fit_tailored : -1, r.fit_reach)}</td>
       <td title="${exact(at)}"><span style="${age < 86400 ? 'color:var(--hot);font-weight:600' : ''}">${short(at)}</span></td>
@@ -129,7 +129,7 @@ export default {
     const probs = (d.sources || []).filter(broken).length;
     const titles = [...(d.titles.level || []).map(t => [t, 'level']), ...(d.titles.step_up || []).map(t => [t, 'step_up']), ...(d.titles.sideways || []).map(t => [t, 'sideways'])];
     return html`<div class="body">
-      ${findTabs(tab, { fresh: d.fresh?.length, problems: probs, employers: c.following })}
+      ${findTabs(tab, { problems: probs, employers: c.following })}
       <div class="card row wrap g6">
         <div><div class="eb">Watching</div><div class="big">${st.sources}</div><div class="xs m">sources</div></div>
         <div class="grow s ink2" style="min-width:300px">${health(d.sources, st)}
@@ -163,7 +163,7 @@ export default {
             <div class="row wrap mt3 g2">${titles.map(([t, b]) => html`<span class="chip ${b === 'step_up' ? 'blue' : b === 'sideways' ? 'info' : ''}" title="${BAND[b]}">${t}</span>`)}</div>
             ${d.avoid?.length ? html`<p class="xs m mt3">Never shown: ${d.avoid.join(', ')}</p>` : ''}</div>
         </div><div class="col g5"><div class="card"><h4>When Job Hunt searches</h4><p class="s ink2 mt2">Full searches run at the times you set; in between, Job Hunt keeps checking for postings under two hours old, so you can be among the first ten applicants.</p><p class="s mt3"><a href="#/settings/search?open=schedule">Change the times</a></p></div></div></div>` : html`<div class="col g5"><div class="col g5">
-          <div class="card p0"><div class="row" style="padding:14px 18px 10px"><h3 class="grow">Fresh now</h3><span class="s m">Posted or first seen in the last two days</span></div>
+          <div class="card p0"><div class="row" style="padding:14px 18px 10px"><h3 class="grow">Fresh now</h3><span class="s m">Posted or first seen in the last two days${(app.state?.counts?.fresh || 0) > d.fresh.length ? html` · the newest ${d.fresh.length} of ${app.state.counts.fresh}, <a href="#/roles">all of them</a>` : ''}</span></div>
             ${d.fresh?.length ? freshTable(d.fresh)
               : html`<p class="s m" style="padding:0 18px 16px">Nothing new in the last two days that fits. ${d.cleared} postings have been set aside by the rules so far; see them under <a href="${href('roles', { closed: 'screened' })}">Roles → Set aside</a>.</p>`}</div>
         </div><div class="col g5">

@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.37
+
+- **"Fresh now" shows one number everywhere.** The menu and the other tabs counted the last day;
+  the Fresh tab listed the last two days, so one said 3 where the other said 4. Both now mean the
+  same thing: read roles posted or first seen in the last two days. When there are more than the
+  tab lists, it says so and links to all of them.
+- **A person's row on Today names their employer once.** It read "Cedar & Pine Advisory · Partner ·
+  Cedar & Pine Advisory".
+- **Places are shortened only when it is safe.** The country is dropped only after a province or
+  state Job Hunt recognises, so "Toronto, Montreal, Vancouver" keeps all three cities, a line with
+  several places is left as written, and "(Hybrid)" at the end stays. A place that is only
+  punctuation no longer leaves a stray dot.
+- **Today's tag comes back when a filter still mixes kinds.** Under "Follow up", a row to chase and
+  a row to close as no reply are different things, so each says which it is.
+
 ## 26.12.36
 
 - **Today no longer says "Send" on every row under "Ready to send".** The tag on each row repeated

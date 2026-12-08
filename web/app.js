@@ -109,11 +109,17 @@ export const fitPair = (fit, tailored, reach) => {
 // A place as a person would say it: "Toronto, Ontario, Canada" is "Toronto, ON", "Old Town, City of Toronto" is
 // "Old Town, Toronto". Sources each write places their own way; the full words stay in the tooltip.
 const REGION = { ontario: 'ON', quebec: 'QC', 'québec': 'QC', 'british columbia': 'BC', alberta: 'AB', manitoba: 'MB', saskatchewan: 'SK', 'nova scotia': 'NS', 'new brunswick': 'NB', 'newfoundland and labrador': 'NL', 'prince edward island': 'PE', yukon: 'YT', 'northwest territories': 'NT', nunavut: 'NU' };
+const COUNTRY = /^(canada|ca|can|united states|united states of america|usa|us|united kingdom|uk)$/i;
 export const tidyPlace = s => {
-  let parts = String(s || '').split(',').map(x => x.trim().replace(/^City of /i, '')).filter(Boolean);
-  if (parts.length >= 3) parts = parts.slice(0, -1);   // town, region, country: the country goes
+  const raw = String(s || '').trim();
+  if (/[;/|]/.test(raw)) return raw;                    // several places in one line: left as written
+  const note = (raw.match(/\s*\([^)]*\)\s*$/) || [''])[0];   // "(Hybrid)" at the end stays
+  let parts = raw.slice(0, raw.length - note.length).split(',').map(x => x.trim().replace(/^City of /i, '')).filter(Boolean);
+  const region = x => REGION[x.toLowerCase()] || (/^[A-Z]{2}$/.test(x) ? x : '');
+  // town, region, country: the country goes, and only when the part before it is a region we know
+  if (parts.length >= 3 && COUNTRY.test(parts[parts.length - 1]) && region(parts[parts.length - 2])) parts = parts.slice(0, -1);
   parts = parts.map((x, i) => (i && REGION[x.toLowerCase()]) || x).filter((x, i, a) => !i || x.toLowerCase() !== a[i - 1].toLowerCase());
-  return parts.join(', ');
+  return parts.length ? parts.join(', ') + note.replace(/^\s*/, ' ').trimEnd() : '';
 };
 const TILE = ['#2F4FC4', '#0B7A3B', '#C2410C', '#7A3FB8', '#0E7490', '#8F5B00', '#B42D2D', '#374151'];
 // An employer's picture comes from its own site, through the program; where

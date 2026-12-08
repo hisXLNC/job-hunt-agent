@@ -37,6 +37,9 @@ import (
 	"jobhunt/internal/store"
 )
 
+// How long a role counts as fresh: the number on the Fresh tab and the rows under it use the same two days.
+const freshFor = 48 * time.Hour
+
 // Version is shown at the bottom left and under Settings, This computer. Release
 // builds are given the number in the VERSION file.
 var Version = "preview"
@@ -932,7 +935,7 @@ func (s *Server) Handler() http.Handler {
 		var recent []engine.Glance
 		for _, x := range fresh {
 			// Only roles that have been read: an unscored row says nothing yet.
-			if now.Unix()-x.Age() < 48*3600 && len(recent) < 8 && x.Fit >= 0 {
+			if now.Unix()-x.Age() < int64(freshFor/time.Second) && len(recent) < 8 && x.Fit >= 0 {
 				recent = append(recent, e.RoleGlance(x))
 			}
 		}
@@ -2352,7 +2355,7 @@ func (s *Server) state() State {
 		MailCan: mailCan(e.MailSet()), Look: e.Look(),
 		Counts: map[string]int{
 			"ready":     counts["ready"],
-			"fresh":     st.Count(`SELECT COUNT(*) FROM roles WHERE closed = '' AND stage IN ('found','ready') AND CASE WHEN posted_at > 0 THEN posted_at ELSE first_seen_at END > ?`, now.Add(-24*time.Hour).Unix()),
+			"fresh":     st.Count(`SELECT COUNT(*) FROM roles WHERE closed = '' AND stage IN ('found','ready') AND fit >= 0 AND CASE WHEN posted_at > 0 THEN posted_at ELSE first_seen_at END > ?`, now.Add(-freshFor).Unix()),
 			"roles":     counts["found"] + counts["ready"] + counts["applied"] + counts["reply"] + counts["interview"] + counts["offer"],
 			"people":    st.Count(`SELECT COUNT(*) FROM notes WHERE state = 'draft'`) + st.Count(`SELECT COUNT(*) FROM notes WHERE state = 'sent' AND nudge_at > 0 AND nudge_at <= ?`, now.Unix()),
 			"mail":      st.Count(`SELECT COUNT(*) FROM mails WHERE state = 'new'`),
