@@ -879,7 +879,8 @@ func (f RoleFilter) where() (string, []any) {
 	if len(f.Stages) > 0 {
 		in("r.stage", f.Stages)
 	} else if !f.Unread {
-		w = append(w, `r.stage != 'new'`)
+		// Not the open ones still unread. One set aside before it was read is still a closed role, and is counted as one.
+		w = append(w, `(r.stage != 'new' OR r.closed != '')`)
 	}
 	switch {
 	case len(f.Closed) == 0:

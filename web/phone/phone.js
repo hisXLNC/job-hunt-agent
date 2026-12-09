@@ -1,4 +1,4 @@
-// Job Hunt on the phone: Today, a role, replies, interviews, people,
+// Job Hunt on the phone: Today, every role, a role, replies, interviews, people,
 // adding a role from a link, and getting the form filler. A small
 // page of its own, because the phone can only make a few calls (see
 // internal/api/reach.go). Everything shown is put in as text, never as HTML.
@@ -23,6 +23,7 @@ const draw = (...shapes) => {
   return s;
 };
 const ICON = {
+  roles: () => draw(['rect', { x: 3, y: 7, width: 18, height: 13, rx: 2 }], ['path', { d: 'M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M3 13h18' }]),
   today: () => draw(['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2' }]),
   replies: () => draw(['rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ['path', { d: 'M3 7l9 6 9-6' }]),
   interviews: () => draw(['path', { d: 'M4 5h16v11H9l-5 4z' }]),
@@ -100,14 +101,16 @@ const SECTION = { talk: 'They are waiting', mail: 'They are waiting', apply: 'Re
 const sectionOf = c => SECTION[c.kind] || 'People and follow-ups';
 
 // What stands along the top: the page's name, or on a page about one thing the way back and whose it is.
-const LISTS = { today: 'Today', replies: 'Replies', interviews: 'Interviews', people: 'People', add: 'Add' };
+const LISTS = { today: 'Today', roles: 'Roles', replies: 'Replies', interviews: 'Interviews', people: 'People', add: 'Add' };
+// A list's name without what it is filtered by: "roles?stage=ready" is Roles.
+const listOf = h => String(h).split('?')[0];
 let lastList = 'today', heading = null;
 function top(text, backTo) {
   heading?.disconnect(); heading = null;
   title.textContent = text; title.hidden = false;
   bar.className = backTo ? 'one' : '';
   back.hidden = !backTo;
-  if (backTo) { back.href = '#' + backTo; back.replaceChildren(ICON.back(), LISTS[backTo] || 'Back'); }
+  if (backTo) { back.href = '#' + backTo; back.replaceChildren(ICON.back(), LISTS[listOf(backTo)] || 'Back'); }
 }
 // A page about one thing says its name once: in the page while that is in view, along the top once it has scrolled away.
 function nameOnce(node) {
@@ -126,7 +129,7 @@ function unpaired(old) {
 let waiting = 0;
 function nav(on) {
   const tab = (key, label, n) => el('a', { href: '#' + key, class: on === key ? 'on' : '', 'aria-current': on === key ? 'page' : null }, ICON[key](), label, n ? el('b', {}, n) : '');
-  tabs.replaceChildren(tab('today', 'Today'), tab('replies', 'Replies', waiting), tab('interviews', 'Interviews'), tab('people', 'People'), tab('add', 'Add'));
+  tabs.replaceChildren(tab('today', 'Today'), tab('roles', 'Roles'), tab('replies', 'Replies', waiting), tab('interviews', 'Interviews'), tab('people', 'People'), tab('add', 'Add'));
 }
 
 // One thing on Today. What it asks of you is said by the group it is under, and by a tag only where a group holds more than one kind.
@@ -166,6 +169,66 @@ async function today() {
       unwritten > 1 ? doing(`Write all ${unwritten} follow-ups`, async b => { b.textContent = 'Starting…'; const r = await post('roles/chaseall'); toast(r.writing ? `Writing ${r.writing}. Load again in a minute.` : 'Every follow-up is written already.'); }) : ''));
 }
 
+// Every role, as on the computer: one list, filtered by where each stands, with more rows as the end comes near.
+const STAGE = { found: 'Worth a look', ready: 'Ready to send', applied: 'Applied', reply: 'In conversation', interview: 'Interview', offer: 'Offer' };
+const CLOSED = { screened: 'Set aside', no: 'Not interested', rejected: 'They said no', expired: 'Taken down', withdrawn: 'Withdrawn' };
+const STAGE_TONE = { ready: 'hot', applied: 'blue', reply: 'good', interview: 'good', offer: 'good' };
+const SORTS = [['age', 'Newest first'], ['fit', 'Best fit first'], ['applicants', 'Fewest applicants first'], ['company', 'By employer']];
+const ROLES_AT_ONCE = 30;
+const rolesShown = {};   // how many rows each filtered list had, so the way back shows as many
+let rolesEnd = null;
+function roleRow(r, now) {
+  const fit = r.fit_tailored > r.fit ? r.fit_tailored : r.fit;
+  const word = r.closed ? CLOSED[r.closed] || r.closed : STAGE[r.stage] || '';
+  const later = !r.closed && r.later_until > now;
+  return el('a', { href: '#role/' + r.id }, el('div', { class: 'row top' }, el('div', { class: 'grow' },
+    el('div', { class: 't' }, r.title), el('div', { class: 's cut' }, dots(r.company, tidyPlace(r.location), shortPay(r.pay))),
+    el('div', { class: 'line' }, word ? el('span', { class: 'tag ' + (r.closed ? '' : STAGE_TONE[r.stage] || '') }, word) : '', later ? el('span', { class: 'tag' }, 'Saved for later') : '', r.preparing ? el('span', { class: 'tag blue' }, 'Preparing') : '',
+      el('span', { class: 'm' }, dots(r.applied_at ? 'applied ' + ago(r.applied_at, now) : r.posted_at ? 'posted ' + ago(r.posted_at, now) : '', !r.closed && r.applicants >= 0 ? applicants(r.applicants) : '')))),
+    fit > 0 ? el('div', { class: 'fit ' + fitTone(fit) }, fit, el('small', {}, 'fit')) : ''));
+}
+async function roles(h) {
+  const q = new URLSearchParams(h.split('?')[1] || '');
+  const where = q.get('where') || '', sort = SORTS.some(s => s[0] === q.get('sort')) ? q.get('sort') : 'age', find = (q.get('q') || '').slice(0, 100);
+  const ask = (size, pageNo) => {
+    const u = new URLSearchParams({ size, page: pageNo, sort });
+    if (STAGE[where]) u.set('stage', where);
+    else if (where === 'later') u.set('later', '1');
+    else if (where === 'ended') u.set('closed', 'rejected,expired,withdrawn');
+    else if (CLOSED[where]) u.set('closed', where);
+    if (find) u.set('q', find);
+    return get('roles?' + u);
+  };
+  // Coming back from a role, as many rows as were there; otherwise the first lot.
+  const first = Math.min(Math.max(Math.ceil((rolesShown[h] || 0) / ROLES_AT_ONCE) * ROLES_AT_ONCE, ROLES_AT_ONCE), 990);
+  const d = await ask(first, 1), c = d.counts || {};
+  top('Roles');
+  nav('roles');
+  const go = patch => { for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); } const s = q.toString(); location.hash = s ? 'roles?' + s : 'roles'; };
+  const open = Object.keys(STAGE).reduce((n, s) => n + (c[s] || 0), 0), ended = (c['closed:rejected'] || 0) + (c['closed:expired'] || 0) + (c['closed:withdrawn'] || 0);
+  // A place with nothing in it is left out, unless it is the one chosen.
+  const opt = (value, label, n) => (n || value === where ? el('option', { value, selected: value === where }, `${label} (${n || 0})`) : '');
+  const pick = el('select', { 'aria-label': 'Which roles', on: { change: ev => go({ where: ev.currentTarget.value }) } },
+    el('option', { value: '', selected: !where }, `All open (${open})`), Object.keys(STAGE).map(s => opt(s, STAGE[s], c[s])), opt('later', 'Saved for later', c.later),
+    opt('screened', 'Set aside', c['closed:screened']), opt('no', 'Not interested', c['closed:no']), opt('ended', 'Ended', ended));
+  const order = el('select', { 'aria-label': 'In what order', on: { change: ev => go({ sort: ev.currentTarget.value === 'age' ? '' : ev.currentTarget.value }) } }, SORTS.map(([v, label]) => el('option', { value: v, selected: v === sort }, label)));
+  const box = el('input', { type: 'text', inputmode: 'search', enterkeyhint: 'search', 'aria-label': 'Find a role', placeholder: 'Find by title or employer', value: find });
+  const form = el('form', { class: 'filters', on: { submit: ev => { ev.preventDefault(); box.blur(); go({ q: box.value.trim() }); } } }, box, el('div', { class: 'two' }, pick, order));
+  const list = el('div', { class: 'card list' }), foot = el('p', { class: 'm mid' });
+  let have = 0, busy = false;
+  const put = rows => { list.append(...rows.map(r => roleRow(r, d.now))); have += rows.length; rolesShown[h] = have; };
+  const say = () => { foot.textContent = have >= d.total ? (d.total > 1 ? `All ${d.total} shown` : '') : `${have} of ${d.total} shown. More appear as you scroll.`; };
+  put(d.roles); say();
+  rolesEnd?.disconnect();
+  rolesEnd = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting || busy || have >= d.total || have % ROLES_AT_ONCE) return;
+    busy = true;
+    try { const more = await ask(ROLES_AT_ONCE, have / ROLES_AT_ONCE + 1); if (!foot.isConnected) return; put(more.roles); if (!more.roles.length) d.total = have; say(); } catch (err) { fail(err); } finally { busy = false; }
+  }, { rootMargin: '600px' });
+  page.replaceChildren(form, d.roles.length ? list : el('div', { class: 'empty' }, find ? `No role here matches "${find}".` : where ? 'None here.' : 'No roles yet. Job Hunt finds them as it searches; you can add one under Add.'), foot);
+  rolesEnd.observe(foot);
+}
+
 // The letter as it prints: words between two asterisks in bold, a line that starts with a dash as a bullet.
 function letterView(text) {
   const box = el('div', { class: 'letter' });
@@ -181,7 +244,7 @@ function letterView(text) {
 async function role(id, stay) {
   const d = await get('roles/' + id), r = d.role, now = d.now;
   top(r.title, lastList === 'people' || lastList === 'add' ? 'today' : lastList);
-  nav(lastList === 'replies' ? 'replies' : 'today');
+  nav(lastList === 'replies' ? 'replies' : listOf(lastList) === 'roles' ? 'roles' : 'today');
   const url = safeUrl(r.apply_url || r.url), ready = !!d.letter, later = !r.closed && r.later_until > now;
   const act = (name, body, done) => async ev => {
     const b = ev.currentTarget; b.disabled = true;
@@ -443,10 +506,11 @@ async function show() {
     const m = /^role\/(\d+)$/.exec(h), who = /^person\/(\d+)$/.exec(h);
     const one = m || who, fresh = shown !== h;
     if (one && fresh) places[h] = 0;
-    if (!one) lastList = LISTS[h] ? h : 'today';
+    if (!one) lastList = LISTS[listOf(h)] ? h : 'today';
     if (m) await role(m[1], !fresh);
     else if (who) await person(who[1], !fresh);
     else if (h === 'people') await people();
+    else if (listOf(h) === 'roles') await roles(h);
     else if (h === 'add') add();
     else if (h === 'fill') fill();
     else if (h === 'replies') await replies();

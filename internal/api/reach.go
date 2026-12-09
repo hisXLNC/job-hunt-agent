@@ -81,6 +81,7 @@ func (s *Server) PhonePort() int { return s.Port + 1 }
 // removes, closes or reopens.
 var phoneCalls = []*regexp.Regexp{
 	regexp.MustCompile(`^GET /api/today$`),
+	regexp.MustCompile(`^GET /api/roles$`),
 	regexp.MustCompile(`^GET /api/roles/\d+$`),
 	regexp.MustCompile(`^POST /api/roles/\d+/(applied|no|later|unapply|prepare)$`),
 	regexp.MustCompile(`^POST /api/roles/\d+/(letter|askletter|askcv|undoletter|undocv|change|notes|chase|chasesave|chasesent|chasedrop)$`),

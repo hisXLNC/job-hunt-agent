@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.47
+
+- **Every role is on the phone.** The phone's pages have a Roles tab: all the roles Job Hunt has
+  found, not only today's. Find one by title or employer, pick which ones to see (all open, worth a
+  look, ready to send, applied, in conversation, interview, offer, saved for later, set aside, not
+  interested, ended)
+  and put the newest, the best fit, the fewest applicants or the employer's name first.
+- **It is one list.** Thirty roles come first and more appear as you scroll; the search and the two
+  choices stay at the top. Opening a role and coming back puts you where you were.
+- **Set aside shows every role it counts**, on the computer and the phone. Roles Job Hunt set aside
+  before it had read them were counted in "Set aside" but left out of the list.
+- The phone's six tabs keep their words on one line on a narrow screen.
+- A paired phone can now ask for the list of roles. It still cannot add, change in bulk, tidy or
+  export them.
+
 ## 26.12.46
 
 - **Forms are filled in on an iPhone or iPad through a shortcut, as the old Job Hunt did.** With an

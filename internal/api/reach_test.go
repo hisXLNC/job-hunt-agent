@@ -113,6 +113,15 @@ func TestAPhoneCanOnlyMakeItsOwnFewCalls(t *testing.T) {
 			t.Errorf("a phone may make %s %s", c[0], c[1])
 		}
 	}
+	// The whole list of roles can be looked through; it can't be taken away as a file or changed in bulk.
+	if w := phoneDo(h, "GET", "/api/roles?size=30&page=1&stage=ready&q=tax", key, false); w.Code != 200 || !strings.Contains(w.Body.String(), `"counts"`) {
+		t.Errorf("the list of roles: %d %.120s", w.Code, w.Body)
+	}
+	for _, c := range [][2]string{{"POST", "/api/roles"}, {"POST", "/api/roles/bulk"}, {"POST", "/api/roles/tidy"}, {"GET", "/api/roles.csv"}, {"DELETE", "/api/roles"}} {
+		if phoneMay(c[0], c[1]) {
+			t.Errorf("a phone may make %s %s", c[0], c[1])
+		}
+	}
 	if phoneMay("POST", "/api/roles/1/applied/../../quit") || phoneMay("GET", "/api/roles/1/cv.docx") || !phoneMay("GET", "/api/roles/12/both.pdf") {
 		t.Error("the phone's list matches the wrong things")
 	}
