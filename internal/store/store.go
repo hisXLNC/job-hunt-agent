@@ -605,8 +605,11 @@ type Profile struct {
 	MayApply   string `json:"may_apply"`
 
 	// How letters are written and signed.
-	LetterStyle string `json:"letter_style"` // "standard", "formal", "short", "warm"
-	Signature   string `json:"signature"`    // the person's own closing, a line each; "" for "Sincerely," and the name
+	LetterStyle string `json:"letter_style"` // one of LetterStyles; not set = DefaultLetterStyle
+	// WithFamily: the person moved, or is moving, with their family, and a
+	// letter may say so in those three words. Never assumed.
+	WithFamily bool   `json:"with_family"`
+	Signature  string `json:"signature"` // the person's own closing, a line each; "" for "Sincerely," and the name
 	// Days after applying, with no reply, before Today suggests a follow-up.
 	// 0 = never. Not set = 8.
 	ChaseDays *int `json:"chase_days"`
@@ -674,8 +677,28 @@ func (p Profile) NoteLimit() int {
 	return 300
 }
 
-// LetterStyles are the ways a cover letter can be written; the first is the usual one.
-var LetterStyles = []string{"standard", "formal", "short", "warm"}
+// LetterStyles are the ways a cover letter can be written. The first is what
+// a letter kept without a style was written in, so it stays first.
+var LetterStyles = []string{"standard", "formal", "short", "warm", "brief"}
+
+// DefaultLetterStyle is how a letter is written when the person has not
+// chosen: short and to the point.
+const DefaultLetterStyle = "brief"
+
+// LettersToThePoint moves a person whose letters were in the old usual style
+// to the short one, once. Choosing Standard again afterwards sticks.
+func (s *Store) LettersToThePoint() {
+	var done bool
+	if ok, _ := s.Get("letters_brief", &done); ok {
+		return
+	}
+	var p Profile
+	if ok, _ := s.Get("profile", &p); ok && (p.LetterStyle == "standard" || p.LetterStyle == "") {
+		p.LetterStyle = DefaultLetterStyle
+		s.Set("profile", p)
+	}
+	s.Set("letters_brief", true)
+}
 
 // KnownLetterStyle reports whether s names a letter style.
 func KnownLetterStyle(s string) bool {
@@ -702,7 +725,7 @@ func (s *Store) Profile() Profile {
 		p.MayApply = "ask"
 	}
 	if !KnownLetterStyle(p.LetterStyle) {
-		p.LetterStyle = LetterStyles[0]
+		p.LetterStyle = DefaultLetterStyle
 	}
 	if p.ChaseDays == nil || *p.ChaseDays < 0 {
 		n := defaultChaseDays

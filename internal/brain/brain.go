@@ -59,13 +59,33 @@ func (p Person) Block() string {
 	}
 	line("Strengths", strings.Join(pr.Strengths, "; "))
 	line("What few other applicants have", pr.Rare)
-	line("Lives now in", pr.Home)
+	// Once the arrival date has passed they live where they wanted to work, whatever the profile still says of the old home.
+	moving, _ := pr.Relocating(p.Today)
+	arrived := !moving && pr.ArriveOn != "" && strings.TrimSpace(pr.City) != ""
+	if arrived {
+		line("Lives now in", strings.TrimSpace(pr.City+" "+pr.Country))
+	} else {
+		line("Lives now in", pr.Home)
+	}
 	line("Wants to work in", strings.TrimSpace(pr.City+" "+pr.Country))
 	if moving, days := pr.Relocating(p.Today); moving {
 		line("Relocating", fmt.Sprintf("arrives %s (%d days from today, %s). Not there yet; interviews by video until then.", pr.ArriveOn, days, p.Today.Format("2 January 2006")))
 		if pr.StartEarly {
 			line("Before arriving", "open to starting remotely")
 		}
+	}
+	if arrived {
+		// Worth a line in a letter for a year and a half; after that it is simply where they live.
+		if t, err := time.Parse("2006-01-02", pr.ArriveOn); err == nil && p.Today.Sub(t) < 548*24*time.Hour {
+			from := ""
+			if h := strings.TrimSpace(pr.Home); h != "" && !strings.HasPrefix(strings.ToLower(h), strings.ToLower(strings.TrimSpace(pr.City))) {
+				from = ", from " + h
+			}
+			line("Moved there", "arrived in "+t.Format("January 2006")+from)
+		}
+	}
+	if pr.WithFamily {
+		line("Moved with", "their family, to "+firstNonEmpty(strings.TrimSpace(pr.City), "where they want to work")+`. A letter may say "with my family" and nothing more about them`)
 	}
 	switch pr.WorkStatus {
 	case "citizen":
@@ -633,7 +653,10 @@ What you may do:
 What you must never do: change employers, official titles, dates, degrees or numbers; add a skill, tool, certification or achievement that is not supported; stuff terms where they do not belong; make every bullet sound the same.
 
 Aim for 4 to 10 edits that matter. An edit that only shuffles words is worse than no edit. If the CV already says it well, leave it.
-For anything the posting wants that the person cannot honestly claim, do not write it: list it under left_out with what the application does instead.`,
+For anything the posting wants that the person cannot honestly claim, do not write it: list it under left_out with what the application does instead.
+
+Every line you write must read as the person wrote it:
+` + voice,
 		Prompt:    prompt,
 		Schema:    tailoringShape,
 		Effort:    "high",
@@ -678,7 +701,20 @@ type letterInput struct {
 	To      string // for a follow-up: who it goes to, when known
 }
 
-// How each letter style reads. "standard" is the task as written.
+// The short letter: who they are for this role, what the work was, where they
+// are, glad to talk. It has its own task, since the standard one asks for
+// three times the length, a quoted requirement and bullets.
+const briefLetter = `Your task: write the body of a short cover letter, the kind a busy person reads to the end. 80 to 130 words, in three or four short paragraphs of one to three sentences. Plain sentences only: no bullets, no bold, no headings. Paragraphs are separated by a blank line. No greeting line, no sign-off, no date, address or subject: those are added around it.
+
+1. Who they are for this role, in one or two sentences: the role and the employer by name, and the one fact from the CV that best shows they can do it (where, what they built or ran, its real figure).
+2. If their background is in a different field or industry from this role: say so plainly in a few words, then say what the work was in this role's terms, with one concrete example from the CV. Never apologise for it and never call them an unusual or untypical applicant. If their background is in the same field, give a second concrete fact that answers a requirement of the posting instead.
+3. Only when the person block gives it: one sentence on where they are. If they are relocating, when they arrive and that they can talk by video until then; if it says they have arrived, that they have moved there. Add "with my family" only when the block says they moved with their family, and their right to work in a few words only when it is stated. Nothing else that is personal: never age, marriage, children, schooling or why they moved, even when a fact mentions it.
+4. One plain sentence that they would be glad to talk.
+Anything the posting asks for that the CV does not show is left out, never claimed.
+
+`
+
+// How each of the longer letter styles reads. "standard" is the task as written.
 var letterStyles = map[string]string{
 	"formal": "Formal and reserved, as for a bank, a government body, an insurer or a law firm: 260 to 360 words, measured claims, no contractions, full sentences.",
 	"short":  "Short and direct, as for a startup: 120 to 180 words, two short paragraphs and at most three bullets, plain conversational sentences; contractions are fine.",
@@ -711,7 +747,7 @@ func (b *Brain) Letter(ctx context.Context, p Person, post Posting, r Reading, s
 			"\n\n# What the person now asks for\n" + clip(in.Ask, 600) +
 			"\n\nWrite the letter again with that done and as little else changed as the request allows. Their request changes emphasis, length and wording. It never makes something true: leave out any claim nothing supports."
 	}
-	out, _, err := llm.JSON[ans](ctx, b.LLM, llm.Request{
+	req := llm.Request{
 		Task: "letter",
 		System: house + `
 
@@ -722,15 +758,33 @@ Your task: write the body of a cover letter, in the layout the person chose for 
 3. Only if the posting asks for something the CV doesn't show (a degree, certification or licence): one honest sentence on how their experience covers it and that they are open to earning it. Never claim it.
 4. Closing paragraph: why they would do well in this role at this employer, an invitation to talk, and thanks. If the person is relocating, say in one sentence when they arrive and that they are available by video until then. If their right to work is stated, say it in a few words; if it is not stated, do not mention it.
 No clichés: never "passionate", "team player", "ideal candidate" or "perfect fit".
-Sound like a capable person writing to a peer.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: prompt,
 		Schema: llm.Obj("letter", llm.Str("the letter body")),
 		Effort: "medium",
 		Input:  in,
-	})
-	return strings.TrimSpace(out.Letter), err
+	}
+	if style == "brief" {
+		req.System = house + "\n\n" + briefLetter + voice + "\n\n" + p.Block()
+	}
+	out, _, err := llm.JSON[ans](ctx, b.LLM, req)
+	letter := strings.TrimSpace(out.Letter)
+	if err != nil {
+		return letter, err
+	}
+	// Read it as a recruiter would: if it gives itself away, it is sent back
+	// once, and the second go is kept only when it is plainer.
+	bold := style != "brief"
+	if tells := Tells(letter, bold); len(tells) > 0 {
+		req.Prompt += plainer(letter, tells)
+		if second, _, err := llm.JSON[ans](ctx, b.LLM, req); err == nil {
+			if t := strings.TrimSpace(second.Letter); t != "" && len(Tells(t, bold)) < len(tells) {
+				letter = t
+			}
+		}
+	}
+	return letter, nil
 }
 
 // FollowUp writes the one short e-mail a person sends when an application
@@ -750,7 +804,7 @@ The first sentence names the role, with its reference number if the posting show
 
 Confident, never pushy. Do not apologise for writing, do not ask whether the application was received, do not guilt the reader. End with their full name on its own line. The subject is under 9 words and names the role.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: fmt.Sprintf("They applied %d days ago, on %s.\n%s\n\n%s\n\n# Evidence found for what the posting asks\n%s", days, p.Today.AddDate(0, 0, -days).Format("2 January"), who, post.block(), evidence(r)),
 		Schema: messageShape,
 		Effort: "medium",
@@ -783,7 +837,7 @@ func (b *Brain) Case(ctx context.Context, p Person, post Posting, r Reading, man
 
 Your task: write a short direct note from the person to the manager who is hiring for a role, sent alongside a normal application. It is not a cover letter. 110 to 160 words. First line: the role and that they have applied. Then the two or three things they have done that map most directly onto this manager's problem, as short lines starting with "- ". Then one sentence offering fifteen minutes. If they are relocating, one clause with the arrival date. No flattery about the company.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: "Writing to: " + to + "\n\n" + post.block() + "\n\n# Evidence found\n" + evidence(r),
 		Schema: messageShape,
 		Effort: "medium",
@@ -860,7 +914,7 @@ func (b *Brain) Note(ctx context.Context, p Person, t Target, purpose, channel s
 
 Your task: write a short note from the person to a stranger or acquaintance, which they will read, edit and send themselves. The reader owes them nothing, so the note must be specific, brief, and easy to answer. One clear ask. First names. No "I hope this finds you well", no "I came across your profile", no "pick your brain". Never claim a connection that is not stated. ` + limit + `
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: prompt,
 		Schema: messageShape,
 		Effort: "medium",
@@ -999,7 +1053,7 @@ func (b *Brain) FormAnswers(ctx context.Context, p Person, post *Posting, questi
 Your task: answer the questions on a job application form on the person's behalf, exactly as they would. A question may list its choices in brackets: then the answer must be one of those choices, word for word. Free-text answers are short and factual; "why do you want to work here" style answers are 60 to 90 words and specific to the posting.
 Never guess at legal, immigration, salary, disability, veteran, gender or ethnicity questions: answer them only from a saved answer or stated fact, otherwise leave the answer empty and mark it not sure.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: sb.String(),
 		Schema: formShape,
 		Effort: "low",

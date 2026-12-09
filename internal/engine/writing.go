@@ -215,9 +215,15 @@ func (e *Engine) roleLetter(roleID int64) (office.Letter, store.Role, error) {
 		greeting, sign = "Dear Hiring Committee,", "Sincerely,"
 	case "short":
 		sign = "Best,"
+	case "brief":
+		// To the person the posting names, or to nobody: a letter to "Hiring Team" reads as one of a hundred.
+		greeting, sign = "", "Best,"
 	}
 	// Addressed the way the posting asks: to the person it names, quoting its reference.
 	to, subject := []string{"ATTN: " + r.Company + " Hiring Team", r.Company}, r.Title
+	if doc.Style == "brief" {
+		to = []string{r.Company}
+	}
 	var rd brain.Reading
 	if json.Unmarshal(r.Reading, &rd) == nil {
 		if c := oneLineOf(rd.Contact, 120); c != "" {
@@ -232,7 +238,7 @@ func (e *Engine) roleLetter(roleID int64) (office.Letter, store.Role, error) {
 	}
 	l := office.Letter{
 		Name: p.Name, Contact: contact, Date: e.Now().Format("2 January 2006"),
-		To: to, Subject: "Application for " + subject, Body: greeting + "\n\n" + doc.Text, Sign: sign,
+		To: to, Subject: "Application for " + subject, Body: strings.TrimSpace(greeting + "\n\n" + doc.Text), Sign: sign,
 	}
 	for _, line := range strings.Split(p.Signature, "\n") {
 		if line = strings.TrimSpace(line); line != "" {

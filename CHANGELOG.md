@@ -2,6 +2,29 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.49
+
+- **Cover letters are short and to the point.** A new letter is now 80 to 130 words in a few plain
+  lines: who you are for this role and the fact that shows it, what your work was in the role's own
+  terms when your background is in another field, where you are, and that you would be glad to talk.
+  No bullets, no bold.
+- **No more "Dear Hiring Team".** The short letter opens with the name of the person the posting
+  names, or with no greeting at all, and is addressed to the employer alone.
+- **The longer layouts are still there.** Standard, Formal, Short with bullets and Warm can be chosen
+  under You, What it does by itself, Letters and follow-ups, for one CV, or for any one role on its
+  page. If your letters were on Standard you are moved to the short style once; choosing Standard
+  again sticks. Letters already written stay as they are until you ask for them again.
+- **Writing that reads as a person's.** What is written under your name (letters, follow-ups, notes,
+  the case to a hiring manager, CV edits, answers to a form's questions, replies to mail) now follows a list of what readers have learned to
+  spot as machine-written: stock words such as "leverage" and "spearheaded", "not just X but Y",
+  things grouped in threes, a clause tacked on to say what a fact shows, dashes used as pauses. The
+  list comes from Wikipedia's page "Signs of AI writing" with the stock phrases of job applications
+  added. A letter that still has one is sent back once to be written plainly.
+- **Your move, said plainly.** Once your arrival date has passed, a letter can say you have moved.
+  Under You, Name, place and right to work, a new tick box says you moved with your family; a short
+  letter may then say "with my family" and never more than that (no ages, no children, no reasons).
+  It is off until you tick it.
+
 ## 26.12.48
 
 - **The phone shows what Job Hunt is doing and how far along.** After "Search for new roles now", or

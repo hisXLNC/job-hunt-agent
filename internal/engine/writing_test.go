@@ -19,8 +19,20 @@ import (
 // it returns moves both the engine and the store.
 func prepared(t *testing.T) (*Engine, int64, *time.Time) {
 	t.Helper()
+	return preparedIn(t, "standard")
+}
+
+// preparedIn is a role prepared with letters in the given style ("" for the
+// person's not having chosen).
+func preparedIn(t *testing.T, style string) (*Engine, int64, *time.Time) {
+	t.Helper()
 	e, w := newEngine(t)
 	setUp(t, e)
+	if style != "" {
+		p := e.S.Profile()
+		p.LetterStyle = style
+		e.S.SaveProfile(p)
+	}
 	now := time.Now()
 	e.Now = func() time.Time { return now }
 	e.S.Now = func() time.Time { return now }
@@ -535,5 +547,35 @@ func TestPrepareWorksInWordsTheWorkShows(t *testing.T) {
 		if w.Word == "integrations leadership" {
 			t.Error("still listed as missing")
 		}
+	}
+}
+
+// Unless the person chose otherwise a letter is short and to the point, and
+// goes to the person the posting names or to nobody: never to "Hiring Team".
+func TestALetterIsShortAndToNobodyUnlessToldOtherwise(t *testing.T) {
+	e, id, _ := preparedIn(t, "")
+	var doc LetterDoc
+	e.S.Doc(id, "letter", &doc)
+	if doc.Style != "brief" || doc.Text == "" || len(strings.Fields(doc.Text)) > 130 || strings.Contains(doc.Text, "**") {
+		t.Fatalf("the letter: %+v", doc)
+	}
+	if tells := brain.Tells(doc.Text, false); len(tells) > 0 {
+		t.Errorf("the letter gives itself away: %v", tells)
+	}
+	f, err := e.LetterPDF(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, _ := pdfText(t, f.Data)
+	if strings.Contains(text, "Dear") || strings.Contains(text, "Hiring Team") || !strings.Contains(text, "Acme Corp") || !strings.Contains(text, "Best,") {
+		t.Errorf("the letter as it prints: %.400s", text)
+	}
+	// The longer layout is still there to choose, for this one role.
+	if err := e.RewriteLetter(context.Background(), id, "standard", ""); err != nil {
+		t.Fatal(err)
+	}
+	e.S.Doc(id, "letter", &doc)
+	if doc.Style != "standard" || doc.Prev == nil || doc.Prev.Style != "brief" || !strings.Contains(doc.Text, "**") {
+		t.Fatalf("after choosing the standard layout: %+v", doc)
 	}
 }

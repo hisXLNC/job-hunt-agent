@@ -136,6 +136,7 @@ func New(s *store.Store, dir string) *Engine {
 	e.meter.Shape = e.shapeRequest
 	e.brain = &brain.Brain{LLM: e.meter}
 	s.CloseStaleRuns()
+	s.LettersToThePoint()
 	// What was last done here before this start: whether this computer was
 	// used since it was last in step with another one (see handover.go).
 	e.startWork = int64(s.Count(`SELECT COALESCE(MAX(at), 0) FROM activity`))

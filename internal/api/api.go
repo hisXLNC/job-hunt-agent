@@ -2449,7 +2449,14 @@ func (s *Server) roleDetail(id int64) (any, error) {
 		// A PDF made here shows Western European letters only.
 		out["pdf_gap"] = e.PDFGap(id)
 	}
-	out["letter_styles"] = store.LetterStyles
+	// The usual style leads the choice.
+	styles := []string{store.DefaultLetterStyle}
+	for _, x := range store.LetterStyles {
+		if x != store.DefaultLetterStyle {
+			styles = append(styles, x)
+		}
+	}
+	out["letter_styles"] = styles
 	// The one follow-up to a quiet application.
 	var chase engine.ChaseDoc
 	if ok, _ := st.Doc(id, "chase", &chase); ok {

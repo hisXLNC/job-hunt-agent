@@ -2,7 +2,7 @@ import { html, esc, redraw, tidyPlace, Safe, api, post, del, ago, when, rings, r
 import { toField, outButtons, outForm, canOut, outActions } from '../outbox.js';
 
 const NO = ['No reason', 'Pay too low', 'Too junior', 'Too senior', 'Not my field', 'Wrong place or too far', 'Not this kind of contract', 'Not this employer'];
-const STYLE = { standard: 'Standard', formal: 'Formal', short: 'Short', warm: 'Warm' };
+const STYLE = { brief: 'To the point', standard: 'Standard', formal: 'Formal', short: 'Short, bullets', warm: 'Warm' };
 // The letter while it is being edited, so drawing the page again (a switch flipped, a search finishing) keeps what was typed.
 let draft = null;
 // The letter as the files print it: words between two asterisks in bold, a line that starts with a dash as a bullet.

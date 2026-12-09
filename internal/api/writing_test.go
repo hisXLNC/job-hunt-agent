@@ -54,7 +54,8 @@ func readyRole(t *testing.T, srv *Server) int64 {
 		t.Fatal(err)
 	}
 	p := srv.S.Profile()
-	p.MayPrepare = "ask" // nothing is prepared behind the test's back
+	p.MayPrepare = "ask"       // nothing is prepared behind the test's back
+	p.LetterStyle = "standard" // these tests are about the longer layout and its styles
 	srv.S.SaveProfile(p)
 	id, err := srv.E.AddRole("Northwind", "Finance Manager", "Toronto, ON", "", strings.Repeat("Run the month-end close for the group and manage a team of analysts. ", 8), "manual")
 	if err != nil {
@@ -230,7 +231,7 @@ func TestProfileSettingsForLettersFollowUpsAndGoal(t *testing.T) {
 		w := do(h, call{method: "PUT", path: "/api/profile", marker: true, body: body})
 		return w.Code, w.Body.String()
 	}
-	if p := srv.S.Profile(); p.LetterStyle != "standard" || p.ChaseAfter() != 8 || p.Goal() != 10 {
+	if p := srv.S.Profile(); p.LetterStyle != "brief" || p.ChaseAfter() != 8 || p.Goal() != 10 {
 		t.Fatalf("defaults: %s %d %d", p.LetterStyle, p.ChaseAfter(), p.Goal())
 	}
 	if code, body := put(`{"letter_style":"warm","signature":"Kind regards,\n\n  Sam Rivera, CPA  ","chase_days":0,"weekly_goal":5}`); code != 200 {

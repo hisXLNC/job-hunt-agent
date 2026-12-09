@@ -729,7 +729,7 @@ func standLetter(in letterInput) string {
 	p2 := "Where my CV meets what you ask for:"
 	switch in.Style {
 	case "formal":
-		p1 = fmt.Sprintf("I am writing to apply for the position of %s. The posting asks for someone who has done this work before, and I have.", in.Posting.Title)
+		p1 = fmt.Sprintf("I am applying for the position of %s. The posting asks for someone who has done this work before, and I have.", in.Posting.Title)
 		p2 = "Where my curriculum vitae meets what you ask for:"
 	case "warm":
 		p1 = fmt.Sprintf("I was glad to see %s is hiring a %s. It is the work I have been doing, and the work I want to keep doing.", firstNonEmpty(in.Posting.Company, "your team"), in.Posting.Title)
@@ -748,6 +748,23 @@ func standLetter(in letterInput) string {
 	p3 := "I would welcome a short conversation about what you need from this role in its first six months."
 	if moving, _ := in.Person.Profile.Relocating(in.Person.Today); moving {
 		p3 = fmt.Sprintf("I arrive in %s on %s and am available by video at any time until then.", firstNonEmpty(in.Person.Profile.City, "the city"), in.Person.Profile.ArriveOn)
+	}
+	if in.Style == "brief" {
+		p1 = fmt.Sprintf("I am applying for %s at %s.", in.Posting.Title, firstNonEmpty(in.Posting.Company, "your company"))
+		if len(strong) > 0 {
+			p1 += " The closest thing I have done: " + strings.TrimSuffix(strong[0], ".") + "."
+		}
+		if pr := in.Person.Profile; !strings.Contains(p3, "arrive") && pr.ArriveOn != "" && pr.City != "" {
+			with := ""
+			if pr.WithFamily {
+				with = " with my family"
+			}
+			return p1 + "\n\nI have moved to " + pr.City + with + ".\n\nI would be glad to talk."
+		}
+		if strings.Contains(p3, "arrive") {
+			return p1 + "\n\n" + p3 + "\n\nI would be glad to talk."
+		}
+		return p1 + "\n\nI would be glad to talk."
 	}
 	if in.Style == "short" || strings.Contains(strings.ToLower(in.Ask), "short") {
 		if len(strong) > 0 {

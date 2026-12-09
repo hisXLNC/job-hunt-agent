@@ -85,7 +85,7 @@ func (b *Brain) Offer(ctx context.Context, p Person, post Posting, offer string)
 
 Your task: the person has an offer for the role below. Weigh it up plainly and draft the reply that asks for more without risking the offer. Pay comparisons are your estimate; say so.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: post.block() + "\n\n# The offer, as the person pasted it\n<message>\n" + clip(offer, 12000) + "\n</message>",
 		Schema: offerShape,
 		Effort: "medium",
@@ -111,7 +111,7 @@ func (b *Brain) RejectionReply(ctx context.Context, p Person, post Posting, to, 
 
 Your task: the employer said no to the person's application for the role below. Write a short reply, under 110 words, in the person's voice: thank them, say they would welcome hearing about future roles that fit, and, only if it reads naturally, ask for one line of feedback. Gracious, not pleading.
 
-` + p.Block(),
+` + voice + "\n\n" + p.Block(),
 		Prompt: prompt,
 		Schema: messageShape,
 		Effort: "low",
