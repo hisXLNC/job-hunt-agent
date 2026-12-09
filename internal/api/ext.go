@@ -39,6 +39,21 @@ func (s *Server) roleByURL(raw string) (store.Role, bool) {
 	return r, err == nil
 }
 
+// extMe is what a form asks about the person: their contact details and
+// their history, taken from the CV.
+func (s *Server) extMe() map[string]any {
+	p := s.S.Profile()
+	out := map[string]any{"name": p.Name, "city": p.City, "country": p.Country, "home": p.Home, "pay_floor": p.PayFloor, "pay_unit": p.PayUnit}
+	if cvs, _ := s.S.CVs(); len(cvs) > 0 {
+		var m cv.CV
+		if json.Unmarshal(cvs[0].Model, &m) == nil {
+			out["email"], out["phone"], out["location"], out["links"] = m.Contact.Email, m.Contact.Phone, m.Contact.Location, m.Contact.Links
+			out["work"], out["education"], out["skills"] = extHistory(m)
+		}
+	}
+	return out
+}
+
 type extRole struct {
 	store.Role
 	HasCV     bool   `json:"has_cv"`
@@ -248,16 +263,7 @@ func (s *Server) extRoutes(h func(string, handler)) {
 	})
 	// The contact details a form asks for, taken from the CV.
 	h("GET /api/ext/me", func(w http.ResponseWriter, r *http.Request) (any, error) {
-		p := st.Profile()
-		out := map[string]any{"name": p.Name, "city": p.City, "country": p.Country, "home": p.Home, "pay_floor": p.PayFloor, "pay_unit": p.PayUnit}
-		if cvs, _ := st.CVs(); len(cvs) > 0 {
-			var m cv.CV
-			if json.Unmarshal(cvs[0].Model, &m) == nil {
-				out["email"], out["phone"], out["location"], out["links"] = m.Contact.Email, m.Contact.Phone, m.Contact.Location, m.Contact.Links
-				out["work"], out["education"], out["skills"] = extHistory(m)
-			}
-		}
-		return out, nil
+		return s.extMe(), nil
 	})
 	// An answer the person typed into a form themselves, kept when they say
 	// so in the panel. Never a password, an identity or bank number, a date

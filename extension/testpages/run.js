@@ -182,7 +182,9 @@ async function sendFromPanel(page, fail) {
   if (!(await page.evaluate(() => window.__jobhuntFiller.sent)).some(m => m.kind === 'pressed')) fail('the send was not told to the panel');
 }
 
-(async () => {
+module.exports = { PAGES, ME, ROLE, ANSWERS, FILE };
+
+if (require.main === module) (async () => {
   const only = process.argv[2];
   const browser = await chromium.launch();
   let bad = 0;

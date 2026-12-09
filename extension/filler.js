@@ -560,11 +560,12 @@
     if (covered()) return { fields: [], adders: [], files: 0, url: location.href, covered: true };
     const step = collect();
     // Lists that only hold their choices while open: each still-empty one is opened once and read.
+    // `opts.until`: a time after which no more are opened (the phone's shortcut has seconds to answer in).
     if (opts.lists !== false) {
       let n = 0;
       const skip = new Set(opts.skip || []); // read on an earlier pass
       for (const f of fields) {
-        if (f.kind !== 'drop' || f.filled || f.private || n >= 24 || skip.has(`${f.section}|${f.label}`)) continue;
+        if (f.kind !== 'drop' || f.filled || f.private || n >= 24 || skip.has(`${f.section}|${f.label}`) || (opts.until && Date.now() > opts.until)) continue;
         n++;
         const names = new Set();
         const list = await openDrop(f.el);

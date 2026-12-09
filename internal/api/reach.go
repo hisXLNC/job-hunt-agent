@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ type PhoneDevice struct {
 	Name  string `json:"name"`
 	Hash  string `json:"hash,omitempty"`
 	Fill  string `json:"fill,omitempty"` // the hash of its form filler's key, when it has one (fill.go)
+	Cut   string `json:"cut,omitempty"`  // the hash of the key in its Shortcut's links, when it has them (shortcut.go)
 	Added int64  `json:"added"`
 	Seen  int64  `json:"seen"`
 }
@@ -52,6 +54,8 @@ type phoneState struct {
 	codeAt time.Time
 	misses int
 	offers map[string]fillOffer // form filler scripts waiting to be fetched
+	cuts   map[string]*cutJob   // the Shortcut's answers being written or just written (shortcut.go)
+	looked map[string]cutLook   // the role each phone last opened
 }
 
 const (
@@ -94,6 +98,8 @@ var phoneCalls = []*regexp.Regexp{
 	regexp.MustCompile(`^GET /api/talks/\d+$`),
 	regexp.MustCompile(`^GET /api/companies/\d+/logo$`),
 }
+
+var roleOpened = regexp.MustCompile(`^GET /api/roles/(\d+)$`)
 
 func phoneMay(method, path string) bool {
 	for _, re := range phoneCalls {
@@ -266,12 +272,28 @@ func (s *Server) phoneHandler() http.Handler {
 				return
 			}
 			writeJSON(w, 200, map[string]any{"path": s.fillMake(d, r.Host), "minutes": int(fillOfferFor / time.Minute)})
+		case r.URL.Path == "/api/phone/shortcut" && r.Method == http.MethodPost:
+			// A paired phone asks for the two links its Shortcut is built from.
+			d := s.phoneDevice(r)
+			if d == nil {
+				writeJSON(w, 401, map[string]string{"error": "This phone isn't paired with Job Hunt."})
+				return
+			}
+			if site := r.Header.Get("Sec-Fetch-Site"); r.Header.Get("X-JobHunt") != "1" || site != "" && site != "same-origin" && site != "none" {
+				http.Error(w, "not allowed", http.StatusForbidden)
+				return
+			}
+			read, fill := s.cutMake(d)
+			writeJSON(w, 200, map[string]string{"read": read, "fill": fill})
+		case strings.HasPrefix(r.URL.Path, "/shortcut/"):
+			s.cutCall(w, r)
 		case strings.HasPrefix(r.URL.Path, "/api/fill/"):
 			s.fillCall(w, r)
 		case strings.HasPrefix(r.URL.Path, "/fill/") && r.Method == http.MethodGet:
 			s.fillFetch(w, r)
 		case strings.HasPrefix(r.URL.Path, "/api/"):
-			if s.phoneDevice(r) == nil {
+			d := s.phoneDevice(r)
+			if d == nil {
 				writeJSON(w, 401, map[string]string{"error": "This phone isn't paired with Job Hunt."})
 				return
 			}
@@ -288,6 +310,16 @@ func (s *Server) phoneHandler() http.Handler {
 			if !phoneMay(r.Method, r.URL.Path) {
 				writeJSON(w, 403, map[string]string{"error": "That can only be done on your computer."})
 				return
+			}
+			// The role a phone opens is the one a form filled in soon after is taken to be for.
+			if m := roleOpened.FindStringSubmatch(r.Method + " " + r.URL.Path); m != nil {
+				id, _ := strconv.ParseInt(m[1], 10, 64)
+				s.phone.mu.Lock()
+				if s.phone.looked == nil {
+					s.phone.looked = map[string]cutLook{}
+				}
+				s.phone.looked[d.ID] = cutLook{role: id, at: time.Now()}
+				s.phone.mu.Unlock()
 			}
 			s.mux.ServeHTTP(w, r)
 		case r.Method == http.MethodGet:
@@ -359,7 +391,7 @@ func (s *Server) reachRoutes(h func(string, handler)) {
 		p := s.phoneAccess()
 		devices := []PhoneDevice{}
 		for _, d := range p.Devices {
-			d.Hash, d.Fill = "", ""
+			d.Hash, d.Fill, d.Cut = "", "", ""
 			devices = append(devices, d)
 		}
 		s.phone.mu.Lock()

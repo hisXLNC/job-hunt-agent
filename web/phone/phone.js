@@ -324,47 +324,81 @@ function add() {
     }, 'btn p'),
     el('p', { class: 'm' }, 'A role you said no to stays closed. Some sites can only be read on your computer, with the side panel.')),
     el('a', { class: 'card col', href: '#fill' }, el('h2', {}, 'Fill in forms on this phone'),
-      el('p', { class: 's' }, 'Being tried: an add-on for Safari on an iPhone or iPad, or for Firefox on Android. The first step is a test that it can reach your computer.')));
+      el('p', { class: 's' }, 'On an iPhone or iPad a shortcut fills in application forms in Safari, the way the side panel does on your computer. You make it once.')));
 }
 
-// The form filler for a phone: a script for a userscript add-on. This page gives the steps for this
-// phone and makes the link the add-on installs it from. So far the script only tests the way to the computer.
+// Filling in forms on a phone. On an iPhone or iPad a Shortcut does it, run from Safari's Share
+// button: this page makes its two links and gives the steps to build it (internal/api/shortcut.go).
+// On Android a userscript add-on is being tried; so far its script only tests the way to the computer.
 function fill() {
   top('Fill in forms', 'add');
   nav('add');
   const ua = navigator.userAgent;
   const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const steps = (...list) => el('ol', { class: 'steps s' }, list.map(x => el('li', {}, x)));
+  const b = t => el('b', {}, t);
+  const said = (...kids) => el('span', {}, ...kids);
+
+  // The Shortcut.
+  const links = el('div', { class: 'col' });
+  const link = (label, url) => el('div', { class: 'col' }, el('div', { class: 't' }, label),
+    el('textarea', { rows: 3, readonly: true, 'aria-label': label }, url),
+    el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(url) } }, 'Copy it')));
+  const makeTwo = doing('Make my two links', async () => {
+    const r = await post('phone/shortcut');
+    links.replaceChildren(link('First link: reads the form', location.origin + r.read), link('Second link: brings the answers', location.origin + r.fill),
+      el('p', { class: 'm' }, 'These two links are this phone\'s key to your details and answers: keep them in the shortcut and don\'t pass them on. They are shown this once. Making them again ends these, and the shortcut then needs the new ones.'),
+      el('p', { class: 'm' }, `They work wherever this page does at ${location.host}. If that is your home Wi-Fi's address and you also apply away from home, open Job Hunt at its Tailscale address and make them there instead: that address works at home too, with Tailscale on.`));
+  }, 'btn p');
+  const cut = [
+    el('div', { class: 'card col' },
+      el('p', { class: 's' }, 'On your computer the side panel fills in application forms. On an iPhone or iPad a shortcut does it: with the form open in Safari you tap Share, then Fill with Job Hunt.'),
+      el('p', { class: 's' }, 'It types in your details and Job Hunt\'s answers, attaches your CV and letter where the form takes them, and stops. You read it and press Submit yourself.'),
+      el('p', { class: 's' }, 'It works in Safari only: Apple lets a shortcut touch a page in no other browser. Your usual browser stays as it is for everything else.')),
+    el('div', { class: 'card col' }, el('h2', {}, 'Make the shortcut, once'),
+      steps(
+        said('In the Settings app find ', b('Shortcuts'), ' (under ', b('Apps'), ' on a newer iPhone or iPad), then ', b('Advanced'), ', and turn on ', b('Allow Running Scripts'), '.'),
+        said('Press ', b('Make my two links'), ' below.'),
+        said('In the ', b('Shortcuts'), ' app press ', b('+'), ' and name the shortcut ', b('Fill with Job Hunt'), '. Press the ', b('ⓘ'), ', turn on ', b('Show in Share Sheet'), ', and under what it receives leave only ', b('Safari web pages'), ' ticked.'),
+        said('Add the action ', b('Get Contents of URL'), ' and paste the first link as its address.'),
+        said('Add the action ', b('Run JavaScript on Web Page'), '. Its page is the ', b('Shortcut Input'), '. Delete the sample script in its box, then tap the box and choose the variable ', b('Contents of URL'), ', so that is the whole script.'),
+        said('Add ', b('Get Contents of URL'), ' again and paste the second link. Tap the arrow beside the address to show more, and set ', b('Method'), ' to ', b('POST'), '. Under ', b('Request Body'), ' (leave it on JSON) tap ', b('Add new field'), ', choose ', b('Text'), ', type ', b('form'), ' as the key, and for the value choose the variable ', b('JavaScript Result'), '.'),
+        said('Add ', b('Run JavaScript on Web Page'), ' again. Its page is the ', b('Shortcut Input'), ' once more. Delete the sample script and choose the variable ', b('Contents of URL'), ': the one from the step just above it.')),
+      makeTwo, links),
+    el('div', { class: 'card col' }, el('h2', {}, 'Each time you apply'),
+      steps(
+        said('Open the role here in Job Hunt first, so Job Hunt knows which role the form is for. Then open its posting in Safari and go on to the application form.'),
+        said('On the form tap Safari\'s ', b('Share'), ' button, then ', b('Fill with Job Hunt'), '. The first time on a site, Safari asks whether the shortcut may run there: allow it.'),
+        said('A box at the foot of the page says what was filled in, what needs a check and what is left for you. Long questions can take a minute.'),
+        said('Read every answer, then press the form\'s own Submit. On a form with several steps, run the shortcut again on each step.'))),
+    el('div', { class: 'card col' }, el('h2', {}, 'If it doesn\'t work'),
+      el('p', { class: 's' }, b('Invalid JavaScript: the script must call completion. '), 'A Run JavaScript box has lost its variable, which then shows in red (it happens when the action above it is replaced). Delete it and choose Contents of URL again.'),
+      el('p', { class: 's' }, b('Nothing happens, or there is no page to work on. '), 'Run it from Safari\'s Share button on the form itself, not with the play button in Shortcuts, and not from another browser.'),
+      el('p', { class: 's' }, b('It can\'t connect. '), 'The phone reaches Job Hunt the same way this page does: on the same Wi-Fi as your computer, or with Tailscale switched on. Job Hunt has to be running on the computer.'),
+      el('p', { class: 's' }, b('Anything else. '), 'The box on the page says what went wrong in words. If the form is long and the shortcut gives up waiting, run it again: Job Hunt carries on writing the answers and hands them over. On your computer, Settings, Debugging shows how far each run got.')),
+  ];
+
+  // The add-on, on Android.
   const out = el('div', { class: 'col' });
   const make = doing('Make my link', async () => {
     const r = await post('phone/fill');
-    const link = location.origin + r.path;
-    const box = el('textarea', { rows: 3, readonly: true, 'aria-label': 'The link to the form filler' }, link);
+    const url = location.origin + r.path;
+    const box = el('textarea', { rows: 3, readonly: true, 'aria-label': 'The link to the form filler' }, url);
     out.replaceChildren(box,
-      el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(link) } }, 'Copy the link'), el('a', { class: 'btn', href: r.path }, 'Open it here')),
+      el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(url) } }, 'Copy the link'), el('a', { class: 'btn', href: r.path }, 'Open it here')),
       el('p', { class: 'm' }, `The link works for ${r.minutes} minutes and is for this phone only: don't pass it on. Making another ends the one before.`));
   }, 'btn p');
-  const iphone = el('div', { class: 'card col' }, el('h2', {}, 'On an iPhone or iPad'),
-    el('p', { class: 's' }, 'Apple lets only Safari take add-ons, so applications are filled in from Safari. Your usual browser stays as it is for everything else.'),
-    steps(
-      el('span', {}, 'Get the app called ', el('a', { href: 'https://apps.apple.com/app/userscripts/id1463298887', rel: 'noopener noreferrer' }, 'Userscripts'), ' from the App Store, and open it once.'),
-      'In the phone\'s Settings, find Safari, then Extensions, then Userscripts. Switch it on, and under it choose Allow for All Websites.',
-      'Press Make my link below, copy the link, and open it in Safari. In Safari already? Press Open it here.',
-      'In Safari, tap the button at the left end of the address bar, then Userscripts. It offers to install Job Hunt: tap Install.',
-      'Still in Safari, open https://example.com. A box at the foot of that page says whether the form filler reached your computer.'));
-  const droid = el('div', { class: 'card col' }, el('h2', {}, 'On an Android phone'),
-    el('p', { class: 's' }, 'Firefox takes add-ons on Android, so applications are filled in from Firefox.'),
-    steps(
-      'Install Firefox from the Play Store.',
-      'In Firefox, open the menu, then Extensions, find Tampermonkey and add it.',
-      'Press Make my link below, copy the link, and open it in Firefox. In Firefox already? Press Open it here. Tampermonkey shows the script: press Install.',
-      'In Firefox, open https://example.com. A box at the foot of that page says whether the form filler reached your computer. If Tampermonkey asks whether the script may reach your computer\'s address, allow it.'));
-  page.replaceChildren(
-    el('div', { class: 'card col' },
-      el('p', { class: 's' }, 'On your computer the side panel fills in application forms. A phone\'s browser can\'t take the side panel, so here a small add-on is to do the same job.'),
-      el('p', { class: 's' }, 'This first version is a test. It only shows whether the add-on can reach Job Hunt on your computer from a job site\'s page, and it fills nothing in. Whether that works decides how the rest is built.')),
-    ...(apple ? [iphone] : android ? [droid] : [iphone, droid]),
-    el('div', { class: 'card col' }, make, out));
+  const droid = [
+    el('div', { class: 'card col' }, el('h2', {}, 'On an Android phone'),
+      el('p', { class: 's' }, 'Android has no shortcuts of this kind, so an add-on for Firefox is being tried there instead. This first version is a test: it only shows whether the add-on can reach Job Hunt on your computer from a job site\'s page, and it fills nothing in.'),
+      steps(
+        'Install Firefox from the Play Store.',
+        'In Firefox, open the menu, then Extensions, find Tampermonkey and add it.',
+        'Press Make my link below, copy the link, and open it in Firefox. In Firefox already? Press Open it here. Tampermonkey shows the script: press Install.',
+        'In Firefox, open https://example.com. A box at the foot of that page says whether the form filler reached your computer. If Tampermonkey asks whether the script may reach your computer\'s address, allow it.'),
+      make, out),
+  ];
+  page.replaceChildren(...(apple ? cut : android ? droid : [...cut, ...droid]));
 }
 
 async function replies() {

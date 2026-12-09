@@ -71,10 +71,17 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   turns it on. A phone is paired by a one-time code shown on this computer and can make only the
   calls in `phoneCalls`: looking, a few role actions, the finished PDFs. Never settings, keys,
   connections, saved copies or the assistant. Keep `internal/api/reach_test.go` passing.
-  A paired phone can also be given a form filler: a script for a userscript add-on (`internal/api/fill.go`).
-  It has a key of its own (only the hash is stored), can make only the calls in `fillCalls`, which so far
-  say nothing about the person, and no answer to it carries a header that lets a page's own script read it.
-  Keep `internal/api/fill_test.go` passing.
+  A paired phone can also be given a form filler. On an iPhone or iPad it is two links for a Shortcut the
+  person builds and runs from Safari's Share button on the form in front of them (`internal/api/shortcut.go`).
+  The links carry a key of their own (only the hash is stored) and answer with scripts: the first reads the
+  form and holds nothing about the person; the second holds what that one form asks for (their details,
+  Job Hunt's answers, the CV and letter of the role it is for) and types it in. The Shortcut does all the
+  fetching: the scripts call nowhere and hold no key and no address of Job Hunt's, and nothing presses Submit.
+  A letter or CV goes only into the form of the role it was written for.
+  On Android a userscript add-on is being tried (`internal/api/fill.go`): a key of its own again, only the
+  calls in `fillCalls`, which so far say nothing about the person.
+  No answer to either carries a header that lets a page's own script read it.
+  Keep `internal/api/shortcut_test.go` and `internal/api/fill_test.go` passing, and `node extension/testpages/phone.js`.
 - The person's own calendar is read-only through its private address, which is never sent back to
   the pages and never given to Claude; its entries are not on the assistant's list.
 

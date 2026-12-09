@@ -2,6 +2,40 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.46
+
+- **Forms are filled in on an iPhone or iPad through a shortcut, as the old Job Hunt did.** With an
+  application form open in Safari you tap Share, then Fill with Job Hunt. It types in your details and
+  Job Hunt's answers to the form's questions, adds each job and school where the form wants them again,
+  attaches your CV and letter, and stops. A box at the foot of the page says what was filled, what
+  needs a check and what is left for you. You read it and press Submit yourself.
+- **You make the shortcut once.** On the phone, Add, then "Fill in forms on this phone", gives the steps
+  and makes the shortcut's two links. It is four actions: fetch the first link, run it on the page,
+  send what it read to the second link, run what comes back. Safari only: Apple lets a shortcut touch a
+  page in no other browser. Make the links with Job Hunt open at the address you will apply from (the
+  Tailscale one works at home and away). No extra app is needed, so the Userscripts steps for an iPhone
+  or iPad in the last version are gone; you can remove that app if you installed it.
+- **The page itself never calls your computer.** The old shortcut put a script in the page that called
+  Job Hunt, which needed a secure web address for the computer. Now the shortcut does the fetching and
+  the page calls nowhere, so it is built to work at the same address the phone's pages use: your home
+  Wi-Fi, or Tailscale switched on.
+- **What a phone can now fetch.** Until now a paired phone could look and do a few things to a role.
+  The shortcut's two links are a second key for that phone, and with them it is given, for the one form
+  it is run on: your contact details, your work history and pay floor where the form asks for them,
+  Job Hunt's answers, and the CV and letter of that role. The links are shown once, kept only in the
+  shortcut, and end when you make new ones, remove the phone or turn phone access off.
+- **A letter never goes into another employer's form.** The form is taken to be for a role when its
+  address is that role's posting or application, or when you opened the role on the phone in the last
+  45 minutes and the page's title or address holds the employer's whole name. Otherwise only your own
+  details go in, and the box says so.
+- **Lists that only show their choices when opened** are read while there is time (Safari gives a
+  script a few seconds); the rest are read while filling, and the box then asks you to run the
+  shortcut once more for them.
+- Not tried on a real iPhone or iPad from here: it is checked in a browser against the same practice
+  forms as the side panel. The steps follow Apple's guide to these two actions. Settings, Debugging on
+  the computer shows how far each run of the shortcut got.
+- On Android nothing changes: the add-on test from the last version is still there.
+
 ## 26.12.45
 
 - **A first step towards filling in forms on a phone.** A phone's browser can't take the side panel, so

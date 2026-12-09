@@ -12,10 +12,11 @@ import (
 	"time"
 )
 
-// The form filler on a phone. A phone's browser can't take the side panel,
-// so a paired phone can ask for a small script that a userscript add-on
-// runs beside application forms (Userscripts in Safari on an iPhone or
-// iPad; Tampermonkey or Violentmonkey in Firefox on Android).
+// The form filler on an Android phone, being tried. A phone's browser can't
+// take the side panel, so a paired phone can ask for a small script that a
+// userscript add-on runs beside application forms (Tampermonkey or
+// Violentmonkey in Firefox on Android). An iPhone or iPad fills forms
+// through a Shortcut instead: shortcut.go.
 //
 // The script proves itself with a key of its own, made when the phone asks
 // for the script; only the key's hash is kept, on that phone's entry, so
