@@ -44,7 +44,37 @@ async function call(method, path, body) {
   if (!r.ok) throw new Error(d.error || 'That didn\'t work. Try again.');
   return d;
 }
-const get = p => call('GET', p), post = (p, b) => call('POST', p, b || {}), put = (p, b) => call('PUT', p, b || {});
+const get = p => call('GET', p), put = (p, b) => call('PUT', p, b || {});
+// Much of what a button asks for takes Job Hunt a while, so after each one the strip above the tabs looks again.
+const post = async (p, b) => { const d = await call('POST', p, b || {}); setTimeout(watch, 400); return d; };
+
+// The strip above the tabs: what Job Hunt is doing now and how far along. It asks every two seconds
+// while something runs and not at all otherwise; opening a page or pressing a button makes it look again.
+let workTimer = 0, working = new Map();
+async function watch() {
+  clearTimeout(workTimer);
+  if (!me || document.hidden) return;
+  let jobs;
+  try { jobs = (await get('phone/doing')).jobs || []; } catch { return; }
+  const strip = document.getElementById('work'), before = working;
+  working = new Map(jobs.map(j => [j.name, j.doing]));
+  const done = [...before].filter(([name]) => !working.has(name)).map(([, doing]) => doing);
+  const j = jobs[0];
+  if (j) {
+    const pc = Math.min(Math.max(j.percent | 0, 0), 100), more = jobs.length - 1;
+    strip.replaceChildren(el('div', { class: 'row' }, el('b', {}, j.doing), el('span', { class: 'step' }, dots(j.step, more ? `and ${more} more` : '')), el('span', { class: 'n' }, pc + '%')),
+      el('progress', { max: 100, value: pc, 'aria-label': j.doing }));
+  }
+  strip.hidden = !j;
+  document.body.classList.toggle('working', !!j);
+  if (done.length) {
+    toast('Finished: ' + done.join(', ').replace(/^./, c => c.toLowerCase()));
+    // What it found or wrote is on the list now, unless the person is in the middle of typing.
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) show();
+  }
+  if (jobs.length) workTimer = setTimeout(watch, 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watch(); });
 // A phone reaches Job Hunt by a plain address, where a browser gives a page no clipboard of the
 // newer kind: the older way, through a box that is there only for the moment, still works.
 function copyText(t) {
@@ -165,7 +195,7 @@ async function today() {
     el('span', {}, n.value === '1' && n.label === 'People who know you' ? 'person who knows you' : n.label.toLowerCase()))));
   page.replaceChildren(numbers,
     ...(lists.length ? lists : [el('div', { class: 'empty' }, 'Your list is clear.')]),
-    el('div', { class: 'col gap' }, doing('Search for new roles now', async b => { b.textContent = 'Starting…'; await post('search'); toast('Searching. New roles show up here in a few minutes.'); }),
+    el('div', { class: 'col gap' }, doing('Search for new roles now', async b => { b.textContent = 'Starting…'; await post('search'); toast('Searching. How far along it is shows above the tabs.'); }),
       unwritten > 1 ? doing(`Write all ${unwritten} follow-ups`, async b => { b.textContent = 'Starting…'; const r = await post('roles/chaseall'); toast(r.writing ? `Writing ${r.writing}. Load again in a minute.` : 'Every follow-up is written already.'); }) : ''));
 }
 
@@ -522,7 +552,7 @@ async function show() {
     if (e.pair) return unpaired(false);
     if (!page.children.length) { top('Job Hunt'); page.replaceChildren(el('div', { class: 'empty' }, 'Can\'t reach Job Hunt. Your computer has to be on, with Job Hunt running, and this phone on the same Wi-Fi (or Tailscale on both).')); }
     else fail(e);
-  } finally { againButton.classList.remove('busy'); }
+  } finally { againButton.classList.remove('busy'); watch(); }
 }
 addEventListener('hashchange', show);
 // Coming back to the page draws it again, unless something typed isn't saved.

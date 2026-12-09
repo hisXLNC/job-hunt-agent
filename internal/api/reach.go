@@ -16,6 +16,7 @@ import (
 
 	"rsc.io/qr"
 
+	"jobhunt/internal/engine"
 	"jobhunt/internal/trace"
 )
 
@@ -261,6 +262,17 @@ func (s *Server) phoneHandler() http.Handler {
 				return
 			}
 			writeJSON(w, 200, map[string]any{"name": d.Name, "version": Version, "now": s.E.Now().Unix()})
+		case r.URL.Path == "/api/phone/doing" && r.Method == http.MethodGet:
+			// What Job Hunt is in the middle of, and how far along: a search, preparing a role.
+			if s.phoneDevice(r) == nil {
+				writeJSON(w, 401, map[string]string{"error": "This phone isn't paired with Job Hunt."})
+				return
+			}
+			jobs := s.E.Jobs()
+			if jobs == nil {
+				jobs = []engine.JobView{}
+			}
+			writeJSON(w, 200, map[string]any{"jobs": jobs})
 		case r.URL.Path == "/api/phone/fill" && r.Method == http.MethodPost:
 			// A paired phone asks for its form filler: a new script, and the link to fetch it by.
 			d := s.phoneDevice(r)

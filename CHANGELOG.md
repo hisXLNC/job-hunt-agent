@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.48
+
+- **The phone shows what Job Hunt is doing and how far along.** After "Search for new roles now", or
+  anything else that takes a while (preparing a role, writing follow-ups), a line just above the tabs
+  names what is running and the step it is on, with a bar and a percentage. It stays there on every
+  page until the work is done, then says it finished and brings the list up to date.
+- It looks only while something is running, and again when you open a page or press a button.
+
 ## 26.12.47
 
 - **Every role is on the phone.** The phone's pages have a Roles tab: all the roles Job Hunt has

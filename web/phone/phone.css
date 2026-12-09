@@ -2,7 +2,7 @@
    name from tokens.css, and the typeface is the one that travels with the program. Light or dark follows
    the phone. Reading text and anything typed in is 16px, so the phone never zooms a field; anything
    pressed is at least a thumb high. */
-:root{--bar:calc(var(--h-touch) + var(--sp-3));--tabs:calc(var(--h-touch) + var(--sp-4));
+:root{--work:var(--h-touch);--bar:calc(var(--h-touch) + var(--sp-3));--tabs:calc(var(--h-touch) + var(--sp-4));
   /* The page is one column. On a wide screen (a phone unfolded, a tablet) what runs along the top and the
      bottom keeps to that column too, so the name stands over the cards and the tabs under them. */
   --page:640px;--beside:max(0px, calc((100% - var(--page)) / 2))}
@@ -109,5 +109,16 @@ textarea:focus,input:focus{outline:0;border-color:var(--accent);box-shadow:var(-
 .letter b{font-weight:650}
 
 .empty{text-align:center;color:var(--muted);padding:var(--sp-7) var(--sp-6)}
+/* What Job Hunt is doing now and how far along, just above the tabs on every page. */
+#work{position:fixed;left:0;right:0;bottom:calc(var(--tabs) + env(safe-area-inset-bottom));z-index:4;height:var(--work);display:flex;flex-direction:column;justify-content:center;gap:var(--sp-2);
+  background:var(--surface);border-top:1px solid var(--line2);padding:0 calc(var(--beside) + var(--sp-5))}
+#work[hidden]{display:none}
+#work .row{gap:var(--sp-3);font-size:var(--t-s)}
+#work b{font-weight:600;white-space:nowrap}
+#work .step{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#work .n{color:var(--ink2);font-variant-numeric:tabular-nums}
+#work progress{display:block;width:100%;height:var(--sp-2);accent-color:var(--accent)}
+body.working main{padding-bottom:calc(var(--sp-7) + var(--work))}
+body.working #toast{bottom:calc(var(--tabs) + var(--sp-5) + var(--work) + env(safe-area-inset-bottom))}
 #toast{position:fixed;left:var(--sp-5);right:var(--sp-5);bottom:calc(var(--tabs) + var(--sp-5) + env(safe-area-inset-bottom));z-index:9;max-width:600px;margin:0 auto;
   background:var(--ink);color:var(--on-ink);border-radius:var(--r-l);box-shadow:var(--sh-2);padding:var(--sp-4) var(--sp-5);font-size:var(--t-m);font-weight:500;text-align:center}

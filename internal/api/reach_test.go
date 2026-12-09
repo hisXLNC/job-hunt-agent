@@ -87,6 +87,13 @@ func TestThePhonesDoorIsShutUntilOpenedAndPaired(t *testing.T) {
 	if w := phoneDo(h, "GET", "/api/phone/me", key, false); w.Code != 200 {
 		t.Fatalf("me: %d", w.Code)
 	}
+	// What Job Hunt is doing now, for the strip above the phone's tabs: a paired phone only.
+	if w := phoneDo(h, "GET", "/api/phone/doing", key, false); w.Code != 200 || !strings.Contains(w.Body.String(), `"jobs":[`) {
+		t.Fatalf("doing: %d %s", w.Code, w.Body)
+	}
+	if w := phoneDo(h, "GET", "/api/phone/doing", "", false); w.Code != 401 {
+		t.Fatalf("a phone that isn't paired was told what Job Hunt is doing: %d", w.Code)
+	}
 }
 
 func TestAPhoneCanOnlyMakeItsOwnFewCalls(t *testing.T) {
