@@ -13,6 +13,21 @@ const BEST = 10, TOP = 5;
 const SECTION = { talk: 'They are waiting', mail: 'They are waiting', apply: 'Ready to send', decide: 'Worth preparing' };
 const sectionOf = c => SECTION[c.kind] || 'People and follow-ups';
 const roleRow = c => c.kind === 'apply' || c.kind === 'decide';
+// What a ticked row is remembered by. A reply or an interview is opened one at a time, so those have no tick.
+const NOTE = { send: 'note_id', nudge: 'note_id', meet: 'person_id', chase: 'role_id', silent: 'role_id' };
+const keyOf = c => (roleRow(c) ? String(c.role_id) : NOTE[c.kind] ? `${c.kind}:${c[NOTE[c.kind]]}` : '');
+const ticked = c => { const k = keyOf(c); return !!k && picked.has(k); };
+// Everything the bar can do to ticked rows: which rows it is for, the call for one row, and the call that takes it back.
+const DO = {
+  prepare: { on: c => c.kind === 'decide' && !c.busy, go: c => post(`roles/${c.role_id}/prepare`) },
+  write: { on: c => (c.kind === 'chase' && !c.body) || c.kind === 'nudge' || c.kind === 'meet',
+    go: c => (c.kind === 'chase' ? post(`roles/${c.role_id}/chase`) : post(`people/${c.person_id}/note`, c.kind === 'nudge' ? { purpose: 'nudge' } : {})) },
+  sent: { on: c => c.kind === 'send' || (c.kind === 'chase' && !!c.body), go: c => (c.kind === 'send' ? post(`notes/${c.note_id}/sent`) : post(`roles/${c.role_id}/chasesent`)) },
+  applied: { on: roleRow, go: c => post(`roles/${c.role_id}/applied`), back: c => post(`roles/${c.role_id}/unapply`) },
+  close: { on: c => c.kind === 'silent', go: c => post(`roles/${c.role_id}/close`, { stage: 'expired', why: 'No reply after four weeks' }), back: c => post(`roles/${c.role_id}/reopen`) },
+  drop: { on: c => c.kind === 'chase' || c.kind === 'nudge', go: c => (c.kind === 'chase' ? post(`roles/${c.role_id}/chasedrop`) : post(`notes/${c.note_id}/quiet`)) },
+  no: { on: roleRow, go: c => post(`roles/${c.role_id}/no`), back: c => post(`roles/${c.role_id}/reopen`) },
+};
 const short = t => ago(t).replace(/ ago$/, '');
 const employerLink = c => employer(c.company, c.company_id);
 // Which columns the window has room for. The list keeps its shape; the less important columns step aside.
@@ -72,12 +87,12 @@ function row(c, f) {
   const go = c.role_id ? `#/roles/${c.role_id}` : c.mail_id ? `#/replies/${c.mail_id}` : c.talk_id ? `#/interviews/${c.talk_id}` : c.person_id ? `#/people/${c.person_id}` : '';
   const age = Date.now() / 1000 - c.at;
   const line2 = isRole ? html`${employerLink(c)}${tidyPlace(c.place) ? html` <span class="m" title="${c.place}">· ${tidyPlace(c.place)}</span>` : ''}` : c.kind === 'talk' ? html`${c.sub} <span class="m">· ${when(c.at)}</span>` : c.kind === 'chase' || c.kind === 'silent' ? html`${employerLink(c)} <span class="m">· ${c.sub}</span>` : c.company_id ? html`${employerLink(c)}${own(c) ? html` <span class="m">· ${own(c)}</span>` : ''}` : html`${c.sub}`;
-  const tick = html`<td class="pick">${isRole ? html`<input type="checkbox" data-on="change" data-act="pick" data-id="${c.role_id}" ${picked.has(String(c.role_id)) ? 'checked' : ''} aria-label="Tick ${c.title}">` : ''}</td>`;
+  const tick = html`<td class="pick">${keyOf(c) ? html`<input type="checkbox" data-on="change" data-act="pick" data-id="${keyOf(c)}" ${ticked(c) ? 'checked' : ''} aria-label="Tick ${c.title}">` : ''}</td>`;
   const first = html`<td><span class="chip ${c.fresh && c.kind === 'apply' ? 'hot' : cls}" title="${c.fresh && c.kind === 'apply' ? 'Still early: few people have applied.' : ''}">${label}</span></td>`;
   const who = html`<div class="row g4">${tile(c.company || c.title, true, c.company_id)}<div class="two"><a class="t" href="${go}" title="${c.title}${c.why ? '\n\n' + c.why : ''}">${c.title}</a><span class="xs ink2">${line2}</span></div></div>`;
   const last = html`<td class="do"><div class="row g1" style="justify-content:flex-end">${mainButton(c)}${more(c)}</div></td>`;
   const tail = f.seen + f.tags;
-  if (!isRole) return html`<tr>${tick}${f.todo ? first : ''}<td class="rc" colspan="${2 + f.where + f.type + f.pay}">${who}</td><td title="${c.kind === 'mail' ? exact(c.at) : ''}">${c.kind === 'mail' ? short(c.at) : ''}</td>${tail ? html`<td colspan="${tail}" class="xs m why" title="${c.why || ''}">${f.tags ? c.why || '' : ''}</td>` : ''}${last}</tr>`;
+  if (!isRole) return html`<tr class="${ticked(c) ? 'sel' : ''}">${tick}${f.todo ? first : ''}<td class="rc" colspan="${2 + f.where + f.type + f.pay}">${who}</td><td title="${c.kind === 'mail' ? exact(c.at) : ''}">${c.kind === 'mail' ? short(c.at) : ''}</td>${tail ? html`<td colspan="${tail}" class="xs m why" title="${c.why || ''}">${f.tags ? c.why || '' : ''}</td>` : ''}${last}</tr>`;
   return html`<tr class="${picked.has(String(c.role_id)) ? 'sel' : ''}">${tick}${f.todo ? first : ''}<td class="rc">${who}</td>
     ${f.where ? html`<td>${WHERE[c.workplace] || ''}</td>` : ''}${f.type ? html`<td>${c.job_type || ''}</td>` : ''}${f.pay ? html`<td title="${c.pay || ''}">${shortPay(c.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td>` : ''}
     <td>${c.fit >= 0 ? fitPair(c.fit, c.kind === 'apply' ? c.tailored : -1, c.reach) : ''}</td>
@@ -110,7 +125,10 @@ function list(d, route) {
   const top5 = rows.filter(c => roleRow(c) && !c.busy && !picked.has(String(c.role_id))).slice(0, TOP);
   const th = (key, label, tip, w, lead) => html`<th style="${w ? `width:${w}px` : ''}">${lead || ''}<a class="${q.sort === key ? 'on' : ''}" href="${with_(route, { sort: key, dir: q.sort === key && q.dir !== 'up' ? 'up' : ''})}" title="${tip}">${label}${q.sort === key ? (q.dir === 'up' ? ' ▲' : ' ▼') : ''}</a></th>`;
   const sel = (name, label, opts) => html`<select name="${name}" aria-label="${label}" data-on="change" data-act="filter" class="mini f"><option value="">${label}</option>${opts.map(([v, t]) => html`<option value="${v}" ${q[name] == v ? 'selected' : ''}>${t}</option>`)}</select>`;
-  const ticks = shown.filter(c => c.kind === 'apply' || c.kind === 'decide');
+  const ticks = rows.filter(keyOf);
+  // A section line ticks every row under it, the ones not scrolled to yet included.
+  const secLine = name => { const mine = rows.filter(c => sectionOf(c) === name), can = mine.filter(keyOf);
+    return html`<tr class="sec"><td class="pick">${can.length ? html`<input type="checkbox" data-on="change" data-act="picksec" data-sec="${name}" ${can.every(ticked) ? 'checked' : ''} aria-label="Tick all ${can.length} under ${name}" title="Tick all ${can.length} under ${name}">` : ''}</td><td colspan="${span - 1}">${name} <span class="m">· ${mine.length}</span></td></tr>`; };
   const types = [...new Set(all.map(c => (c.job_type || '').split(',')[0]).filter(Boolean))];
   const filtered = q.best || q.show || q.where || q.type || q.minfit || q.within || q.minpay;
   const unwritten = all.filter(c => c.kind === 'chase' && !c.body).length;
@@ -128,21 +146,26 @@ function list(d, route) {
       ${filtered || q.sort ? html`<a class="btn sm ghost" href="#/today" title="Shows everything again, in Job Hunt's own order.">Clear</a>` : ''}</div>
     ${bulkBar(all)}</div>
     <div class="card p0"><table class="tbl today long">
-      <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${ticks.length && ticks.every(c => picked.has(String(c.role_id))) ? 'checked' : ''} ${ticks.length ? '' : 'disabled'} aria-label="Tick every role in this list" title="Tick every role in this list"></th>${f.todo ? th('todo', 'To do', 'Sort by what the row asks of you', top5.length ? 138 : 96, tickTop) : ''}${th('employer', 'Role', 'Sort by employer', 0, f.todo ? '' : tickTop)}${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.type ? html`<th style="width:${f.w >= 1500 ? 124 : 100}px">Type</th>` : ''}${f.pay ? th('pay', 'Pay', 'Sort by pay, highest first', payWidth(shown.map(c => c.pay))) : ''}${th('fit', 'Fit', 'Sort by fit: as your CV stands, then tailored', 94)}${th('posted', 'Posted', 'Sort by when it was posted, newest first', 68)}${f.seen ? th('applicants', 'Applicants', 'Sort by how many have applied, fewest first', 92) : ''}${f.tags ? html`<th style="width:${f.w >= 1600 ? 26 : 18}%">Worth knowing</th>` : ''}<th style="width:146px"></th></tr></thead>
-      <tbody>${shown.length ? shown.map((c, i) => html`${sections && (!i || sectionOf(shown[i - 1]) !== sectionOf(c)) ? html`<tr class="sec"><td colspan="${span}">${sectionOf(c)}</td></tr>` : ''}${row(c, f)}`) : html`<tr><td colspan="${span}"><div class="empty" style="padding:26px"><h3>${all.length ? 'Nothing matches these filters' : 'Your list is clear'}</h3><p>${all.length ? html`<a href="#/today">Show everything</a>` : 'New roles show up here within minutes of being posted, with your CV and letter already written.'}</p></div></td></tr>`}</tbody></table>
+      <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${ticks.length && ticks.every(ticked) ? 'checked' : ''} ${ticks.length ? '' : 'disabled'} aria-label="Tick every row in this list" title="Tick every row in this list"></th>${f.todo ? th('todo', 'To do', 'Sort by what the row asks of you', top5.length ? 138 : 96, tickTop) : ''}${th('employer', 'Role', 'Sort by employer', 0, f.todo ? '' : tickTop)}${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.type ? html`<th style="width:${f.w >= 1500 ? 124 : 100}px">Type</th>` : ''}${f.pay ? th('pay', 'Pay', 'Sort by pay, highest first', payWidth(shown.map(c => c.pay))) : ''}${th('fit', 'Fit', 'Sort by fit: as your CV stands, then tailored', 94)}${th('posted', 'Posted', 'Sort by when it was posted, newest first', 68)}${f.seen ? th('applicants', 'Applicants', 'Sort by how many have applied, fewest first', 92) : ''}${f.tags ? html`<th style="width:${f.w >= 1600 ? 26 : 18}%">Worth knowing</th>` : ''}<th style="width:146px"></th></tr></thead>
+      <tbody>${shown.length ? shown.map((c, i) => html`${sections && (!i || sectionOf(shown[i - 1]) !== sectionOf(c)) ? secLine(sectionOf(c)) : ''}${row(c, f)}`) : html`<tr><td colspan="${span}"><div class="empty" style="padding:26px"><h3>${all.length ? 'Nothing matches these filters' : 'Your list is clear'}</h3><p>${all.length ? html`<a href="#/today">Show everything</a>` : 'New roles show up here within minutes of being posted, with your CV and letter already written.'}</p></div></td></tr>`}</tbody></table>
       <div class="row xs m" style="padding:6px 12px;border-top:1px solid var(--line2)">${rows.length > shown.length ? '' : rows.length > 1 ? html`All ${rows.length} shown` : ''}${q.sort || rows.length < 2 || rows.length > shown.length ? '' : html` · in the order that gets you closest to an interview`}<span class="grow"></span>
-        A title opens it · an employer's name opens the employer · tick rows to do several at once</div>${rows.length > shown.length ? endless('today', shown.length, rows.length, true) : ''}</div>`;
+        A title opens it · an employer's name opens the employer · tick rows, or a section's box, to do several at once</div>${rows.length > shown.length ? endless('today', shown.length, rows.length, true) : ''}</div>`;
 }
 
-// What can be done to every ticked role in one go.
+// What can be done to every ticked row in one go: only what fits the rows ticked, each with how many it is for.
 function bulkBar(all) {
-  if (!picked.size) return '';
-  const mine = all.filter(c => picked.has(String(c.role_id)) && (c.kind === 'apply' || c.kind === 'decide'));
-  const toPrepare = mine.filter(c => c.kind === 'decide' && !c.busy).length;
+  const mine = all.filter(ticked);
+  if (!mine.length) return '';
+  const n = k => mine.filter(DO[k].on).length, some = k => (n(k) < mine.length ? ` ${n(k)}` : '');
+  const notes = mine.filter(c => DO.write.on(c) && c.kind === 'meet').length, ups = n('write') - notes;
   return html`<div class="bulk"><b>${mine.length} ticked</b>
-    ${toPrepare ? html`<button class="btn sm p" data-act="bulk" data-do="prepare" data-busy="Starting…" title="Tailors your CV and writes the letter for each ticked role that isn't prepared yet.">Prepare ${toPrepare}</button>` : ''}
-    <button class="btn sm" data-act="bulk" data-do="applied" title="Marks every ticked role as applied.">I applied</button>
-    <button class="btn sm danger" data-act="bulk" data-do="no" data-confirm="Not interested in these ${mine.length} roles? They will never be shown again.">Not for me</button>
+    ${n('prepare') ? html`<button class="btn sm p" data-act="bulk" data-do="prepare" data-busy="Starting…" title="Tailors your CV and writes the letter for each ticked role that isn't prepared yet.">Prepare ${n('prepare')}</button>` : ''}
+    ${n('write') ? html`<button class="btn sm p" data-act="bulk" data-do="write" data-busy="Writing, one at a time…" title="Writes a short ${ups ? 'follow-up' : 'note'} for each ticked row that has none yet. You read each and send it yourself.">Write ${n('write')} ${ups && notes ? 'notes and follow-ups' : ups ? (ups === 1 ? 'follow-up' : 'follow-ups') : notes === 1 ? 'note' : 'notes'}</button>` : ''}
+    ${n('sent') ? html`<button class="btn sm" data-act="bulk" data-do="sent" title="Notes that you sent each ticked note or follow-up that is written.">I sent${some('sent') || ' them'}</button>` : ''}
+    ${n('applied') ? html`<button class="btn sm" data-act="bulk" data-do="applied" title="Marks every ticked role as applied.">I applied${some('applied')}</button>` : ''}
+    ${n('close') ? html`<button class="btn sm" data-act="bulk" data-do="close" data-confirm="Close ${n('close') === 1 ? 'this application' : `these ${n('close')} applications`} as no reply? Each opens again by itself if they write." title="Closes each ticked application that has had no reply. Documents and history stay.">Close${some('close')} as no reply</button>` : ''}
+    ${n('drop') ? html`<button class="btn sm" data-act="bulk" data-do="drop" title="Stops suggesting a follow-up for each. The application or the person stays as it is.">Let${some('drop') || ' them'} go</button>` : ''}
+    ${n('no') ? html`<button class="btn sm danger" data-act="bulk" data-do="no" data-confirm="Not interested in ${n('no') === 1 ? 'this role' : `these ${n('no')} roles`}? ${n('no') === 1 ? 'It' : 'They'} will never be shown again.">Not for me${some('no')}</button>` : ''}
     <span class="grow"></span><button class="btn sm ghost" data-act="unpick">Clear ticks</button></div>`;
 }
 
@@ -208,7 +231,12 @@ export default {
   },
   actions: {
     pick({ d, value }) { value ? picked.add(d.id) : picked.delete(d.id); redraw(); return false; },
-    pickall({ value }) { document.querySelectorAll('.tbl.today td.pick input').forEach(i => (value ? picked.add(i.dataset.id) : picked.delete(i.dataset.id))); redraw(); return false; },
+    // The box in the header takes every row the filters leave; the box on a section line takes that section.
+    pickall({ value, route, data }) { visible(data.cards || [], route.q).map(keyOf).filter(Boolean).forEach(k => (value ? picked.add(k) : picked.delete(k))); redraw(); return false; },
+    picksec({ d, value, route, data }) {
+      visible(data.cards || [], route.q).filter(c => sectionOf(c) === d.sec).map(keyOf).filter(Boolean).forEach(k => (value ? picked.add(k) : picked.delete(k)));
+      redraw(); return false;
+    },
     unpick() { picked.clear(); redraw(); return false; },
     // Ticks the five best roles not ticked yet, in the order the list is in now (filters and sorting included).
     picktop({ route, data }) {
@@ -220,13 +248,14 @@ export default {
       return false;
     },
     async bulk({ d, data }) {
-      const mine = data.cards.filter(c => picked.has(String(c.role_id)) && (c.kind === 'apply' || c.kind === 'decide') && (d.do !== 'prepare' || (c.kind === 'decide' && !c.busy)));
+      const act = DO[d.do], mine = data.cards.filter(c => ticked(c) && act.on(c));
       let done = 0;
-      for (const c of mine) { await post(`roles/${c.role_id}/${d.do}`); done++; }
-      picked.clear();
-      const back = { applied: 'unapply', no: 'reopen' }[d.do];
-      toast({ prepare: `Preparing ${done}. Each takes about a minute.`, applied: `${done} marked as applied`, no: `${done} won't be shown again` }[d.do], false,
-        back && done ? async () => { for (const c of mine) await post(`roles/${c.role_id}/${back}`); } : undefined);
+      // A row is unticked as it is done, so if one fails the rest are still ticked to try again.
+      for (const c of mine) { await act.go(c); picked.delete(keyOf(c)); done++; }
+      const s = done === 1 ? '' : 's';
+      toast({ prepare: `Preparing ${done}. Each takes about a minute.`, write: `${done} written. Read each one, then send it yourself.`, sent: `${done} noted as sent`, applied: `${done} marked as applied`,
+        close: `${done} closed as no reply`, drop: `${done} follow-up${s} let go`, no: `${done} won't be shown again` }[d.do], false,
+        act.back && done ? async () => { for (const c of mine) await act.back(c); } : undefined);
     },
     filter({ el, route }) { location.hash = with_(route, { [el.name]: el.value}); return false; },
     applied: ({ d }) => post(`roles/${d.id}/applied`).then(() => toast('Marked as applied', false, () => post(`roles/${d.id}/unapply`))),

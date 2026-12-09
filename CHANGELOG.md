@@ -2,6 +2,17 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.51
+
+- **Tick a whole section on Today.** Each section line (Ready to send, Worth preparing, People and
+  follow-ups) has its own tick box and says how many rows it holds. The box takes every row under it,
+  the ones you have not scrolled to yet included. The box at the top takes the whole list.
+- **People and follow-ups can be ticked too.** The bar above the list offers only what fits the rows
+  ticked, each with how many it is for: prepare, write the notes and follow-ups, I sent them, I applied,
+  close as no reply, let them go, not for me. Writing still only writes: you read each one and send it
+  yourself. A reply or an interview is still opened one at a time.
+- If one row fails part way, the rows already done are unticked and the rest stay ticked to try again.
+
 ## 26.12.50
 
 - **Rework a CV.** Under You, Your CVs, each CV has a Rework button. Job Hunt goes through the CV
