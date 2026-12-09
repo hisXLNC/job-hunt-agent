@@ -24,10 +24,10 @@ Experience
 Tax Technology Manager
 Northwind Group, Dubai
 2019 - Present
+- Automated VAT return preparation with Alteryx, cutting the monthly close by four days
 - Led the implementation of a Vertex indirect tax engine across 14 countries on SAP S/4HANA
 - Built e-invoicing integrations for Saudi Arabia and Egypt handling 2 million invoices a month
 - Managed a team of six analysts and a vendor budget of USD 1.2 million
-- Automated VAT return preparation with Alteryx, cutting the monthly close by four days
 
 Senior Tax Analyst
 Contoso Advisory, Dubai
@@ -36,13 +36,23 @@ Contoso Advisory, Dubai
 - Designed tax determination logic in SAP for a regional retailer
 - Trained finance teams on new VAT rules
 
+Co-founder
+Litware Tax Labs, Dubai
+2017 - 2019
+- Built a VAT rate lookup used by 40 small firms
+
+Accounts Assistant
+Tailspin Traders, Amman
+2012 - 2015
+- Reconciled supplier accounts and prepared monthly sales tax returns
+
 Education
 Bachelor of Commerce, Accounting
 University of Jordan
 2011 - 2015
 
 Skills
-SAP S/4HANA, Vertex, Alteryx, Power BI, SQL, e-invoicing, VAT, GST, indirect tax
+SAP S/4HANA, Vertex, Alteryx, Power BI, SQL, e-invoicing, VAT, GST, indirect tax, tax determination, vendor management, team leadership, process automation, stakeholder management
 `
 
 type demoRole struct {

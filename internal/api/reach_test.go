@@ -218,6 +218,7 @@ func TestAPhoneCanDoMoreOfTheAppButNeverTheForbiddenParts(t *testing.T) {
 		{"DELETE", "/api/notes/1"}, {"DELETE", "/api/people/1"}, {"PUT", "/api/people/1"}, {"POST", "/api/roles/1/reopen"},
 		{"POST", "/api/roles/1/close"}, {"POST", "/api/roles/1/stage"}, {"POST", "/api/roles/1/cv"}, {"POST", "/api/roles"},
 		{"POST", "/api/pause"}, {"PUT", "/api/sources/1"}, {"POST", "/api/update/check"}, {"POST", "/api/import/old"},
+		{"GET", "/api/cvs/1/reshape"}, {"POST", "/api/cvs/1/reshape"}, {"POST", "/api/cvs/1/reshape/part"}, {"POST", "/api/cvs/1/reshape/apply"}, {"POST", "/api/cvs/1/again"},
 	} {
 		if w := send(c.method, c.path, "{}"); w.Code != 403 {
 			t.Errorf("a phone asked %s %s and got %d", c.method, c.path, w.Code)
@@ -236,6 +237,10 @@ func TestTheAssistantCannotHandTheDataOver(t *testing.T) {
 			}
 		}
 		// A new file in place of a CV waits for the person's button.
+		// So does a new form of a CV in place of the one in use, and going back.
+		if (c.Pattern == "/api/cvs/{id}/reshape/apply" || c.Pattern == "/api/cvs/{id}/again") && c.Class != mustAsk {
+			t.Errorf("%s %s is made without the person's button", c.Method, c.Pattern)
+		}
 		if c.Pattern == "/api/cvs/{id}/file" && c.Class != mustAsk {
 			t.Errorf("%s %s is made without the person's button", c.Method, c.Pattern)
 		}

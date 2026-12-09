@@ -530,3 +530,8 @@ svg.out{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-wi
 .chip .n,.btn .n{opacity:.7}
 /* A letter shown as it will print. */
 .letter{border:1px solid var(--edge);border-radius:var(--r-m);background:var(--field);padding:var(--sp-5) var(--sp-6);font-size:var(--t-m);line-height:1.55;box-shadow:var(--sh-1)}
+/* A CV said again: a part as it is beside the part as it would be. One switched off, and the side being replaced, sit back. */
+.part.off{opacity:.55}.part .was{color:var(--muted)}.grid2.pair{align-items:start}
+ul.said{margin:0 0 0 var(--sp-6);display:flex;flex-direction:column;gap:var(--sp-1)}
+.narrow{max-width:560px;margin-left:auto;margin-right:auto}.spin.inl{display:inline-block}
+@media(max-width:760px){.grid2.pair{grid-template-columns:minmax(0,1fr)}}

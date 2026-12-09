@@ -1565,6 +1565,13 @@ func (e *Engine) Prepare(ctx context.Context, id int64) error {
 	if _, err := e.S.CV(cvID); err != nil {
 		cvID = p.CVs[0].ID
 	}
+	// A role not yet sent is written from the form of the CV in use now,
+	// whichever form it was read against (it may have been saved for later
+	// since). One already sent keeps the form it went out with.
+	if now := e.cvInUse(cvID); r.AppliedAt == 0 && now != cvID {
+		cvID, reading.CVID = now, now
+		e.S.SetReading(id, r.Fit, r.Band, reading)
+	}
 	base, err := e.CVModel(cvID)
 	if err != nil {
 		return err
@@ -1661,6 +1668,7 @@ func (e *Engine) SwitchCV(ctx context.Context, roleID, cvID int64) error {
 	if _, err := e.S.CV(cvID); err != nil {
 		return err
 	}
+	cvID = e.cvInUse(cvID)
 	var reading brain.Reading
 	json.Unmarshal(r.Reading, &reading)
 	reading.CVID = cvID

@@ -244,8 +244,11 @@ func (e *Engine) Insights(days int) InsightsPage {
 
 	rows, _ := s.AppliedSince(from)
 	cvs, _ := s.CVs()
+	// An application that went out with an earlier form of a CV is counted
+	// under that form's own name.
+	earlier, _ := s.CVsAside()
 	cvName := map[int64]string{}
-	for _, c := range cvs {
+	for _, c := range append(cvs, earlier...) {
 		cvName[c.ID] = c.Name
 	}
 	pg.ByCV = rateRows(rows, func(r store.ResultRow) string {

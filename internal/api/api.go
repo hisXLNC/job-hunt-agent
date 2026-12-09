@@ -1638,10 +1638,18 @@ func (s *Server) Handler() http.Handler {
 			cvs[i].Text = ""
 			cvs[i].Model = nil
 		}
+		earlier, _ := st.CVsAside()
+		if earlier == nil {
+			earlier = []store.CV{}
+		}
+		for i := range earlier {
+			earlier[i].Text = ""
+			earlier[i].Model = nil
+		}
 		facts, _ := st.Facts()
 		answers, _ := st.Answers()
 		qs, _ := st.OpenQuestions()
-		return map[string]any{"profile": st.Profile(), "cvs": cvs, "facts": facts, "answers": answers, "questions": qs, "area": engine.Area(st.Profile()), "signature_picture": e.SignaturePicture() != nil}, nil
+		return map[string]any{"profile": st.Profile(), "cvs": cvs, "earlier": earlier, "facts": facts, "answers": answers, "questions": qs, "area": engine.Area(st.Profile()), "signature_picture": e.SignaturePicture() != nil}, nil
 	})
 	// Answers the person gave that could go on a CV: shown, then put on only on their press.
 	h("GET /api/cvideas", func(w http.ResponseWriter, r *http.Request) (any, error) { return e.CVIdeas(), nil })
@@ -1741,6 +1749,65 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/arriving/apply", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		id, err := e.ApplyArriving()
 		return map[string]int64{"id": id}, err
+	})
+
+	// A CV said again, job by job. The person sees every part as it is and as
+	// it would be; a new form of the CV is made only on their press, and the
+	// earlier form is kept.
+	h("GET /api/cvs/{id}/reshape", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		id := idOf(r)
+		c, err := st.CV(id)
+		if err != nil {
+			return nil, err
+		}
+		doc, ok := e.Reshape(id)
+		out := map[string]any{"cv": map[string]any{"id": c.ID, "name": c.Name, "aside": c.Aside}, "has": ok, "building": e.Reshaping(id),
+			"waiting": len(e.WaitingOn(id)), "redoing": e.Busy("cvredo"), "years": engine.ReshapeYears}
+		if ok {
+			out["doc"] = doc
+			// The whole CV as it would read with what is switched on now.
+			if c.Aside == 0 {
+				if m, _, err := e.ReshapeLook(id); err == nil {
+					out["text"] = cv.Text(m)
+				}
+			}
+			if doc.Made != 0 {
+				if made, err := st.CV(doc.Made); err == nil && made.Aside == 0 {
+					out["made"] = made.ID
+				}
+			}
+		}
+		return out, nil
+	})
+	h("POST /api/cvs/{id}/reshape", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if e.LLM().Engine == "" {
+			return nil, llm.ErrNotConnected
+		}
+		if err := e.StartReshape(idOf(r)); err != nil {
+			return nil, bad(capitalise(err.Error()) + ".")
+		}
+		return nil, nil
+	})
+	h("POST /api/cvs/{id}/reshape/part", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Index int  `json:"index"`
+			Off   bool `json:"off"`
+		}
+		if err := read(r, &in); err != nil {
+			return nil, err
+		}
+		return nil, e.SetReshapePart(idOf(r), in.Index, in.Off)
+	})
+	h("POST /api/cvs/{id}/reshape/apply", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		id, redoing, err := e.ApplyReshape(idOf(r))
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, bad(capitalise(err.Error()) + ".")
+		}
+		return map[string]any{"id": id, "redoing": redoing}, err
+	})
+	h("POST /api/cvs/{id}/again", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		redoing, err := e.UseCVAgain(idOf(r))
+		return map[string]any{"redoing": redoing}, err
 	})
 
 	// ---- connections ---------------------------------------------------------------

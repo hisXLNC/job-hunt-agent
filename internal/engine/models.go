@@ -17,7 +17,7 @@ func taskGroup(task string) string {
 	switch task {
 	case "read_role", "read_roles":
 		return "score"
-	case "tailor", "letter", "follow_up", "case", "note", "form_answers", "arriving", "rejection_reply":
+	case "tailor", "letter", "follow_up", "case", "note", "form_answers", "arriving", "reshape", "rejection_reply":
 		return "write"
 	}
 	return ""

@@ -359,6 +359,9 @@ func (e *Engine) ApplyArriving() (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if src.Aside != 0 {
+		return 0, errors.New("your CV has changed since this pack was written. Press Write again")
+	}
 	base, err := e.CVModel(doc.CVID)
 	if err != nil {
 		return 0, err

@@ -65,6 +65,8 @@ func StandIn() llm.Engine {
 			out = map[string]any{"answers": standForm(req.Input.(formInput))}
 		case "arriving":
 			out = standArrive(req.Input.(tailorInput))
+		case "reshape":
+			out = standReshape(req.Input.(reshapeInput))
 		case "prep":
 			out = standPrep(req.Input.(prepInput))
 		case "assist":
@@ -159,7 +161,7 @@ func looksLikeTitle(line string) bool {
 		return false
 	}
 	low := strings.ToLower(l)
-	for _, k := range []string{"experience", "employment", "education", "skills", "summary", "profile", "certifications", "languages", "projects", "publications", "career", "qualifications", "achievements", "interests", "tools"} {
+	for _, k := range []string{"experience", "employment", "education", "skills", "summary", "profile", "certifications", "languages", "projects", "publications", "career", "qualifications", "achievements", "interests", "tools", "competenc"} {
 		if strings.Contains(low, k) && len(strings.Fields(l)) <= 4 {
 			return true
 		}

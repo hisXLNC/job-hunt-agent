@@ -768,7 +768,7 @@ const SET_GROUPS = ['search', 'itself', 'connections', 'computer', 'debug'];
 function homeOf(route) {
   const [key, sub = ''] = route.parts;
   let to = '';
-  if (key === 'you') to = sub === 'arriving' ? 'you/arriving' : { connections: 'settings/connections', panel: 'settings/connections', app: 'settings/computer', debug: 'settings/debug' }[sub] || 'you';
+  if (key === 'you') to = sub === 'arriving' ? 'you/arriving' : sub === 'reshape' ? 'you/reshape' : { connections: 'settings/connections', panel: 'settings/connections', app: 'settings/computer', debug: 'settings/debug' }[sub] || 'you';
   else to = sub === 'you' ? 'you' : sub === 'arriving' ? 'you/arriving' : sub === 'panel' ? 'settings/connections' : sub === 'app' ? 'settings/computer' : 'settings/' + (SET_GROUPS.includes(sub) ? sub : 'search');
   const row = ROW_HOME[route.q.open];
   return row || to;

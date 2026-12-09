@@ -2,6 +2,34 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.50
+
+- **Rework a CV.** Under You, Your CVs, each CV has a Rework button. Job Hunt goes through the CV
+  job by job and says each one again: one or two sentences on what the job was, then what you built
+  or fixed there with what came of it, the biggest first, each number beside the work it measures.
+  A summary made of adjectives is said in plain sentences made of its own facts.
+- **The list of competencies goes into the jobs.** Where a job already shows a listed competency,
+  the job uses the list's own words for it, and the list becomes a short block of the tools,
+  systems and qualifications that screening software searches for. Nothing the list held is lost:
+  a term no job says stays in the block.
+- **Jobs that ended more than ten years ago are left off**, switchable one by one. The two most
+  recent jobs always stay.
+- **You see every change first.** Each job, the summary and the skills block are shown as they are
+  beside as they would be, with a switch, and the whole CV as it would read is under them. A job is
+  offered only when every number and every name in capitals in it is still there afterwards and no
+  number was added; what fails that is sent back once and then dropped.
+- **Your CV as it was is kept.** Make this my CV makes a new form that takes the old one's name,
+  titles, words and letter style. The earlier form is listed under Your CVs for the roles you
+  already applied to, which keep exactly the CV they went out with, and Use again goes back to it.
+  Roles waiting to be sent are scored and written again from the form in use; an edit of your own
+  to a tailored line stays where that line was not reworded.
+- **What only you can say is asked, never written.** Where a business you founded or a job ended
+  and the CV does not say what became of it, Job Hunt asks on Today (two questions at most). Your
+  answer is kept as a fact and shown to you as a line for the CV before it goes on.
+- Tailoring for a role keeps a line that says what was done and then what came of it in that order.
+- For a role not yet sent, the tailored CV, the letter, the screening check and the answers a form
+  asks for all read the form in use, so a job left off is left off everywhere.
+
 ## 26.12.49
 
 - **Cover letters are short and to the point.** A new letter is now 80 to 130 words in a few plain

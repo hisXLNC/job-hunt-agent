@@ -420,27 +420,7 @@ func MakeKit(p store.Profile, c cv.CV) Kit {
 
 // joinLoose puts back together an entry whose dates or bullets were read as
 // an entry of their own, with no heading, right after it.
-func joinLoose(items []cv.Item) []cv.Item {
-	var out []cv.Item
-	for _, it := range items {
-		if n := len(out); n > 0 && strings.TrimSpace(it.Heading) == "" && strings.TrimSpace(it.Org) == "" {
-			last := &out[n-1]
-			if last.Dates == "" {
-				last.Dates = it.Dates
-			} else if it.Dates != "" {
-				out = append(out, it)
-				continue
-			}
-			if it.Text != "" {
-				last.Text = strings.TrimSpace(last.Text + "\n" + it.Text)
-			}
-			last.Bullets = append(append([]string(nil), last.Bullets...), it.Bullets...)
-			continue
-		}
-		out = append(out, it)
-	}
-	return out
-}
+func joinLoose(items []cv.Item) []cv.Item { return cv.Joined(items) }
 
 func nonEmpty(s ...string) []string {
 	var out []string

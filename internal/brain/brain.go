@@ -645,12 +645,14 @@ Your task: edit this person's CV so that a recruiter skimming for thirty seconds
 
 What you may do:
 - Rewrite the headline and summary to lead with what this role wants.
-- Reword a bullet to open with the result or the skill this posting asks for, and to use the posting's exact term where the person's experience truly is that thing.
+- Reword a bullet to bring out the skill this posting asks for, and to use the posting's exact term where the person's experience truly is that thing. A bullet that says what was done and then what came of it keeps that order.
 - Add a bullet (address sN.iM.b+) only when a listed fact or other CV text fully supports it.
 - Remove a bullet (empty "after") only when it is irrelevant to this role and the entry is long.
 - Change the descriptive part of a job title in brackets, e.g. "Specialist (Program Delivery)" to "Specialist (Tax Systems)", when the work truly was that. Never change the official title itself.
 
 What you must never do: change employers, official titles, dates, degrees or numbers; add a skill, tool, certification or achievement that is not supported; stuff terms where they do not belong; make every bullet sound the same.
+
+Do not turn a line that has a result back into a duty, and do not add a list of competencies or keywords anywhere.
 
 Aim for 4 to 10 edits that matter. An edit that only shuffles words is worse than no edit. If the CV already says it well, leave it.
 For anything the posting wants that the person cannot honestly claim, do not write it: list it under left_out with what the application does instead.

@@ -338,6 +338,11 @@ ALTER TABLE people ADD COLUMN phone TEXT NOT NULL DEFAULT '';
 ALTER TABLE leads ADD COLUMN posted_at INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE leads ADD COLUMN likes INTEGER NOT NULL DEFAULT -1;
 `,
+	// 9: a CV set aside when a newer form of it took its place: the id of the
+	// one in use now. The roles already applied to keep the form they went with.
+	`
+ALTER TABLE cvs ADD COLUMN aside INTEGER NOT NULL DEFAULT 0;
+`,
 }
 
 // Open opens (creating and upgrading if needed) the database at path.
@@ -786,6 +791,9 @@ type CV struct {
 	Model     json.RawMessage `json:"model,omitempty"`
 	Focus     string          `json:"focus"`
 	CreatedAt int64           `json:"created_at"`
+	// Aside: a newer form of this CV took its place (that one's id). It is
+	// kept for the roles already applied to with it and used for nothing new.
+	Aside int64 `json:"aside,omitempty"`
 	// What the person set for this CV (kept under "cvset:<id>", filled in by
 	// the engine): the titles and words it is meant for, and its letter style.
 	Titles      []string `json:"titles,omitempty"`
@@ -829,8 +837,14 @@ func (s *Store) DeleteCV(id int64) error {
 	return err
 }
 
-func (s *Store) CVs() ([]CV, error) {
-	rows, err := s.db.Query(`SELECT id, name, filename, text, model, focus, created_at FROM cvs ORDER BY id`)
+// CVs are the CVs in use. One set aside is not among them.
+func (s *Store) CVs() ([]CV, error) { return s.cvs(`aside = 0`) }
+
+// CVsAside are the earlier forms kept for the roles that went out with them.
+func (s *Store) CVsAside() ([]CV, error) { return s.cvs(`aside != 0`) }
+
+func (s *Store) cvs(where string) ([]CV, error) {
+	rows, err := s.db.Query(`SELECT id, name, filename, text, model, focus, created_at, aside FROM cvs WHERE ` + where + ` ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -839,7 +853,7 @@ func (s *Store) CVs() ([]CV, error) {
 	for rows.Next() {
 		var c CV
 		var model string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Filename, &c.Text, &model, &c.Focus, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Filename, &c.Text, &model, &c.Focus, &c.CreatedAt, &c.Aside); err != nil {
 			return nil, err
 		}
 		c.Model = raw(model)
@@ -848,13 +862,27 @@ func (s *Store) CVs() ([]CV, error) {
 	return out, rows.Err()
 }
 
+// CV is one CV, in use or set aside.
 func (s *Store) CV(id int64) (CV, error) {
 	var c CV
 	var model string
-	err := s.db.QueryRow(`SELECT id, name, filename, text, model, focus, created_at FROM cvs WHERE id = ?`, id).
-		Scan(&c.ID, &c.Name, &c.Filename, &c.Text, &model, &c.Focus, &c.CreatedAt)
+	err := s.db.QueryRow(`SELECT id, name, filename, text, model, focus, created_at, aside FROM cvs WHERE id = ?`, id).
+		Scan(&c.ID, &c.Name, &c.Filename, &c.Text, &model, &c.Focus, &c.CreatedAt, &c.Aside)
 	c.Model = raw(model)
 	return c, notFound(err)
+}
+
+// SetCVAside sets a CV aside for the one that took its place (0 puts it back in use).
+func (s *Store) SetCVAside(id, forID int64) error {
+	res, err := s.db.Exec(`UPDATE cvs SET aside = ? WHERE id = ?`, forID, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	s.Changed("you")
+	return nil
 }
 
 func (s *Store) CVOriginal(id int64) (filename string, data []byte, err error) {

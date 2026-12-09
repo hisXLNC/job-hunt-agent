@@ -217,8 +217,10 @@ function aboutSide(d, route, more) {
     <div class="card" data-set="cvs"><div class="row"><h4 class="grow">Your CVs</h4><label class="btn sm">Add another<input type="file" accept=".docx,.pdf,.txt,.md" hidden data-on="change" data-act="addcv"></label></div><div class="col mt4 g4">${d.cvs.map(c => {
       const on = String(route.q.cv) === String(c.id);
       return html`<div class="col g3"><div class="row"><div class="grow"><b class="s">${c.name}</b><div class="xs m">${c.filename} · added ${rel(c.created_at)}${(c.titles || []).length ? html` · for ${c.titles.slice(0, 2).join(', ')}${c.titles.length > 2 ? '…' : ''}` : ''}</div></div>
-        <a class="btn sm" href="${with_(route, { cv: on ? '' : c.id, open: '', hl: '' })}" title="Titles and words this CV is for, its letter style, a new file in its place, and what Claude read from it.">${on ? 'Close' : 'Change'}</a><a class="btn sm" href="/api/cvs/${c.id}/file">Download</a></div>
-        ${on && d.cvlook?.cv?.id === c.id ? cvControls(d.cvlook, d.cvs.length) : ''}</div>`; })}</div>
+        <a class="btn sm" href="${with_(route, { cv: on ? '' : c.id, open: '', hl: '' })}" title="Titles and words this CV is for, its letter style, a new file in its place, and what Claude read from it.">${on ? 'Close' : 'Change'}</a><a class="btn sm" href="#/you/reshape?cv=${c.id}" title="Goes through this CV job by job: what the job was, what you built or fixed, what came of it. You see every change before anything is made.">Rework</a><a class="btn sm" href="/api/cvs/${c.id}/file">Download</a></div>
+        ${on && d.cvlook?.cv?.id === c.id ? cvControls(d.cvlook, d.cvs.length) : ''}</div>`; })}
+      ${(d.earlier || []).map(c => html`<div class="row"><div class="grow"><span class="s m">${c.name}</span><div class="xs m">Kept for the roles you applied to with it · made ${rel(c.created_at)}</div></div>
+        <button class="btn sm ghost" data-act="cvagain" data-id="${c.id}" data-confirm="Go back to this form of your CV? The form in use now is kept beside it, and roles waiting to be sent are scored and written again.">Use again</button><a class="btn sm ghost" href="/api/cvs/${c.id}/file">Download</a></div>`)}</div>
       <p class="xs m mt3">Word or PDF. Reading one takes about a minute.</p></div>
     ${more}</div><div class="col g5">
     <div class="card" data-set="facts"><h4>What Job Hunt knows about you</h4><p class="xs m mt1">Facts beyond your CV. Used wherever they help, never invented.</p>
@@ -245,6 +247,35 @@ function arriving(d) {
   </div>
   <div class="col g5"><div class="card"><div class="row"><h4 class="grow">Questions newcomers get</h4><button class="btn sm ghost" data-act="build" data-confirm="Write the whole pack again? Your switches are reset.">Write again</button></div><p class="xs m mt1">Ready answers. Fill the [gaps] only you know.</p>
     <div class="col mt4 g4">${(doc.screening || []).map(q => html`<div class="s"><b>${q.q}</b><div class="ink2 quote mt1">${q.a}</div></div>`)}</div></div></div></div>`;
+}
+
+// A CV said again, job by job (#/you/reshape?cv=…). Each part is shown as it
+// is and as it would be, with a switch; nothing changes until the person
+// makes the new form, and the earlier form is kept.
+const saidLines = ls => (ls || []).map(l => html`<div class="col g2">${l.heading || l.text ? html`<p>${l.heading ? html`<b>${l.heading}${l.text ? ': ' : ''}</b>` : ''}${l.text}</p>` : ''}${(l.bullets || []).length ? html`<ul class="said">${l.bullets.map(b => html`<li>${b}</li>`)}</ul>` : ''}</div>`);
+function reshape(d) {
+  const name = d.cv.name, wait = d.waiting ? ` ${plural(d.waiting, 'role')} waiting to be sent ${d.waiting === 1 ? 'is' : 'are'} scored and written again from it. An edit of your own stays where its line was not reworded.` : '';
+  if (d.cv.aside) return html`<div class="card empty"><h3>${name}</h3><p class="narrow">This is an earlier form of your CV, kept for the roles you applied to with it. A newer form is in use.</p>
+    <p class="mt5"><button class="btn" data-act="cvagain" data-id="${d.cv.id}" data-confirm="Go back to this form of your CV? The form in use now is kept beside it.${wait}">Use this form again</button></p></div>`;
+  if (!d.has) return html`<div class="card empty"><h3>${d.building ? `Going through your ${name}` : `Your ${name}, said again`}</h3>
+    <p class="narrow">A CV that lists duties and competencies reads like a specification of you. This goes through yours job by job: what the job was, what you built or fixed there, and what came of it. The list of competencies goes into the jobs that show them, with a short block left for screening software, and jobs that ended more than ${d.years} years ago are left off.</p>
+    <p class="narrow mt3">Every employer, date and number stays. You see each part as it is and as it would be, and nothing changes until you say so.</p>
+    <p class="mt5">${d.building ? html`<span class="spin inl"></span>` : html`<button class="btn p" data-act="reshape" data-id="${d.cv.id}">Go through my CV</button>`}</p></div>`;
+  const doc = d.doc, parts = doc.parts || [], on = parts.filter(p => !p.off).length;
+  return html`<div class="cols wide"><div class="col g5">
+    <div class="card col g4"><div class="row wrap"><div class="grow roomy"><div class="eb">${name}</div><h3 class="mt1">${parts.length ? `${on} of ${plural(parts.length, 'change')} on` : 'Nothing to change'}</h3></div>
+      ${parts.length ? html`<button class="btn p" data-act="remake" data-id="${d.cv.id}" ${on ? '' : 'disabled'} data-confirm="Make a new form of your CV from the ${plural(on, 'change')} switched on? Your CV as it is now is kept, and the roles you already applied to keep it.${wait}">Make this my CV</button>` : ''}</div>
+      ${parts.length ? html`<p class="s m">Your CV as it is now is kept as an earlier form, and you can go back to it under Your CVs.${wait}</p>` : html`<p class="s m">Your CV already says what each job was and what you did there, has no long list of competencies and no job that ended more than ${d.years} years ago.</p>`}</div>
+    ${parts.map((p, i) => html`<div class="card col g4 part ${p.off ? 'off' : ''}"><div class="row top-al g4"><button class="switch ${p.off ? '' : 'on'}" role="switch" aria-checked="${p.off ? 'false' : 'true'}" aria-label="Use this change" data-act="repart" data-id="${d.cv.id}" data-i="${i}" data-off="${p.off ? '' : '1'}"></button>
+        <div class="grow"><b>${p.title}</b>${p.kind === 'old' ? html` <span class="chip">${p.off ? 'Stays on' : 'Left off'}</span>` : ''}<div class="xs m">${p.why}</div></div></div>
+      ${p.kind === 'old' ? html`<div class="s ink2 was">${saidLines(p.before)}</div>`
+        : html`<div class="grid2 pair g5 s"><div class="col g2 was"><div class="eb">As it is</div>${saidLines(p.before)}</div><div class="col g2"><div class="eb">As it would be</div>${saidLines(p.after)}</div></div>`}</div>`)}
+    ${d.text && parts.length ? html`<details class="card"><summary class="s w6">The whole CV as it would read</summary><div class="s ink2 pre mt4">${d.text}</div></details>` : ''}
+  </div>
+  <div class="col g5"><div class="card col g3"><h4>What stays as it is</h4><p class="s m">Your name and contact details, every employer, title and date, your education, and any job not listed here. A change is offered only when every number and every name in capitals in that job is still there afterwards.</p>
+      <p class="s m">Anything a skills list held that no job says stays in the skills block.</p></div>
+    ${(doc.asked || []).length ? html`<div class="card col g3"><h4>What only you can say</h4><p class="s m">Asked on Today. Your answer is shown to you as a line for your CV before it goes on.</p>${doc.asked.map(q => html`<p class="s quote">${q}</p>`)}<p><a class="btn sm" href="#/today">Answer on Today</a></p></div>` : ''}
+    <div class="card col g3"><h4>Start over</h4><p class="s m">Goes through the CV again from the start. Your switches are reset.</p><p><button class="btn sm" data-act="reshape" data-id="${d.cv.id}" data-confirm="Go through the CV again? Your switches are reset.">Write again</button></p></div></div></div>`;
 }
 
 // Job Hunt on the phone: a second door, shut unless the person opens it.
@@ -775,13 +806,14 @@ export default {
   sub: (d, route) => (route.parts[0] === 'you' ? SUBS[route.parts[1] === 'arriving' ? 'arriving' : 'you'] : SUBS[route.parts[1]] || SUBS.search),
   topics: ['you', 'profile', 'connections', 'app'],
   load(route) {
-    const tab = route.parts[0] === 'you' ? (route.parts[1] === 'arriving' ? 'arriving' : 'you') : route.parts[1] || 'search';
+    const tab = route.parts[0] === 'you' ? (route.parts[1] === 'arriving' ? 'arriving' : route.parts[1] === 'reshape' ? 'reshape' : 'you') : route.parts[1] || 'search';
     const conn = () => Promise.all([api('connections'), api('phoneaccess').catch(() => null), api('owncal').catch(() => null), api('google').catch(() => null), api('searchset').catch(() => null)]).then(([c, pa, oc, g, ss]) => ({ ...c, phoneaccess: pa, owncal: oc, google: g, searchset: ss }));
     const you = () => route.q.cv ? Promise.all([api('you'), api(`cvs/${route.q.cv}/look`).catch(() => null)]).then(([y, k]) => ({ ...y, cvlook: k })) : api('you');
     const theapp = () => Promise.all([api('app'), api('import/old').catch(() => null), api('changes').catch(() => []), api('backups').catch(() => null), api('files').catch(() => null)]).then(([a, o, h, b, fl]) => ({ ...a, old: o, history: h, backups: b, files: fl }));
     switch (tab) {
       case 'you': case 'itself': return you();
       case 'arriving': return api('arriving');
+      case 'reshape': return api(`cvs/${+route.q.cv || 0}/reshape`);
       case 'debug': return Promise.all([api('app'), api('debug').catch(() => null)]).then(([a, g]) => ({ ...a, debug: g }));
       case 'computer': return Promise.all([conn(), theapp()]).then(([c, a]) => ({ ...c, ...a }));
     }
@@ -789,7 +821,7 @@ export default {
   },
   view(d, route) {
     if (route.parts[0] === 'you') {
-      const body = route.parts[1] === 'arriving' ? html`<p class="s"><a href="#/you">← You</a></p>${arriving(d)}` : youPage(d, route);
+      const body = route.parts[1] === 'arriving' ? html`<p class="s"><a href="#/you">← You</a></p>${arriving(d)}` : route.parts[1] === 'reshape' ? html`<p class="s"><a href="#/you">← You</a></p>${reshape(d)}` : youPage(d, route);
       return html`<div class="body"><div class="youpage">${body}</div></div>`;
     }
     const find = html`<div class="setfind"><input type="text" id="setfind" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" title="Type what you are looking for, such as dark, salary, backup or phone. Enter opens the first match."><div class="found" id="setfound" hidden></div></div>`;
@@ -908,6 +940,18 @@ export default {
     delanswer: ({ d }) => del(`answers/${d.id}`),
     build: () => post('arriving').then(() => toast('Writing your arrival pack. About a minute.')),
     toggle: ({ d }) => post('arriving/change', { index: +d.i, off: !!d.off }),
+    reshape: ({ d }) => post(`cvs/${d.id}/reshape`).then(() => toast('Going through your CV. A minute or two.')),
+    repart: ({ d }) => post(`cvs/${d.id}/reshape/part`, { index: +d.i, off: !!d.off }),
+    async remake({ d }) {
+      const r = await post(`cvs/${d.id}/reshape/apply`);
+      toast(r.redoing ? `This is your CV now. ${plural(r.redoing, 'waiting role')} ${r.redoing === 1 ? 'is' : 'are'} being scored and written again.` : 'This is your CV now. The earlier form is kept under Your CVs.');
+      location.hash = '#/you';
+    },
+    async cvagain({ d }) {
+      const r = await post(`cvs/${d.id}/again`);
+      toast(r.redoing ? `Back to the earlier form. ${plural(r.redoing, 'waiting role')} ${r.redoing === 1 ? 'is' : 'are'} being scored and written again.` : 'Back to the earlier form.');
+      location.hash = '#/you';
+    },
     apply: () => post('arriving/apply').then(() => toast('A copy of your CV in local form was added under You, Your CVs')),
     async savellm({ f }) {
       if (!f.engine) throw new Error('Choose how to reach Claude.');

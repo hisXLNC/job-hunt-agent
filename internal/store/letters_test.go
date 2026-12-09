@@ -35,3 +35,34 @@ func TestLettersMoveToTheShortStyleOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestACVSetAsideIsKeptAndNotInUse(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	first, _ := s.AddCV(CV{Name: "CV", Text: "as it was"}, nil)
+	second, _ := s.AddCV(CV{Name: "CV", Text: "said again"}, nil)
+	if err := s.SetCVAside(first, second); err != nil {
+		t.Fatal(err)
+	}
+	inUse, _ := s.CVs()
+	aside, _ := s.CVsAside()
+	if len(inUse) != 1 || inUse[0].ID != second || len(aside) != 1 || aside[0].ID != first || aside[0].Aside != second {
+		t.Fatalf("in use %d, aside %d", len(inUse), len(aside))
+	}
+	// It is still there for a role that went out with it.
+	if c, err := s.CV(first); err != nil || c.Text != "as it was" || c.Aside != second {
+		t.Fatalf("the earlier form: %v", err)
+	}
+	if err := s.SetCVAside(first, 0); err != nil {
+		t.Fatal(err)
+	}
+	if inUse, _ = s.CVs(); len(inUse) != 2 {
+		t.Fatalf("back in use: %d", len(inUse))
+	}
+	if err := s.SetCVAside(99, 1); err != ErrNotFound {
+		t.Fatalf("a CV that is not there: %v", err)
+	}
+}

@@ -163,11 +163,17 @@ func (e *Engine) LookAtCV(id int64) (CVLook, error) {
 	return out, nil
 }
 
+// errAside: an earlier form of a CV is what the roles already applied to are
+// rebuilt from, so it is neither replaced nor removed.
+var errAside = errors.New("That is an earlier form of your CV, kept for the roles you applied to with it.")
+
 // ReplaceCV puts a new file in place of a CV. Its name and what the person
 // set for it stay; the roles waiting on it are scored and tailored again.
 func (e *Engine) ReplaceCV(ctx context.Context, id int64, filename string, data []byte) (int, error) {
-	if _, err := e.S.CV(id); err != nil {
+	if c, err := e.S.CV(id); err != nil {
 		return 0, err
+	} else if c.Aside != 0 {
+		return 0, errAside
 	}
 	text, err := office.ExtractText(filename, data)
 	if err != nil {
@@ -191,6 +197,9 @@ func (e *Engine) ReplaceCV(ctx context.Context, id int64, filename string, data 
 // RemoveCV removes a CV. The roles waiting on it are scored and tailored
 // again from the CVs that are left.
 func (e *Engine) RemoveCV(id int64) (int, error) {
+	if c, err := e.S.CV(id); err == nil && c.Aside != 0 {
+		return 0, errAside
+	}
 	cvs, _ := e.S.CVs()
 	if len(cvs) <= 1 {
 		return 0, errors.New("Keep at least one CV. Add the new one first, then remove this one.")
@@ -207,6 +216,8 @@ func (e *Engine) RemoveCV(id int64) (int, error) {
 
 // waitingOn lists the roles not yet applied to that were read against or
 // tailored from a CV.
+func (e *Engine) WaitingOn(cvID int64) []int64 { return e.waitingOn(cvID) }
+
 func (e *Engine) waitingOn(cvID int64) []int64 {
 	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"found", "ready"}, Sort: "age", Limit: 500})
 	var out []int64

@@ -45,6 +45,10 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
 - What Job Hunt writes under the person's name reads as theirs: `voice` in `internal/brain/tells.go` is given to every
   task that writes for them, and `Tells` finds what slipped through (a letter is sent back once). A new stock word or
   shape goes in both. A letter says nothing personal beyond what the person ticked: never age, marriage, children or why they moved.
+- A role already applied to is rebuilt from its CV whenever its file is asked for, so a CV that roles went out
+  with is never changed in place by the program: a new form of it is a new CV (`internal/engine/reshape.go`), and the
+  earlier one is set aside (`cvs.aside`): kept for those roles, used for nothing new, and not shown to Claude.
+  A CV said again (`brain.Reshape`, `cv.Reshape`) loses no number and no name in capitals and gains no number; the code checks.
 - The person's e-mail address and other personal details never go into code, tests, commits or
   requests to outside services other than the ones they chose.
 - The look is decided once, in `web/tokens.css`: the colours (light, dark, and the person's own colour),
