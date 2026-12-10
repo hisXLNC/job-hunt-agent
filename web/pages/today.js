@@ -7,8 +7,8 @@ const TODO = {
 };
 const GROUPS = [['', 'Everything'], ['send', 'Send'], ['prepare', 'Prepare'], ['reply', 'Replies'], ['talk', 'Interviews'], ['follow', 'Follow up'], ['people', 'People']];
 const WHERE = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' };
-// "Best 10" shows only this many rows, the ones Job Hunt puts first; "Top 5" ticks this many roles.
-const BEST = 10, TOP = 5;
+// "Best 10" shows only this many rows, the ones Job Hunt puts first.
+const BEST = 10;
 // The sections of the list in Job Hunt's own order, and which rows are ready to act on now (those keep the solid button).
 const SECTION = { talk: 'They are waiting', mail: 'They are waiting', apply: 'Ready to send', decide: 'Worth preparing' };
 const sectionOf = c => SECTION[c.kind] || 'People and follow-ups';
@@ -122,8 +122,7 @@ function list(d, route) {
   const group = c => (TODO[c.kind] || [])[2];
   const rows = visible(all, q);
   const f = fits(), shown = rows.slice(0, listSize('today'));
-  const top5 = rows.filter(c => roleRow(c) && !c.busy && !picked.has(String(c.role_id))).slice(0, TOP);
-  const th = (key, label, tip, w, lead) => html`<th style="${w ? `width:${w}px` : ''}">${lead || ''}<a class="${q.sort === key ? 'on' : ''}" href="${with_(route, { sort: key, dir: q.sort === key && q.dir !== 'up' ? 'up' : ''})}" title="${tip}">${label}${q.sort === key ? (q.dir === 'up' ? ' ▲' : ' ▼') : ''}</a></th>`;
+  const th = (key, label, tip, w) => html`<th style="${w ? `width:${w}px` : ''}"><a class="${q.sort === key ? 'on' : ''}" href="${with_(route, { sort: key, dir: q.sort === key && q.dir !== 'up' ? 'up' : ''})}" title="${tip}">${label}${q.sort === key ? (q.dir === 'up' ? ' ▲' : ' ▼') : ''}</a></th>`;
   const sel = (name, label, opts) => html`<select name="${name}" aria-label="${label}" data-on="change" data-act="filter" class="mini f"><option value="">${label}</option>${opts.map(([v, t]) => html`<option value="${v}" ${q[name] == v ? 'selected' : ''}>${t}</option>`)}</select>`;
   const ticks = rows.filter(keyOf);
   // A section line ticks every row under it, the ones not scrolled to yet included.
@@ -137,7 +136,6 @@ function list(d, route) {
   // What a row asks of you is said once: by the section line over it, or by the filter chosen when that leaves one kind. The tag on each row is for a list that mixes kinds with neither.
   f.todo = !sections && (!q.show || new Set(rows.map(c => (TODO[c.kind] || [])[0])).size > 1);
   const span = 5 + f.todo + f.where + f.type + f.pay + f.seen + f.tags;
-  const tickTop = top5.length ? html`<button type="button" class="chip top5" data-act="picktop" title="Tick the top ${TOP}: the ${top5.length === TOP ? TOP : top5.length} best roles in this list you haven't ticked yet, so you can prepare or clear them in one go.">Tick top ${TOP}</button>` : '';
   return html`<div class="stick col g3"><div class="row wrap g2">${GROUPS.map(([k, v]) => { const n = k ? all.filter(c => group(c) === k).length : all.length; return n || !k ? html`<a class="chip ${(q.show || '') === k ? 'on' : ''}" href="${with_(route, { show: k})}">${v} ${n}</a>` : ''; })}
       ${all.length > BEST || q.best ? html`<a class="chip ${q.best ? 'on' : ''}" href="${with_(route, { best: q.best ? '' : 1})}" aria-pressed="${q.best ? 'true' : 'false'}" title="Only the ten rows most worth doing now, in Job Hunt's own order. The rest wait. Press again to see everything.">Best ${BEST}</a>` : ''}
       <span class="grow"></span>
@@ -146,7 +144,7 @@ function list(d, route) {
       ${filtered || q.sort ? html`<a class="btn sm ghost" href="#/today" title="Shows everything again, in Job Hunt's own order.">Clear</a>` : ''}</div>
     ${bulkBar(all)}</div>
     <div class="card p0"><table class="tbl today long">
-      <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${ticks.length && ticks.every(ticked) ? 'checked' : ''} ${ticks.length ? '' : 'disabled'} aria-label="Tick every row in this list" title="Tick every row in this list"></th>${f.todo ? th('todo', 'To do', 'Sort by what the row asks of you', top5.length ? 138 : 96, tickTop) : ''}${th('employer', 'Role', 'Sort by employer', 0, f.todo ? '' : tickTop)}${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.type ? html`<th style="width:${f.w >= 1500 ? 124 : 100}px">Type</th>` : ''}${f.pay ? th('pay', 'Pay', 'Sort by pay, highest first', payWidth(shown.map(c => c.pay))) : ''}${th('fit', 'Fit', 'Sort by fit: as your CV stands, then tailored', 94)}${th('posted', 'Posted', 'Sort by when it was posted, newest first', 68)}${f.seen ? th('applicants', 'Applicants', 'Sort by how many have applied, fewest first', 92) : ''}${f.tags ? html`<th style="width:${f.w >= 1600 ? 26 : 18}%">Worth knowing</th>` : ''}<th style="width:146px"></th></tr></thead>
+      <thead><tr><th class="pick" style="width:34px"><input type="checkbox" data-on="change" data-act="pickall" ${ticks.length && ticks.every(ticked) ? 'checked' : ''} ${ticks.length ? '' : 'disabled'} aria-label="Tick every row in this list" title="Tick every row in this list"></th>${f.todo ? th('todo', 'To do', 'Sort by what the row asks of you', 96) : ''}${th('employer', 'Role', 'Sort by employer')}${f.where ? html`<th style="width:70px">Where</th>` : ''}${f.type ? html`<th style="width:${f.w >= 1500 ? 124 : 100}px">Type</th>` : ''}${f.pay ? th('pay', 'Pay', 'Sort by pay, highest first', payWidth(shown.map(c => c.pay))) : ''}${th('fit', 'Fit', 'Sort by fit: as your CV stands, then tailored', 94)}${th('posted', 'Posted', 'Sort by when it was posted, newest first', 68)}${f.seen ? th('applicants', 'Applicants', 'Sort by how many have applied, fewest first', 92) : ''}${f.tags ? html`<th style="width:${f.w >= 1600 ? 26 : 18}%">Worth knowing</th>` : ''}<th style="width:146px"></th></tr></thead>
       <tbody>${shown.length ? shown.map((c, i) => html`${sections && (!i || sectionOf(shown[i - 1]) !== sectionOf(c)) ? secLine(sectionOf(c)) : ''}${row(c, f)}`) : html`<tr><td colspan="${span}"><div class="empty" style="padding:26px"><h3>${all.length ? 'Nothing matches these filters' : 'Your list is clear'}</h3><p>${all.length ? html`<a href="#/today">Show everything</a>` : 'New roles show up here within minutes of being posted, with your CV and letter already written.'}</p></div></td></tr>`}</tbody></table>
       <div class="row xs m" style="padding:6px 12px;border-top:1px solid var(--line2)">${rows.length > shown.length ? '' : rows.length > 1 ? html`All ${rows.length} shown` : ''}${q.sort || rows.length < 2 || rows.length > shown.length ? '' : html` · in the order that gets you closest to an interview`}<span class="grow"></span>
         A title opens it · an employer's name opens the employer · tick rows, or a section's box, to do several at once</div>${rows.length > shown.length ? endless('today', shown.length, rows.length, true) : ''}</div>`;
@@ -238,15 +236,6 @@ export default {
       redraw(); return false;
     },
     unpick() { picked.clear(); redraw(); return false; },
-    // Ticks the five best roles not ticked yet, in the order the list is in now (filters and sorting included).
-    picktop({ route, data }) {
-      const rows = visible(data.cards || [], route.q);
-      const add = rows.filter(c => roleRow(c) && !c.busy && !picked.has(String(c.role_id))).slice(0, TOP);
-      add.forEach(c => picked.add(String(c.role_id)));
-      redraw();
-      toast(add.length ? `Ticked ${add.length}. Prepare them or clear them from the bar above the list.` : 'Nothing left to tick.');
-      return false;
-    },
     async bulk({ d, data }) {
       const act = DO[d.do], mine = data.cards.filter(c => ticked(c) && act.on(c));
       let done = 0;

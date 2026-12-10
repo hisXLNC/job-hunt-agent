@@ -2,6 +2,10 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.52
+
+- "Tick top 5" is gone from Today. The box on each section line and the one at the top do the ticking.
+
 ## 26.12.51
 
 - **Tick a whole section on Today.** Each section line (Ready to send, Worth preparing, People and
