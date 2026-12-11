@@ -17,7 +17,7 @@ import (
 //   - Jooble, which gathers listings from many job sites (one key);
 //   - JSearch, which reads Google for Jobs (a key from RapidAPI or OpenWeb Ninja);
 //   - SerpApi, which reads Google for Jobs too, on its own key;
-//   - Apify, which runs a LinkedIn scraper.
+//   - Apify, which runs a LinkedIn scraper, and an Indeed one.
 //
 // A key is only ever sent to the service it belongs to. It never appears in
 // an error or in the debugging record: where the address itself holds the
@@ -39,7 +39,7 @@ const (
 )
 
 // Keyed lists the searches that need a key.
-var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindApify}
+var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindApify, kindApifyIndeed}
 
 var (
 	// ErrNoKey means a search was asked for without its key.
@@ -65,6 +65,8 @@ type Keys struct {
 	SerpApi     string // a SerpApi private key, for Google for Jobs
 	Apify       string // an Apify API token, for LinkedIn through a scraper there
 	ApifyActor  string // the scraper, as "user/name"; empty means ApifyActor
+	ApifyIndeed string // an Apify API token, for Indeed through a scraper there
+	IndeedActor string // that scraper; empty means IndeedActor
 }
 
 // Has reports whether everything one search needs is there.
@@ -80,6 +82,8 @@ func (k Keys) Has(source string) bool {
 		return strings.TrimSpace(k.SerpApi) != ""
 	case kindApify:
 		return strings.TrimSpace(k.Apify) != ""
+	case kindApifyIndeed:
+		return strings.TrimSpace(k.ApifyIndeed) != ""
 	}
 	return false
 }
@@ -104,6 +108,8 @@ func (c *Client) FindKeyed(ctx context.Context, source string, k Keys, q Query) 
 		out, err = c.findSerpApi(ctx, k, q)
 	case kindApify:
 		out, err = c.findApify(ctx, k, q)
+	case kindApifyIndeed:
+		out, err = c.findApifyIndeed(ctx, k, q)
 	default:
 		return nil, fmt.Errorf("sources: %q is not a search that takes a key", source)
 	}
@@ -134,7 +140,7 @@ func keyedErr(source string, err error) error {
 		return fmt.Errorf("%w (%d)", ErrBlockedHere, he.Status)
 	case he.Status == 401 || he.Status == 403, source == kindJooble && he.Status == 404:
 		return fmt.Errorf("%w (%d)", ErrKeyRefused, he.Status)
-	case source == kindApify && he.Status == 402:
+	case (source == kindApify || source == kindApifyIndeed) && he.Status == 402:
 		return fmt.Errorf("%w (%d)", ErrOutOfRequests, he.Status)
 	case he.Status == 429:
 		return fmt.Errorf("%w (%d)", ErrOutOfRequests, he.Status)

@@ -2,6 +2,21 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.53
+
+- **Indeed through Apify.** A second way to search Indeed, for when the Indeed connector of your Claude
+  account doesn't answer. A scraper on Apify runs Indeed's own search for each of your titles and hands
+  back every posting with its whole description; it needs nothing from your Claude account. It is under
+  Settings, Searching, Keys for job sources. If you already use LinkedIn through Apify, leave the token
+  empty and press Save: the same token is used. Then press Test, which runs one real search for 10
+  postings. With the usual scraper (curious_coder/indeed-scraper) 1,000 postings cost about 10 cents,
+  taken from the same Apify credit as LinkedIn through Apify. Another scraper can be named in the card.
+- A posting found this way is the same role as one from an Indeed alert, the connector or the side panel.
+- When Apify will not take a search or has no scraper by the name given, both Apify cards now say so in
+  Apify's words instead of "couldn't be reached".
+- Under VPN for blocked sources, the Apify line now covers both LinkedIn and Indeed through it.
+- Not tried against Apify itself from here: that needs your token. The first Test on your computer is the real check.
+
 ## 26.12.52
 
 - "Tick top 5" is gone from Today. The box on each section line and the one at the top do the ticking.

@@ -48,9 +48,10 @@ const (
 	kindFreeHire        = "freehire"
 	kindAdzuna          = "adzuna"
 	kindJooble          = "jooble"
-	kindJSearch         = "jsearch" // "Google for Jobs"
-	kindSerpApi         = "serpapi" // Google for Jobs through SerpApi
-	kindApify           = "apify"   // LinkedIn, through a scraper on Apify
+	kindJSearch         = "jsearch"     // "Google for Jobs"
+	kindSerpApi         = "serpapi"     // Google for Jobs through SerpApi
+	kindApify           = "apify"       // LinkedIn, through a scraper on Apify
+	kindApifyIndeed     = "apifyindeed" // Indeed, through a scraper on Apify
 )
 
 const (
@@ -151,7 +152,7 @@ type Client struct {
 type HTTPError struct {
 	Status int
 	URL    string
-	Body   string // the start of what came back, to tell a refusal's kind; never shown
+	Body   string // the start of what came back, to tell a refusal's kind; only Apify's reason for refusing a search is shown
 	// Wait is how long the site asked to be left alone (its Retry-After),
 	// zero when it did not say.
 	Wait time.Duration

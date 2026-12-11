@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -57,13 +58,53 @@ func (c *Client) findApify(ctx context.Context, k Keys, q Query) ([]Posting, err
 		"count": n, "rows": n, "maxItems": n, "scrapeCompany": false,
 		"title": q.Keywords, "location": q.Location, "publishedAt": published,
 	}
+	items, err := c.runApify(ctx, k.Apify, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	posts := parseApify(items)
+	// What the scraper gave back, so a problem can be told from "nothing new".
+	if len(posts) < len(items) {
+		var keys []string
+		for k := range items[0] {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		trace.Log("search", "apify: %d items, %d read as postings; first item has %s", len(items), len(posts), strings.Join(keys, ","))
+	} else {
+		trace.Log("search", "apify: %d postings", len(posts))
+	}
+	return posts, nil
+}
+
+// runApify starts a scraper with this input, waits for it and hands back
+// what it saved, one item a posting.
+func (c *Client) runApify(ctx context.Context, token, actor string, in map[string]any) ([]map[string]any, error) {
 	// Started, then asked after until it is done: each call is short, though
 	// the scraper itself takes a minute or more.
-	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(k.Apify)}
+	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(token)}
 	base := c.base(kindApify, apifyHost)
 	var run apifyRun
 	path := "/v2/acts/" + url.PathEscape(strings.ReplaceAll(actor, "/", "~")) + "/runs?timeout=240"
 	if err := c.keyedJSON(ctx, "POST", base+path, "api.apify.com"+path, headers, in, &run); err != nil {
+		// A search the scraper will not take, or a scraper that is not there,
+		// is said in Apify's own words: nothing else tells the person what to change.
+		var he *HTTPError
+		if errors.As(err, &he) && (he.Status == 400 || he.Status == 404) {
+			var said struct {
+				Error struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			json.Unmarshal([]byte(he.Body), &said)
+			why := plainLine(said.Error.Message)
+			if he.Status == 404 {
+				why = "Apify has no scraper named " + actor
+			} else if why == "" {
+				why = "Apify did not take the search"
+			}
+			return nil, &ScraperError{Why: why[:min(len(why), 240)]}
+		}
 		return nil, err
 	}
 	for run.Data.Status == "READY" || run.Data.Status == "RUNNING" || run.Data.Status == "" {
@@ -83,27 +124,21 @@ func (c *Client) findApify(ctx context.Context, k Keys, q Query) ([]Posting, err
 		if m := strings.TrimSpace(run.Data.Message); m != "" {
 			why += ": " + m[:min(len(m), 200)]
 		}
-		return nil, fmt.Errorf("sources: the Apify scraper stopped (%s)", why)
+		return nil, &ScraperError{Why: "the scraper stopped (" + why + ")"}
 	}
 	var items []map[string]any
 	path = "/v2/datasets/" + url.PathEscape(run.Data.Dataset) + "/items?clean=true&format=json"
 	if err := c.keyedJSON(ctx, "GET", base+path, "api.apify.com/v2/datasets/…/items", headers, nil, &items); err != nil {
 		return nil, err
 	}
-	posts := parseApify(items)
-	// What the scraper gave back, so a problem can be told from "nothing new".
-	if len(posts) < len(items) {
-		var keys []string
-		for k := range items[0] {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		trace.Log("search", "apify: %d items, %d read as postings; first item has %s", len(items), len(posts), strings.Join(keys, ","))
-	} else {
-		trace.Log("search", "apify: %d postings", len(posts))
-	}
-	return posts, nil
+	return items, nil
 }
+
+// ScraperError is a run on Apify that did not happen or did not finish, with
+// the reason. The reason is Apify's or the scraper's text: untrusted.
+type ScraperError struct{ Why string }
+
+func (e *ScraperError) Error() string { return "sources: apify: " + e.Why }
 
 type apifyRun struct {
 	Data struct {

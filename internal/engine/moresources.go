@@ -47,6 +47,8 @@ type SourceKeys struct {
 	SerpApi     string         `json:"serpapi,omitempty"`      // a SerpApi private key, for Google for Jobs
 	Apify       string         `json:"apify,omitempty"`        // an Apify API token
 	ApifyActor  string         `json:"apify_actor,omitempty"`  // the scraper; empty means the default
+	ApifyIndeed string         `json:"apify_indeed,omitempty"` // the Apify token Indeed is searched with
+	IndeedActor string         `json:"indeed_actor,omitempty"` // the Indeed scraper; empty means the default
 	Off         []string       `json:"off,omitempty"`          // sources switched off: "adzuna", "jooble", "jsearch", "serpapi", "alerts"
 	Limit       map[string]int `json:"limit,omitempty"`        // most requests a day, where the person set one
 	// Indeed: search Indeed through the person's Claude connector. Off
@@ -55,7 +57,7 @@ type SourceKeys struct {
 }
 
 func (k SourceKeys) forSources() sources.Keys {
-	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, SerpApi: k.SerpApi, Apify: k.Apify, ApifyActor: k.ApifyActor}
+	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, SerpApi: k.SerpApi, Apify: k.Apify, ApifyActor: k.ApifyActor, ApifyIndeed: k.ApifyIndeed, IndeedActor: k.IndeedActor}
 }
 
 func (k SourceKeys) off(id string) bool {
@@ -129,7 +131,15 @@ var keyedSources = map[string]keyedSource{
 		about: "LinkedIn's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and LinkedIn never sees Job Hunt asking. One request is one title on a full search; quick checks stay on LinkedIn's free public search.",
 		get:   "Apify charges per posting after its free monthly credit (about $1 for 1,000 with the usual scraper). Sign up, then copy your API token from Settings, API & Integrations.",
 		link:  "https://console.apify.com/settings/integrations"},
+	"apifyindeed": {name: "Indeed through Apify", perDay: 24,
+		about: "Indeed's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and it needs nothing from your Claude account. One request is one title on a full search.",
+		get:   "The same Apify account and token as LinkedIn through Apify: leave the token empty here to use that one. Apify charges per posting after its free monthly credit (about 10 cents for 1,000 with the usual scraper).",
+		link:  "https://console.apify.com/settings/integrations"},
 }
+
+// onApify says whether a source is a scraper run on Apify: slow to answer,
+// paid per posting, and checked without a run when its token is saved.
+func onApify(id string) bool { return id == "apify" || id == "apifyindeed" }
 
 // SourceState is what happened the last time one of these was asked.
 type SourceState struct {
@@ -255,6 +265,12 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 			if appID != "" {
 				k.ApifyActor = appID
 			}
+		case "apifyindeed":
+			// With nothing typed, the token saved for LinkedIn through Apify is used.
+			k.ApifyIndeed = firstOf(key, k.ApifyIndeed, k.Apify)
+			if appID != "" {
+				k.IndeedActor = appID
+			}
 		case "jsearch":
 			k.JSearch = firstOf(key, k.JSearch)
 			// Nothing said (a switch or a limit only): the key stays with the
@@ -303,7 +319,7 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 		return "", err
 	}
 	tried := false
-	if keyed && changed && !(id == "apify" && key == "") {
+	if keyed && changed && !(onApify(id) && key == "") {
 		// Tried before it is kept. This happens outside the lock: trying
 		// writes the source's state, which takes it too.
 		before := e.sourceStates()[id]
@@ -364,6 +380,8 @@ func (e *Engine) ForgetSource(id string) error {
 		k.SerpApi = ""
 	case "apify":
 		k.Apify, k.ApifyActor = "", ""
+	case "apifyindeed":
+		k.ApifyIndeed, k.IndeedActor = "", ""
 	}
 	delete(k.Limit, id)
 	err := e.S.Set(sourceKeysKey, k)
@@ -384,7 +402,7 @@ func keyedPlain(id string, err error) (string, time.Duration) {
 		hint := "Copy it again from where you got it and save it here"
 		if id == "adzuna" {
 			hint = "The Application ID and the Application Key go together: copy both again"
-		} else if id == "apify" {
+		} else if onApify(id) {
 			hint = "Copy the API token again from Apify's Settings, API & Integrations"
 		} else if id == "serpapi" {
 			hint = "Copy the private API key again from SerpApi's dashboard"
@@ -405,6 +423,10 @@ func keyedPlain(id string, err error) (string, time.Duration) {
 	var ve *vpn.Error
 	if errors.As(err, &ve) {
 		return vpnDown(name, ve), time.Hour
+	}
+	var se *sources.ScraperError
+	if errors.As(err, &se) {
+		return name + ": " + se.Why, 0
 	}
 	var he *sources.HTTPError
 	if errors.As(err, &he) || errors.Is(err, context.DeadlineExceeded) {
@@ -450,11 +472,11 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 	if all := p.Titles.All(); len(all) > 0 {
 		title = all[0].Title
 	}
-	if id == "apify" && !real {
+	if onApify(id) && !real {
 		// Checked without running a scraper, which would cost.
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		if err := e.Src.TestApify(cctx, keys.Apify); err != nil {
+		if err := e.Src.TestApify(cctx, firstOf(map[bool]string{true: keys.ApifyIndeed}[id == "apifyindeed"], keys.Apify)); err != nil {
 			why, _ := keyedPlain(id, err)
 			e.setSourceState(id, func(s *SourceState) { s.Error, s.ErrorAt = why, e.Now().Unix() })
 			e.S.Changed("connections", "runs")
@@ -466,7 +488,7 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 	}
 	q := keyedQuery(p, title, searchedPlaces(p)[0].Town, 7*24*time.Hour)
 	q.Max = 5
-	if id == "apify" {
+	if onApify(id) {
 		q.Max = 10 // some scrapers will not run for fewer; about a cent
 	}
 	if id == "adzuna" && !sources.AdzunaCovers(q.Country) {
@@ -474,7 +496,7 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 		q.Country, q.Location = "GB", ""
 	}
 	wait := 40 * time.Second
-	if id == "apify" {
+	if onApify(id) {
 		wait = 5 * time.Minute // a scraper run starts, works and finishes
 	}
 	cctx, cancel := context.WithTimeout(ctx, wait)
@@ -583,7 +605,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 			stats.reading(id, title)
 			used++
 			wait := 40 * time.Second
-			if id == "apify" {
+			if onApify(id) {
 				wait = 5 * time.Minute // a scraper run takes a minute or two
 			}
 			cctx, cancel := context.WithTimeout(ctx, wait)
@@ -680,6 +702,9 @@ func (e *Engine) MoreSources() []MoreSource {
 		}
 		if id == "apify" {
 			m.Actor = k.ApifyActor
+		}
+		if id == "apifyindeed" {
+			m.Actor = k.IndeedActor
 		}
 		m.VPN = vpnName(k, id)
 		if id == "jsearch" {

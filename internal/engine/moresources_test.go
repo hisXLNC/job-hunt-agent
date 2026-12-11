@@ -170,7 +170,7 @@ func TestKeyedSourcesAreSearched(t *testing.T) {
 		t.Fatalf("test of a refused key: %v", err)
 	}
 	for _, m := range e.MoreSources() {
-		want := map[string]string{"adzuna": "working", "jooble": "problem", "jsearch": "working", "serpapi": "none", "apify": "none", "indeed": "none", "alerts": "none"}[m.ID]
+		want := map[string]string{"adzuna": "working", "jooble": "problem", "jsearch": "working", "serpapi": "none", "apify": "none", "apifyindeed": "none", "indeed": "none", "alerts": "none"}[m.ID]
 		if m.State != want {
 			t.Errorf("%s: state %q, want %q (%s)", m.ID, m.State, want, m.Note)
 		}
@@ -227,7 +227,7 @@ func TestKeyedSourcesAreSearched(t *testing.T) {
 		rows[r.ID] = r
 		order = append(order, r.ID)
 	}
-	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,eluta,freehire,himalayas,wwr,sites,adzuna,jooble,jsearch,serpapi,apify,indeed,alerts" {
+	if got := strings.Join(order, ","); got != "boards,linkedin,jobbank,eluta,freehire,himalayas,wwr,sites,adzuna,jooble,jsearch,serpapi,apify,apifyindeed,indeed,alerts" {
 		t.Errorf("sources listed: %s", got)
 	}
 	for id, want := range map[string]string{"boards": "working", "jobbank": "off", "freehire": "off", "eluta": "off", "himalayas": "off", "wwr": "off", "sites": "none", "adzuna": "working", "jooble": "working", "jsearch": "working", "alerts": "none"} {

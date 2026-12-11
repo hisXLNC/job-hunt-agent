@@ -35,7 +35,7 @@ var vpnChoices = []struct{ ID, Name string }{
 	{"jooble", "Jooble"},
 	{"jsearch", "Google for Jobs"},
 	{"serpapi", "Google for Jobs through SerpApi"},
-	{"apify", "LinkedIn through Apify"},
+	{"apify", "Apify (LinkedIn and Indeed through it)"},
 	{"logos", "Employers' logos (their websites, icons and the company lookup)"},
 }
 
@@ -179,6 +179,7 @@ func (e *Engine) SetThrough(id string, on bool) error {
 // the VPN, when there is one and it doesn't go through it already. It says
 // whether it did, so the caller can ask again at once.
 func (e *Engine) throughByItself(id string, err error) bool {
+	id = vpnID(id)
 	if !errors.Is(err, sources.ErrBlockedHere) {
 		return false
 	}
@@ -213,6 +214,7 @@ func (e *Engine) offVPNByItself(id string) bool {
 
 // blockedPlain adds to a country refusal what can be done about it.
 func (e *Engine) blockedPlain(id string, err error, why string) string {
+	id = vpnID(id)
 	if !errors.Is(err, sources.ErrBlockedHere) {
 		return why
 	}
@@ -227,8 +229,18 @@ func (e *Engine) blockedPlain(id string, err error, why string) string {
 	return why
 }
 
+// vpnID is the VPN choice a source's requests travel under: both searches
+// on Apify go to the one Apify.
+func vpnID(id string) string {
+	if id == "apifyindeed" {
+		return "apify"
+	}
+	return id
+}
+
 // vpnName is the server a source goes through, or "".
 func vpnName(k SourceKeys, id string) string {
+	id = vpnID(id)
 	if k.VPN == "" || !slices.Contains(k.Through, id) {
 		return ""
 	}
