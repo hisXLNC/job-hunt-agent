@@ -2,6 +2,14 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.54
+
+- **The computer can sleep again.** Under "Keep this computer awake", the usual choice kept Windows awake
+  for every small job, and the check for new postings every 20 minutes was one of them. Each check reset
+  Windows' sleep timer, so a computer set to sleep after 15 or 30 minutes never did. Now only full searches,
+  preparing documents, installing an update and the other long jobs hold it awake, and none for more than two
+  hours. The choice is now called "During full searches and writing". "Always" still means always.
+
 ## 26.12.53
 
 - **Indeed through Apify.** A second way to search Indeed, for when the Indeed connector of your Claude

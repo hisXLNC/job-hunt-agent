@@ -429,7 +429,7 @@ func (e *Engine) WantsAwake() bool {
 	case "off":
 		return false
 	}
-	return e.anyJobBut("")
+	return e.holdsAwake(time.Now())
 }
 
 // Tell shows a notification on this computer, if they are on, and keeps it

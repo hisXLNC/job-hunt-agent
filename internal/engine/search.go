@@ -399,7 +399,7 @@ func (st *RunStats) missed(kind, why string) {
 func (e *Engine) StartSearch(kind string) bool {
 	doing := "Searching every source"
 	if kind == "fast" {
-		doing = "Checking for postings under an hour old"
+		doing = "Checking for postings under an hour old" // holdsAwake knows it by these words
 	} else if kind == "force" {
 		doing = "Searching every source, a week back"
 	}

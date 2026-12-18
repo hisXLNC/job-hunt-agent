@@ -147,6 +147,36 @@ func (j *task) percent(now time.Time) int {
 }
 
 // Jobs lists what is running now, oldest first.
+// Work that holds the computer awake under "While Job Hunt is working": the
+// long jobs the person waits on. The quick checks (new postings every 20
+// minutes, the inbox, followed employers) are left out: each one would reset
+// Windows' sleep timer, and with one every few minutes the computer never slept.
+var awakeJobs = []string{"search", "prepare:", "update", "old", "cvredo", "reshape:", "rescore", "claude-install", "arriving"}
+
+// awakeMost is how long one job may hold the computer awake. A job still
+// running after that is more likely stuck than busy.
+const awakeMost = 2 * time.Hour
+
+// holdsAwake says whether a job the person waits on is running.
+func (e *Engine) holdsAwake(now time.Time) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, j := range e.jobs {
+		if j.doing == "" || j.stopped || now.Sub(j.started) > awakeMost {
+			continue
+		}
+		if j.name == "search" && strings.HasPrefix(j.doing, "Checking for postings under") {
+			continue // the quick check
+		}
+		for _, w := range awakeJobs {
+			if j.name == w || (strings.HasSuffix(w, ":") && strings.HasPrefix(j.name, w)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // anyJobBut says whether anything the person would see is running, other than the named job.
 func (e *Engine) anyJobBut(name string) bool {
 	e.mu.Lock()
