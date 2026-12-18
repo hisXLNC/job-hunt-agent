@@ -755,13 +755,16 @@ function computerRows(d, route) {
   const st = app.state, lk = st.look || {}, b = d.backups, fl = d.files, o = d.old?.old;
   const word = (key, i) => { const L = LOOKS[i]; return (L[3].find(x => x[0] === (lk[key] || L[3][0][0])) || L[3][0])[1]; };
   const theme = (THEMES.find(x => x[0] === (st.theme || 'light')) || THEMES[0])[1];
-  const notes = h => h.text.split('\n').filter(l => l.trim()).map(l => html`<li>${l.replace(/^[-*]\s+/, '').replace(/\*\*/g, '')}</li>`);
+  const notes = h => changeItems(h.text).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`);
+  const mine = d.history?.find(h => h.version === d.version);
   const version = html`<div class="col g4" data-set="version">
       ${d.update ? html`<div class="s" style="background:var(--accent-soft);padding:9px 11px;border-radius:var(--r-m)"><div class="row"><b class="grow">Version ${d.update.version} is ready.</b>${st.can_install ? html`<button class="btn sm p" data-update title="Downloads it, checks it is the file that was published, installs it and starts Job Hunt again. About a minute. Your data stays.">Install now</button>` : html`<a class="btn sm p" href="${d.update.url}">Download the installer</a>`}</div>
         ${st.can_install ? '' : html`<p class="xs m mt1">This copy wasn't put here by the installer, so it can't replace itself. Run the installer; your data stays.</p>`}
         ${d.update.notes ? html`<details class="mt2"><summary class="xs">What changes</summary><div class="news xs mt1"><ul class="g2" style="margin:0 0 0 18px;display:grid">${changeItems(d.update.notes).slice(0, 10).map(l => html`<li>${l.replace(/\*\*/g, '')}</li>`)}</ul></div></details>` : ''}</div>`
         : html`<p class="s m">Job Hunt ${d.version} is the newest version${st.update_checked ? html` · looked ${rel(st.update_checked)}` : ''}.</p>`}
-      <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div></div>`;
+      <div class="row"><button class="btn sm" data-act="checkupdate" data-busy="Looking…" title="Asks now whether a newer version has been published.">Check for a newer version</button></div>
+      ${mine ? html`<details open><summary class="s">What changed in ${d.version}, the one you have</summary><div class="news mt2"><ul>${notes(mine)}</ul></div></details>` : ''}
+      ${d.history?.length > 1 ? html`<a class="s" href="${with_(route, { open: 'history', hl: '' })}">What changed in earlier versions</a>` : ''}</div>`;
   const data = html`<div class="col g4" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer:</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:var(--r-s);word-break:break-all">${d.dir}</code>
       <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div></div>`;
   const stop = html`<div class="col g4" data-set="stop"><p class="s m">Job Hunt keeps searching while its window is closed. Stopping it stops the searching too, until you start it again from the Start menu.</p>

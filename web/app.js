@@ -374,7 +374,7 @@ function pilot() {
   const up = !st.update || installing ? '' : st.can_install
     ? html`<button class="upd" data-update title="Downloads version ${st.update.version}, checks it and installs it. Job Hunt comes back by itself in about a minute; your data stays.">Version ${st.update.version} is ready · Install now</button>`
     : html`<a class="upd" href="${st.update.url}" title="Downloads the installer. Run it and Job Hunt restarts on the new version; your data stays.">Version ${st.update.version} is ready · Download</a>`;
-  const ver = html`<a class="ver" href="#/settings/computer" title="The version you are running. Opens Settings, This computer: updates, your data folder and copies.">Job Hunt ${st.version}</a>`;
+  const ver = html`<a class="ver" href="#/settings/computer?open=version" data-ver title="The version you are running. Looks for a newer one now and shows what changed.">Job Hunt ${st.version}</a>`;
   if (!cl.engine) return html`${up}<h6><span class="dot off"></span>Not connected</h6><a href="#/settings/connections" class="pl">Connect Claude</a> and Job Hunt starts searching.${ver}`;
   const jobs = s.jobs || [];
   const foot = html`<div class="foot">Watching ${s.sources} sources · ${cl.calls} Claude calls today via ${how}${cl.engine === 'api' ? html` · $${cl.today.toFixed(2)}` : ''}</div>${ver}`;
@@ -586,6 +586,17 @@ document.addEventListener('click', async ev => {
   const go = ev.target.closest('[data-resume]');
   if (go) { ev.preventDefault(); try { await post('jobs/resume'); } catch (e) { toast(e.message, true); } refreshState(); return; }
   if (ev.target.closest('[data-seen]')) { document.getElementById('whatsnew')?.remove(); post('update/seen').catch(() => {}); carryBox(); return; }
+  // The version number: open Updates, look for a newer version, and show it.
+  const ver = ev.target.closest('[data-ver]');
+  if (ver) {
+    ev.preventDefault();
+    const to = ver.getAttribute('href');
+    if (location.hash !== to) location.hash = to;
+    try { const r = await post('update/check'); toast(r.update ? `Version ${r.update.version} is ready` : `Job Hunt ${app.state.version} is the newest version`); } catch (e) { toast(e.message, true); }
+    await refreshState();
+    if (location.hash === to) navigate();
+    return;
+  }
   const upd = ev.target.closest('[data-update]');
   if (upd) { ev.preventDefault(); upd.disabled = true; try { const r = await post('update/install'); toast(r?.waiting ? 'It installs as soon as what Job Hunt is doing now has finished. Nothing is cut short.' : 'Installing. Job Hunt comes back by itself in about a minute.'); } catch (e) { toast(e.message, true); } refreshState(); return; }
   const b = ev.target.closest('[data-stop]');

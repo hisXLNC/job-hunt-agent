@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.55
+
+- **Click the version number** at the bottom left and Job Hunt looks for a newer version there and then,
+  says what it found, and opens Updates with what changed in the version you have. Before, it only opened
+  Settings, This computer, and did nothing when you were already there.
+- Under "What changed in each version", each change is one item again instead of being cut at every line.
+
 ## 26.12.54
 
 - **The computer can sleep again.** Under "Keep this computer awake", the usual choice kept Windows awake
