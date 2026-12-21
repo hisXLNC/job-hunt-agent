@@ -1070,6 +1070,10 @@ func (e *Engine) ingestBand(companyID int64, post sources.Posting, p store.Profi
 	e.noteEmployerLooks(companyID, post)
 	seenAs := PostingOutcome{Title: post.Title, Company: post.Company, Location: post.Location}
 	if id, _, seen := e.S.SeenRole(post.Key); seen {
+		// The same posting again: from the same place, or from another that
+		// knows it by the same key (Indeed's job key through Apify, the
+		// connector and alert e-mails). Either way, noted for the overlap.
+		e.S.SeenThrough(id, post.Source)
 		e.S.TouchRole(id, post.Applicants, post.Description)
 		seenAs.RoleID, seenAs.Outcome = id, "here"
 		stats.decided(seenAs)

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"jobhunt/internal/sources"
 	"strings"
 	"sync"
 	"testing"
@@ -208,5 +209,42 @@ func TestRejectionsGuideTailoring(t *testing.T) {
 	var raw json.RawMessage
 	if ok, _ := e.S.Get("results", &raw); !ok {
 		t.Fatal("the reading itself was lost")
+	}
+}
+
+// The same job reaching Job Hunt from several sources is counted as shared:
+// by the same key (Indeed through Apify, then an Indeed alert), and by a
+// title written another way (Adzuna's copy of a LinkedIn posting).
+func TestOverlapCountsTheSameJobFromEverySource(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	p := e.S.Profile()
+	c, _, _ := e.S.UpsertCompany(store.Company{Name: "Maple Bank", State: "suggested"})
+	stats := RunStats{Kind: "full", ByPlace: map[string][2]int{}, ClearedBy: map[string]int{}}
+	in := func(src, key, title, place string) int64 {
+		id, _, _ := e.ingest(c.ID, sources.Posting{Source: src, Key: key, Company: "Maple Bank", Title: title, Location: place, URL: "https://example.com/" + key, Description: "Own the tax engine.", Applicants: -1}, p, &stats)
+		return id
+	}
+	a := in("indeed", "alert:indeed:a1b2c3d4e5f60718", "Senior Tax Analyst", "Toronto, ON")
+	if b := in("alert:indeed", "alert:indeed:a1b2c3d4e5f60718", "Senior Tax Analyst", "Toronto, ON"); b != a {
+		t.Fatalf("the alert's copy is role %d, not %d", b, a)
+	}
+	l := in("linkedin", "linkedin:4012345678", "Tax Technology Manager", "Toronto, Ontario, Canada")
+	if d := in("adzuna", "adzuna:77", "Tax Technology Mgr (Hybrid)", "Toronto"); d != l {
+		t.Fatalf("Adzuna's copy is role %d, not %d", d, l)
+	}
+	in("adzuna", "adzuna:78", "Payroll Clerk", "Toronto")
+	got := map[string]OverlapRow{}
+	for _, o := range e.Insights(30).Overlap {
+		got[o.Label] = o
+	}
+	if o := got["Adzuna"]; o.Seen != 2 || o.Only != 1 {
+		t.Fatalf("Adzuna: %+v (all %+v)", o, got)
+	}
+	if o := got["Indeed"]; o.Seen != 1 || o.Only != 0 {
+		t.Fatalf("Indeed: %+v (all %+v)", o, got)
+	}
+	if o := got["Job alert mail"]; o.Seen != 1 || o.Only != 0 {
+		t.Fatalf("alerts: %+v (all %+v)", o, got)
 	}
 }

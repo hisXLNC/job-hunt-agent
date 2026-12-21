@@ -258,6 +258,23 @@ func (s *Store) SeenThrough(roleID int64, source string) {
 	s.db.Exec(`INSERT OR IGNORE INTO role_seen(role_id, source, at) VALUES(?,?,?)`, roleID, source, s.now())
 }
 
+// GoodSince is the roles first seen since a moment whose fit is at least min.
+func (s *Store) GoodSince(since int64, min int) map[int64]bool {
+	out := map[int64]bool{}
+	rows, err := s.db.Query(`SELECT id FROM roles WHERE first_seen_at >= ? AND fit >= ?`, since, min)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			out[id] = true
+		}
+	}
+	return out
+}
+
 // RoleSources lists, for roles first seen since a moment, every source each
 // was seen through (its own first).
 func (s *Store) RoleSources(since int64) (map[int64][]string, error) {

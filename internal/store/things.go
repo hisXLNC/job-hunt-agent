@@ -458,18 +458,69 @@ func (s *Store) RoleByURL(link string) (id int64, closed string, ok bool) {
 // same place, so the same job seen through two places is one role. A role
 // the person said no to is preferred, so a repost of it stays closed.
 func (s *Store) SimilarRole(companyID int64, title, location string) (id int64, closed string, ok bool) {
-	rows, err := s.db.Query(`SELECT id, closed, location FROM roles WHERE company_id = ? AND lower(title) = lower(?) ORDER BY (closed = 'no') DESC, id DESC`, companyID, strings.TrimSpace(title))
+	rows, err := s.db.Query(`SELECT id, closed, location, title FROM roles WHERE company_id = ? ORDER BY (closed = 'no') DESC, id DESC`, companyID)
 	if err != nil {
 		return 0, "", false
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var loc string
-		if rows.Scan(&id, &closed, &loc) == nil && samePlace(loc, location) {
+		var loc, t string
+		if rows.Scan(&id, &closed, &loc, &t) == nil && samePlace(loc, location) && SameTitle(t, loc, title, location) {
 			return id, closed, true
 		}
 	}
 	return 0, "", false
+}
+
+// SameTitle says whether two titles name the same job, the way job sites
+// write them differently: "Sr. Tax Analyst (Hybrid)" and "Senior Tax
+// Analyst - Toronto" are one job. Only shortenings, the way of working and
+// the job's own town are let go; any other word keeps two titles apart.
+func SameTitle(a, aPlace, b, bPlace string) bool {
+	towns := map[string]bool{}
+	for _, p := range []string{aPlace, bPlace} {
+		for _, w := range titleWords(strings.Split(p+",", ",")[0]) {
+			towns[w] = true
+		}
+	}
+	x, y := titleCore(a, towns), titleCore(b, towns)
+	return x != "" && x == y
+}
+
+var titleShort = map[string]string{"sr": "senior", "snr": "senior", "jr": "junior", "mgr": "manager", "mngr": "manager", "assoc": "associate", "asst": "assistant", "coord": "coordinator", "admin": "administrator", "acct": "accountant"}
+
+// Words that say how or where the job is done, not what it is.
+var titleHow = map[string]bool{"remote": true, "hybrid": true, "onsite": true, "on": true, "site": true, "in": true, "office": true, "full": true, "part": true, "time": true, "fulltime": true, "parttime": true,
+	"contract": true, "permanent": true, "temporary": true, "temp": true, "ft": true, "pt": true, "canada": true}
+
+func titleWords(s string) []string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		} else if r == '&' {
+			b.WriteString(" and ")
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	words := strings.Fields(b.String())
+	for i, w := range words {
+		if long, ok := titleShort[w]; ok {
+			words[i] = long
+		}
+	}
+	return words
+}
+
+// titleCore is a title's words with the way of working and the town taken
+// off its end.
+func titleCore(t string, towns map[string]bool) string {
+	words := titleWords(t)
+	for len(words) > 1 && (titleHow[words[len(words)-1]] || towns[words[len(words)-1]]) {
+		words = words[:len(words)-1]
+	}
+	return strings.Join(words, " ")
 }
 
 // samePlace compares two location strings by their first part (the city).

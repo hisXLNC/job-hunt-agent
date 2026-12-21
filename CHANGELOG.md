@@ -2,6 +2,23 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.56
+
+- **"Where roles turn up" on Progress counts the same job once.** It was making most sources look as if
+  they found jobs nobody else did, for three reasons, all fixed:
+  - The same posting reaching Job Hunt a second way under the same job key (an Indeed job found through
+    Apify and then in an Indeed alert, or through the connector) wasn't noted as seen there too.
+  - Two copies of a job matched only when the title was written exactly the same. Now "Sr." and "Senior",
+    "Mgr" and "Manager", and "(Hybrid)", "Full-time" or the town on the end of a title don't keep two
+    copies apart. Any other word still does, so "Senior Tax Analyst" and "Tax Analyst" stay two roles.
+  - Job alert e-mails showed as one row per site ("Alert:indeed", "Alert:linkedin"), and the sources with
+    keys had their inner names ("Jsearch", "Serpapi"). Now they read "Job alert mail", "Google for Jobs" and so on.
+- The table has a new column, "Good fits only here": of what a source alone found, how many fit you 70 or
+  more. That's the number to look at when deciding whether a paid source earns its keep.
+- Only jobs found from now on are counted the new way, so give it a week or two before judging a source.
+- Because copies of a job now match more often, a role you said no to also stays closed when it turns up
+  again with its title written differently.
+
 ## 26.12.55
 
 - **Click the version number** at the bottom left and Job Hunt looks for a newer version there and then,

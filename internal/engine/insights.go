@@ -44,6 +44,9 @@ type OverlapRow struct {
 	Seen   int    `json:"seen"`
 	Only   int    `json:"only"`
 	Shared int    `json:"shared"`
+	// OnlyGood is the roles only this source found that fit 70 or more:
+	// what it adds that is worth having.
+	OnlyGood int `json:"only_good"`
 }
 
 // RejectView is how the no's in the period went.
@@ -164,6 +167,12 @@ func floorPerYear(p store.Profile) int {
 var sourceNames = map[string]string{"linkedin": "LinkedIn", "greenhouse": "Employers' own boards", "lever": "Employers' own boards", "ashby": "Employers' own boards", "smartrecruiters": "Employers' own boards", "workday": "Employers' own boards", "manual": "Added by you", "extension": "Sent from your browser", "indeed": "Indeed", "jobbank": "Job Bank", "freehire": "FreeHire", "eluta": "Eluta", "himalayas": "Himalayas", "wwr": "We Work Remotely", "mail": "Job alert mail", "alerts": "Job alert mail", "lead": "From a lead", "old": "The old Job Hunt"}
 
 func sourceName(s string) string {
+	if strings.HasPrefix(s, "alert:") {
+		return "Job alert mail" // "alert:indeed", "alert:linkedin", …
+	}
+	if k, ok := keyedSources[s]; ok {
+		return k.name // Adzuna, Jooble, Google for Jobs, …
+	}
 	if n, ok := sourceNames[s]; ok {
 		return n
 	}
@@ -310,8 +319,9 @@ func (e *Engine) Insights(days int) InsightsPage {
 
 	// Overlap between sources: which places show roles nobody else does.
 	srcs, _ := s.RoleSources(from)
+	goodIDs := s.GoodSince(from, 70)
 	byLabel := map[string]*OverlapRow{}
-	for _, list := range srcs {
+	for id, list := range srcs {
 		labels := map[string]bool{}
 		for _, x := range list {
 			labels[sourceName(x)] = true
@@ -328,6 +338,9 @@ func (e *Engine) Insights(days int) InsightsPage {
 			o.Seen++
 			if len(labels) == 1 {
 				o.Only++
+				if goodIDs[id] {
+					o.OnlyGood++
+				}
 			} else {
 				o.Shared++
 			}
