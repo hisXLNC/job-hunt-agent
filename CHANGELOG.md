@@ -2,6 +2,13 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.61
+
+- **Michael Page is searched properly again.** When it had no jobs for one title, Job Hunt took that for a page that
+  had moved and left the whole site alone for a day. Now it carries on with your other titles. The same goes for any
+  other job site that answers this way.
+- **Progress opens faster**, most of all once Job Hunt has seen many thousands of postings.
+
 ## 26.12.60
 
 - **The old app is now called "Job Hunt Classic"** instead of "Job Hunt Old": in its shortcuts, in Windows' list of

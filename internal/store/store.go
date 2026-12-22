@@ -343,6 +343,13 @@ ALTER TABLE leads ADD COLUMN likes INTEGER NOT NULL DEFAULT -1;
 	`
 ALTER TABLE cvs ADD COLUMN aside INTEGER NOT NULL DEFAULT 0;
 `,
+	// 10: Progress counts roles by when they were seen and
+	// applied to, dozens of times a page. Without these, every count read
+	// the whole table.
+	`
+CREATE INDEX roles_seen ON roles(first_seen_at, stage, closed);
+CREATE INDEX roles_applied ON roles(applied_at);
+`,
 }
 
 // Open opens (creating and upgrading if needed) the database at path.

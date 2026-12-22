@@ -291,6 +291,27 @@ func TestReadSite(t *testing.T) {
 
 // A name that points at this computer is refused when the connection is
 // made, whatever the address looked like.
+// A site that answers a search that found nothing with a 404 has not moved;
+// one whose page is not there has.
+func TestASearchThatFoundNothingIsNotAMove(t *testing.T) {
+	c := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(404)
+		if r.URL.Path == "/jobs/product-owner/ontario" {
+			w.Write([]byte("<html><body>" + strings.Repeat("<p>Menu</p>", 9000) + "<p>Sorry, your search returned no results.</p></body></html>"))
+			return
+		}
+		w.Write([]byte("<html><body>This page could not be found.</body></html>"))
+	}), "page")
+	s := Site{ID: "example", Name: "Example Staffing", URL: "https://www.example.com/jobs/{title-}/{place-}"}
+	if got, err := c.ReadSite(context.Background(), s, "Product Owner", "Ontario"); err != nil || len(got) != 0 {
+		t.Errorf("a search that found nothing: %v, %v; want no postings and no error", got, err)
+	}
+	var he *HTTPError
+	if _, err := c.ReadSite(context.Background(), s, "Analyst", "Ontario"); !errors.As(err, &he) || he.Status != 404 {
+		t.Errorf("a page that is gone: %v, want the 404", err)
+	}
+}
+
 func TestNoPrivateConnections(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("secret")) }))
 	defer srv.Close()

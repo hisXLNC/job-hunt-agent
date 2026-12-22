@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -157,7 +158,13 @@ type HTTPError struct {
 	// Wait is how long the site asked to be left alone (its Retry-After),
 	// zero when it did not say.
 	Wait time.Duration
+	// NoResults is set on a 404 whose page says the search found nothing:
+	// some sites answer that way when they have no such job today.
+	NoResults bool
 }
+
+// noResultsRe is how a site's search page says it found nothing.
+var noResultsRe = regexp.MustCompile(`(?i)(search|query) (has )?(returned|found) (no|0) (results|jobs)|no (matching )?(jobs|vacancies) (were )?found`)
 
 func (e *HTTPError) Error() string {
 	return fmt.Sprintf("sources: HTTP %d from %s", e.Status, e.URL)
@@ -380,12 +387,18 @@ func (c *Client) do(ctx context.Context, method, rawURL, accept string, body []b
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		head, _ := io.ReadAll(io.LimitReader(resp.Body, 400))
+		most := int64(400)
+		if resp.StatusCode == http.StatusNotFound && accept == acceptHTML {
+			most = 1 << 20 // the whole page, to see whether it is a search that found nothing
+		}
+		head, _ := io.ReadAll(io.LimitReader(resp.Body, most))
+		none := resp.StatusCode == http.StatusNotFound && noResultsRe.Match(head)
+		head = head[:min(len(head), 400)]
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) // lets the connection be reused
 		if linkedIn && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == 999) {
 			c.restLinkedIn(linkedInRest)
 		}
-		return nil, nil, &HTTPError{Status: resp.StatusCode, URL: rawURL, Body: string(head), Wait: retryAfter(resp.Header.Get("Retry-After"), c.clock())}
+		return nil, nil, &HTTPError{Status: resp.StatusCode, URL: rawURL, Body: string(head), Wait: retryAfter(resp.Header.Get("Retry-After"), c.clock()), NoResults: none}
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {

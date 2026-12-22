@@ -87,6 +87,10 @@ func (c *Client) ReadSite(ctx context.Context, s Site, title, place string) ([]P
 	}
 	body, final, rendered, err := c.open(ctx, u.String(), s.Browser)
 	if err != nil {
+		var he *HTTPError
+		if s.Searches() && errors.As(err, &he) && he.NoResults {
+			return nil, nil // the site has no such job today; it has not moved
+		}
 		return nil, err
 	}
 	out := parsePage(body, final, s, link, place)
