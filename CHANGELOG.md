@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.59
+
+- **Full searches no longer get skipped.** When a full search came due, Job Hunt could go on missing it until it was
+  restarted, and ran only quick checks. Whether that happened depended on the moment the app had started. A search
+  missed this way runs as soon as this version starts.
+
 ## 26.12.58
 
 - **Quick checks now search LinkedIn and Indeed through Apify**, about once an hour, if you have those

@@ -65,9 +65,10 @@ func (e *Engine) SetSchedule(sc Schedule) error {
 }
 
 // nextTimes says when the next fast check and the next full search are due.
-func (e *Engine) nextTimes() (fast, full int64) {
+func (e *Engine) nextTimes() (fast, full int64) { return e.nextTimesAt(e.Now()) }
+
+func (e *Engine) nextTimesAt(now time.Time) (fast, full int64) {
 	st := e.searchState()
-	now := e.Now()
 	sc := e.Schedule()
 	switch {
 	case sc.FastMinutes == 0:
@@ -91,6 +92,20 @@ func (e *Engine) nextTimes() (fast, full int64) {
 		}
 	}
 	return fast, nextFullAt(now, st.LastFull, sc.Full).Unix()
+}
+
+// dueSearch says which search is due at now: "full", "fast" or none. The times
+// are worked out from the same now they are compared with: a search that is due
+// is given as now, so a clock read a second later would never be reached.
+func (e *Engine) dueSearch(now time.Time) string {
+	fast, full := e.nextTimesAt(now)
+	switch {
+	case now.Unix() >= full:
+		return "full"
+	case now.Unix() >= fast:
+		return "fast"
+	}
+	return ""
 }
 
 // nextFull is the first scheduled time after the last full search; if one was
@@ -174,13 +189,9 @@ func (e *Engine) tick() {
 	if e.LLM().Engine == "" {
 		return
 	}
-	fast, full := e.nextTimes()
-	switch {
-	case now.Unix() >= full:
-		e.StartSearch("full")
-	case now.Unix() >= fast:
-		e.StartSearch("fast")
-	default:
+	if due := e.dueSearch(now); due != "" {
+		e.StartSearch(due)
+	} else {
 		if rest, _, _ := e.meter.Resting(); rest {
 			return
 		}
