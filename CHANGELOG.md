@@ -2,6 +2,25 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.58
+
+- **Quick checks now search LinkedIn and Indeed through Apify**, about once an hour, if you have those
+  switched on. LinkedIn is asked for all your titles in one go, Indeed for three titles at a time. Before,
+  Apify was used on full searches only.
+- **Fewer postings are paid for twice.** LinkedIn through Apify is asked for what is new since each title was last
+  searched, and a little before, where each full search used to ask for the whole day again. What a scraper
+  had found when it stopped part-way is kept. The most postings
+  a title may bring, which LinkedIn's usual scraper had stopped heeding, holds again (100).
+- **A monthly spending limit for Apify**, $25 unless you change it, on the Apify cards under Settings,
+  Searching. Job Hunt asks Apify what was used. When spending runs ahead of the month, quick checks ask
+  less often; at the limit nothing more is asked until Apify's next month.
+- **Quick checks read Workday boards and careers pages** of employers you follow: up to six each time, each
+  about once an hour. They were read on full searches only.
+- **New source, off until you save it: Employers' career sites through Apify.** Postings straight from
+  employers' own hiring systems, including employers you don't follow. It is asked once a day for at most 50
+  postings, which costs up to 60 cents a day and counts towards the limit.
+- "Where roles turn up" on Progress shows how many applications and interviews came from each source.
+
 ## 26.12.57
 
 - **Jobs that 26.12.56 hid come back.** It took some different jobs for copies of one: with contract work

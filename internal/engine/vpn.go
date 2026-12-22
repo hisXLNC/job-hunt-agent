@@ -35,7 +35,7 @@ var vpnChoices = []struct{ ID, Name string }{
 	{"jooble", "Jooble"},
 	{"jsearch", "Google for Jobs"},
 	{"serpapi", "Google for Jobs through SerpApi"},
-	{"apify", "Apify (LinkedIn and Indeed through it)"},
+	{"apify", "Apify (everything searched through it)"},
 	{"logos", "Employers' logos (their websites, icons and the company lookup)"},
 }
 
@@ -232,7 +232,7 @@ func (e *Engine) blockedPlain(id string, err error, why string) string {
 // vpnID is the VPN choice a source's requests travel under: both searches
 // on Apify go to the one Apify.
 func vpnID(id string) string {
-	if id == "apifyindeed" {
+	if onApify(id) {
 		return "apify"
 	}
 	return id

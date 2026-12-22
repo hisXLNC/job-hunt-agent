@@ -35,29 +35,33 @@ const (
 
 // SourceKeys is what the person saved for the searches that take a key.
 type SourceKeys struct {
-	AdzunaID    string         `json:"adzuna_id,omitempty"`
-	AdzunaKey   string         `json:"adzuna_key,omitempty"`
-	AdzunaPaid  bool           `json:"adzuna_paid,omitempty"` // a paid licence, not the test key
-	Jooble      string         `json:"jooble,omitempty"`
-	VPN         string         `json:"vpn,omitempty"`        // a WireGuard file (vpn.go)
-	Through     []string       `json:"through,omitempty"`    // the sources whose requests go through it
-	OldVPN      string         `json:"adzuna_vpn,omitempty"` // 26.11.55 kept the file for Adzuna alone
-	JSearch     string         `json:"jsearch,omitempty"`
-	JSearchFrom string         `json:"jsearch_from,omitempty"` // "rapidapi" or "openwebninja"
-	SerpApi     string         `json:"serpapi,omitempty"`      // a SerpApi private key, for Google for Jobs
-	Apify       string         `json:"apify,omitempty"`        // an Apify API token
-	ApifyActor  string         `json:"apify_actor,omitempty"`  // the scraper; empty means the default
-	ApifyIndeed string         `json:"apify_indeed,omitempty"` // the Apify token Indeed is searched with
-	IndeedActor string         `json:"indeed_actor,omitempty"` // the Indeed scraper; empty means the default
-	Off         []string       `json:"off,omitempty"`          // sources switched off: "adzuna", "jooble", "jsearch", "serpapi", "alerts"
-	Limit       map[string]int `json:"limit,omitempty"`        // most requests a day, where the person set one
+	AdzunaID    string   `json:"adzuna_id,omitempty"`
+	AdzunaKey   string   `json:"adzuna_key,omitempty"`
+	AdzunaPaid  bool     `json:"adzuna_paid,omitempty"` // a paid licence, not the test key
+	Jooble      string   `json:"jooble,omitempty"`
+	VPN         string   `json:"vpn,omitempty"`        // a WireGuard file (vpn.go)
+	Through     []string `json:"through,omitempty"`    // the sources whose requests go through it
+	OldVPN      string   `json:"adzuna_vpn,omitempty"` // 26.11.55 kept the file for Adzuna alone
+	JSearch     string   `json:"jsearch,omitempty"`
+	JSearchFrom string   `json:"jsearch_from,omitempty"` // "rapidapi" or "openwebninja"
+	SerpApi     string   `json:"serpapi,omitempty"`      // a SerpApi private key, for Google for Jobs
+	Apify       string   `json:"apify,omitempty"`        // an Apify API token
+	ApifyActor  string   `json:"apify_actor,omitempty"`  // the scraper; empty means the default
+	ApifyIndeed string   `json:"apify_indeed,omitempty"` // the Apify token Indeed is searched with
+	IndeedActor string   `json:"indeed_actor,omitempty"` // the Indeed scraper; empty means the default
+	// ApifyCareers is the Apify token the feed of employers' career sites is read with.
+	ApifyCareers string `json:"apify_careers,omitempty"`
+	// ApifyMonth is the most to spend on Apify a month, in US dollars; 0 = the usual.
+	ApifyMonth float64        `json:"apify_month,omitempty"`
+	Off        []string       `json:"off,omitempty"`   // sources switched off: "adzuna", "jooble", "jsearch", "serpapi", "alerts"
+	Limit      map[string]int `json:"limit,omitempty"` // most requests a day, where the person set one
 	// Indeed: search Indeed through the person's Claude connector. Off
 	// unless the person turns it on (see indeed.go).
 	Indeed bool `json:"indeed,omitempty"`
 }
 
 func (k SourceKeys) forSources() sources.Keys {
-	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, SerpApi: k.SerpApi, Apify: k.Apify, ApifyActor: k.ApifyActor, ApifyIndeed: k.ApifyIndeed, IndeedActor: k.IndeedActor}
+	return sources.Keys{AdzunaID: k.AdzunaID, AdzunaKey: k.AdzunaKey, Jooble: k.Jooble, JSearch: k.JSearch, JSearchFrom: k.JSearchFrom, SerpApi: k.SerpApi, Apify: k.Apify, ApifyActor: k.ApifyActor, ApifyIndeed: k.ApifyIndeed, IndeedActor: k.IndeedActor, ApifyCareers: k.ApifyCareers}
 }
 
 func (k SourceKeys) off(id string) bool {
@@ -127,19 +131,25 @@ var keyedSources = map[string]keyedSource{
 		about: "The same Google for Jobs listings (LinkedIn, Indeed, Glassdoor, ZipRecruiter and employers' own sites), read through SerpApi instead of JSearch. Use either, or both.",
 		get:   "SerpApi's free plan gives 250 searches a month; a search SerpApi already has from the last hour isn't counted. Sign up, then copy the private API key from your dashboard.",
 		link:  "https://serpapi.com/manage-api-key"},
-	"apify": {name: "LinkedIn through Apify", perDay: 24,
-		about: "LinkedIn's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and LinkedIn never sees Job Hunt asking. One request is one title on a full search; quick checks stay on LinkedIn's free public search.",
-		get:   "Apify charges per posting after its free monthly credit (about $1 for 1,000 with the usual scraper). Sign up, then copy your API token from Settings, API & Integrations.",
+	// The number of requests is not what holds the searches on Apify back: what
+	// they cost is (apifyspend.go).
+	"apify": {name: "LinkedIn through Apify", perDay: 48, fast: true,
+		about: "LinkedIn's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and LinkedIn never sees Job Hunt asking. A full search asks for one title at a time; a quick check asks for all your titles in one request, about once an hour, and only for what is new since the last.",
+		get:   "Apify charges per posting after its monthly credit (with the usual scraper, about $1 for 1,000 on a paid plan and $2 on the free one). Sign up, then copy your API token from Settings, API & Integrations.",
 		link:  "https://console.apify.com/settings/integrations"},
-	"apifyindeed": {name: "Indeed through Apify", perDay: 24,
-		about: "Indeed's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and it needs nothing from your Claude account. One request is one title on a full search.",
+	"apifyindeed": {name: "Indeed through Apify", perDay: 120, fast: true,
+		about: "Indeed's own job search, run for you by a scraper on Apify: every posting comes with its whole description, and it needs nothing from your Claude account. One request is one title; a quick check asks for three, about once an hour.",
 		get:   "The same Apify account and token as LinkedIn through Apify: leave the token empty here to use that one. Apify charges per posting after its free monthly credit (about 10 cents for 1,000 with the usual scraper).",
+		link:  "https://console.apify.com/settings/integrations"},
+	"careerfeed": {name: "Employers' career sites through Apify", perDay: 2,
+		about: "A feed of postings taken straight from employers' own career sites (Workday, Greenhouse, iCIMS and many more), including employers you don't follow. It is asked once a day, for all your titles together, for at most 50 postings.",
+		get:   "The same Apify account and token as LinkedIn through Apify: leave the token empty here to use that one. This one costs more, about 1.2 cents a posting, so at most 60 cents a day. Try it for two weeks, then see on Progress whether it finds good roles nothing else does.",
 		link:  "https://console.apify.com/settings/integrations"},
 }
 
 // onApify says whether a source is a scraper run on Apify: slow to answer,
 // paid per posting, and checked without a run when its token is saved.
-func onApify(id string) bool { return id == "apify" || id == "apifyindeed" }
+func onApify(id string) bool { return id == "apify" || id == "apifyindeed" || id == "careerfeed" }
 
 // SourceState is what happened the last time one of these was asked.
 type SourceState struct {
@@ -156,6 +166,9 @@ type SourceState struct {
 	Used   int    `json:"used,omitempty"`    // requests made that day
 	FastAt int64  `json:"fast_at,omitempty"` // the last quick check that asked it
 	Turn   int    `json:"turn,omitempty"`    // which title is next, when not all fit in a day
+	// Last is when each title was last searched on Apify, so that the next
+	// search asks, and pays, only for what is new since.
+	Last map[string]int64 `json:"last,omitempty"`
 }
 
 func (e *Engine) sourceStates() map[string]SourceState {
@@ -188,6 +201,8 @@ type SourceKeyInput struct {
 	From  string `json:"from"`
 	On    *bool  `json:"on"`
 	Limit *int   `json:"limit"`
+	// Month is the most to spend on Apify a month, in US dollars.
+	Month *float64 `json:"month"`
 }
 
 func tidyKey(s string) (string, error) {
@@ -271,6 +286,8 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 			if appID != "" {
 				k.IndeedActor = appID
 			}
+		case "careerfeed":
+			k.ApifyCareers = firstOf(key, k.ApifyCareers, k.Apify, k.ApifyIndeed)
 		case "jsearch":
 			k.JSearch = firstOf(key, k.JSearch)
 			// Nothing said (a switch or a limit only): the key stays with the
@@ -299,6 +316,9 @@ func (e *Engine) SetSource(ctx context.Context, id string, in SourceKeyInput) (w
 				off = append(off, id)
 			}
 			k.Off = off
+		}
+		if in.Month != nil && onApify(id) && *in.Month > 0 {
+			k.ApifyMonth = min(max(*in.Month, 1), 1000)
 		}
 		if in.Limit != nil && keyed {
 			if k.Limit == nil {
@@ -382,6 +402,8 @@ func (e *Engine) ForgetSource(id string) error {
 		k.Apify, k.ApifyActor = "", ""
 	case "apifyindeed":
 		k.ApifyIndeed, k.IndeedActor = "", ""
+	case "careerfeed":
+		k.ApifyCareers = ""
 	}
 	delete(k.Limit, id)
 	err := e.S.Set(sourceKeysKey, k)
@@ -476,7 +498,7 @@ func (e *Engine) tryKey(ctx context.Context, id string, keys sources.Keys, real 
 		// Checked without running a scraper, which would cost.
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
-		if err := e.Src.TestApify(cctx, firstOf(map[bool]string{true: keys.ApifyIndeed}[id == "apifyindeed"], keys.Apify)); err != nil {
+		if err := e.Src.TestApify(cctx, keys.ApifyToken(id)); err != nil {
 			why, _ := keyedPlain(id, err)
 			e.setSourceState(id, func(s *SourceState) { s.Error, s.ErrorAt = why, e.Now().Unix() })
 			e.S.Changed("connections", "runs")
@@ -585,6 +607,10 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 			}
 			n, w = min(len(titles), perSearch(limit, fulls, true), limit/2-st.Used), 2*time.Hour
 		}
+		if onApify(id) {
+			e.searchApify(ctx, id, kind, k, titles, within, stats, fresh, note)
+			continue
+		}
 		if n <= 0 {
 			continue // today's allowance is spent; not a problem
 		}
@@ -604,11 +630,7 @@ func (e *Engine) searchKeyed(ctx context.Context, kind string, p store.Profile, 
 			stats.Looked++
 			stats.reading(id, title)
 			used++
-			wait := 40 * time.Second
-			if onApify(id) {
-				wait = 5 * time.Minute // a scraper run takes a minute or two
-			}
-			cctx, cancel := context.WithTimeout(ctx, wait)
+			cctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 			posts, err := e.Src.FindKeyed(cctx, id, keys, keyedQuery(p, ta.Title, ta.At.Town, w))
 			cancel()
 			if err != nil {
@@ -683,7 +705,11 @@ type MoreSource struct {
 	Limit  int    `json:"limit,omitempty"` // requests a day
 	Used   int    `json:"used"`            // made today
 	Fast   bool   `json:"fast,omitempty"`  // also asked on quick checks
-	VPN    string `json:"vpn,omitempty"`   // the VPN server its requests go through
+	// On Apify: the most to spend a month, and what Apify said was spent.
+	Month  float64 `json:"month,omitempty"`
+	Spent  float64 `json:"spent"`
+	SpentS string  `json:"spent_said,omitempty"`
+	VPN    string  `json:"vpn,omitempty"` // the VPN server its requests go through
 }
 
 // MoreSources lists the keyed searches and job-alert e-mails for the
@@ -705,6 +731,10 @@ func (e *Engine) MoreSources() []MoreSource {
 		}
 		if id == "apifyindeed" {
 			m.Actor = k.IndeedActor
+		}
+		if onApify(id) {
+			m.Month = k.apifyMonth()
+			m.Spent, m.SpentS = e.apifySaid(keys.ApifyToken(id))
 		}
 		m.VPN = vpnName(k, id)
 		if id == "jsearch" {

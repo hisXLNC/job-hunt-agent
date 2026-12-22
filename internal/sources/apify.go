@@ -29,37 +29,53 @@ const apifyHost = "https://api.apify.com"
 // last search, so most runs return far fewer.
 const apifyMax = 25
 
-func (c *Client) findApify(ctx context.Context, k Keys, q Query) ([]Posting, error) {
+// linkedInRunMax is that for the scraper Job Hunt knows. Its searches reach
+// back only to the last one, so this is seldom met.
+const linkedInRunMax = 100
+
+// apifyRunUSD is the most one run may ever charge.
+const apifyRunUSD = "1"
+
+func (c *Client) findApify(ctx context.Context, k Keys, qs []Query) ([]Posting, error) {
+	q := qs[0]
 	actor := strings.TrimSpace(k.ApifyActor)
 	if actor == "" {
 		actor = ApifyActor
 	}
 	n := apifyMax
+	if k.OneRun(kindApify) {
+		n = linkedInRunMax
+	}
 	if q.Max > 0 {
-		n = min(q.Max, apifyMax)
+		n = min(q.Max, n)
 	}
-	v := url.Values{}
-	v.Set("keywords", strings.TrimSpace(q.Keywords))
-	if where := strings.TrimSpace(q.Location); where != "" {
-		v.Set("location", where)
+	var links []string
+	var starts []map[string]string
+	for _, q := range qs {
+		v := url.Values{}
+		v.Set("keywords", strings.TrimSpace(q.Keywords))
+		if where := strings.TrimSpace(q.Location); where != "" {
+			v.Set("location", where)
+		}
+		if q.Within > 0 {
+			v.Set("f_TPR", "r"+strconv.FormatInt(max(int64(q.Within/time.Second), 1), 10))
+		}
+		v.Set("sortBy", "DD")
+		link := linkedInHost + "/jobs/search/?" + v.Encode()
+		links, starts = append(links, link), append(starts, map[string]string{"url": link})
 	}
-	if q.Within > 0 {
-		v.Set("f_TPR", "r"+strconv.FormatInt(max(int64(q.Within/time.Second), 1), 10))
-	}
-	v.Set("sortBy", "DD")
-	link := linkedInHost + "/jobs/search/?" + v.Encode()
 	// The inputs the common LinkedIn job scrapers take; each uses the ones it knows.
 	published := "r604800"
 	if q.Within > 0 && q.Within <= 24*time.Hour {
 		published = "r86400"
 	}
 	in := map[string]any{
-		"urls": []string{link}, "startUrls": []map[string]string{{"url": link}},
-		"count": n, "rows": n, "maxItems": n, "scrapeCompany": false,
+		"urls": links, "startUrls": starts,
+		"limitPerSource": n, "count": n, "rows": n, "maxItems": n, "scrapeCompany": false,
 		"title": q.Keywords, "location": q.Location, "publishedAt": published,
 	}
 	items, err := c.runApify(ctx, k.Apify, actor, in)
-	if err != nil {
+	if len(items) == 0 {
 		return nil, err
 	}
 	posts := parseApify(items)
@@ -74,18 +90,19 @@ func (c *Client) findApify(ctx context.Context, k Keys, q Query) ([]Posting, err
 	} else {
 		trace.Log("search", "apify: %d postings", len(posts))
 	}
-	return posts, nil
+	return posts, err
 }
 
 // runApify starts a scraper with this input, waits for it and hands back
-// what it saved, one item a posting.
+// what it saved, one item a posting. A run that stopped part-way gives an
+// error and what it had saved by then, which was paid for.
 func (c *Client) runApify(ctx context.Context, token, actor string, in map[string]any) ([]map[string]any, error) {
 	// Started, then asked after until it is done: each call is short, though
 	// the scraper itself takes a minute or more.
 	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(token)}
 	base := c.base(kindApify, apifyHost)
 	var run apifyRun
-	path := "/v2/acts/" + url.PathEscape(strings.ReplaceAll(actor, "/", "~")) + "/runs?timeout=240"
+	path := "/v2/acts/" + url.PathEscape(strings.ReplaceAll(actor, "/", "~")) + "/runs?timeout=240&maxTotalChargeUsd=" + apifyRunUSD
 	if err := c.keyedJSON(ctx, "POST", base+path, "api.apify.com"+path, headers, in, &run); err != nil {
 		// A search the scraper will not take, or a scraper that is not there,
 		// is said in Apify's own words: nothing else tells the person what to change.
@@ -119,19 +136,26 @@ func (c *Client) runApify(ctx context.Context, token, actor string, in map[strin
 			return nil, err
 		}
 	}
+	var stopped error
 	if run.Data.Status != "SUCCEEDED" {
 		why := strings.ToLower(run.Data.Status)
 		if m := strings.TrimSpace(run.Data.Message); m != "" {
 			why += ": " + m[:min(len(m), 200)]
 		}
-		return nil, &ScraperError{Why: "the scraper stopped (" + why + ")"}
+		stopped = &ScraperError{Why: "the scraper stopped (" + why + ")"}
+		if run.Data.Dataset == "" {
+			return nil, stopped
+		}
 	}
 	var items []map[string]any
 	path = "/v2/datasets/" + url.PathEscape(run.Data.Dataset) + "/items?clean=true&format=json"
 	if err := c.keyedJSON(ctx, "GET", base+path, "api.apify.com/v2/datasets/…/items", headers, nil, &items); err != nil {
+		if stopped != nil {
+			return nil, stopped
+		}
 		return nil, err
 	}
-	return items, nil
+	return items, stopped
 }
 
 // ScraperError is a run on Apify that did not happen or did not finish, with

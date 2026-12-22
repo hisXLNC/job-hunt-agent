@@ -52,6 +52,7 @@ const (
 	kindSerpApi         = "serpapi"     // Google for Jobs through SerpApi
 	kindApify           = "apify"       // LinkedIn, through a scraper on Apify
 	kindApifyIndeed     = "apifyindeed" // Indeed, through a scraper on Apify
+	kindCareers         = "careerfeed"  // employers' career sites, through a feed on Apify
 )
 
 const (
@@ -215,7 +216,7 @@ func (c *Client) Detail(ctx context.Context, p *Posting) error {
 		return c.detailJobBank(ctx, p)
 	case kindEluta:
 		return c.detailEluta(ctx, p)
-	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindHimalayas, kindWWR:
+	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindHimalayas, kindWWR, kindCareers:
 		return c.detailPage(ctx, p)
 	case alertPrefix + kindLinkedIn:
 		return c.detailLinkedIn(ctx, p)

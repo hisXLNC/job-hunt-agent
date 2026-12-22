@@ -39,7 +39,7 @@ const (
 )
 
 // Keyed lists the searches that need a key.
-var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindApify, kindApifyIndeed}
+var Keyed = []string{kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindApify, kindApifyIndeed, kindCareers}
 
 var (
 	// ErrNoKey means a search was asked for without its key.
@@ -67,6 +67,29 @@ type Keys struct {
 	ApifyActor  string // the scraper, as "user/name"; empty means ApifyActor
 	ApifyIndeed string // an Apify API token, for Indeed through a scraper there
 	IndeedActor string // that scraper; empty means IndeedActor
+	// ApifyCareers is an Apify API token, for the feed of employers' career sites.
+	ApifyCareers string
+}
+
+// ApifyToken is the token one of the searches on Apify runs with, "" for the rest.
+func (k Keys) ApifyToken(source string) string {
+	switch source {
+	case kindApify:
+		return strings.TrimSpace(k.Apify)
+	case kindApifyIndeed:
+		return strings.TrimSpace(k.ApifyIndeed)
+	case kindCareers:
+		return strings.TrimSpace(k.ApifyCareers)
+	}
+	return ""
+}
+
+// OneRun says whether a source takes many titles in one go: the LinkedIn
+// scraper Job Hunt knows takes a list of searches, the career-site feed a
+// list of titles. A scraper the person chose is asked for one at a time.
+func (k Keys) OneRun(source string) bool {
+	actor := strings.TrimSpace(k.ApifyActor)
+	return source == kindCareers || source == kindApify && (actor == "" || strings.EqualFold(actor, ApifyActor))
 }
 
 // Has reports whether everything one search needs is there.
@@ -82,8 +105,8 @@ func (k Keys) Has(source string) bool {
 		return strings.TrimSpace(k.SerpApi) != ""
 	case kindApify:
 		return strings.TrimSpace(k.Apify) != ""
-	case kindApifyIndeed:
-		return strings.TrimSpace(k.ApifyIndeed) != ""
+	case kindApifyIndeed, kindCareers:
+		return k.ApifyToken(source) != ""
 	}
 	return false
 }
@@ -92,6 +115,24 @@ func (k Keys) Has(source string) bool {
 // Query.Keywords is the title, Location the city, Country two letters,
 // Within how new the postings must be and Max how many are wanted.
 func (c *Client) FindKeyed(ctx context.Context, source string, k Keys, q Query) ([]Posting, error) {
+	return c.FindKeyedAll(ctx, source, k, []Query{q})
+}
+
+// FindKeyedAll runs several searches in one go, for the sources that take
+// that (Keys.OneRun); any other source is asked the first of them. A run on
+// Apify that stopped part-way gives both an error and what it had found.
+func (c *Client) FindKeyedAll(ctx context.Context, source string, k Keys, qs []Query) ([]Posting, error) {
+	if len(qs) == 0 {
+		return nil, nil
+	}
+	q := qs[0]
+	for _, x := range qs {
+		if x.Within <= 0 || q.Within <= 0 {
+			q.Within = 0
+		} else {
+			q.Within = max(q.Within, x.Within)
+		}
+	}
 	if !k.Has(source) {
 		return nil, ErrNoKey
 	}
@@ -107,14 +148,16 @@ func (c *Client) FindKeyed(ctx context.Context, source string, k Keys, q Query) 
 	case kindSerpApi:
 		out, err = c.findSerpApi(ctx, k, q)
 	case kindApify:
-		out, err = c.findApify(ctx, k, q)
+		out, err = c.findApify(ctx, k, qs)
 	case kindApifyIndeed:
 		out, err = c.findApifyIndeed(ctx, k, q)
+	case kindCareers:
+		out, err = c.findCareers(ctx, k, qs)
 	default:
 		return nil, fmt.Errorf("sources: %q is not a search that takes a key", source)
 	}
 	if err != nil {
-		return nil, keyedErr(source, err)
+		err = keyedErr(source, err)
 	}
 	// Whatever the service understood by "recent", nothing older is passed on.
 	if q.Within > 0 {
@@ -126,7 +169,7 @@ func (c *Client) FindKeyed(ctx context.Context, source string, k Keys, q Query) 
 		}
 		out = kept
 	}
-	return out, nil
+	return out, err
 }
 
 // keyedErr says what a service's refusal means.
@@ -140,7 +183,7 @@ func keyedErr(source string, err error) error {
 		return fmt.Errorf("%w (%d)", ErrBlockedHere, he.Status)
 	case he.Status == 401 || he.Status == 403, source == kindJooble && he.Status == 404:
 		return fmt.Errorf("%w (%d)", ErrKeyRefused, he.Status)
-	case (source == kindApify || source == kindApifyIndeed) && he.Status == 402:
+	case (source == kindApify || source == kindApifyIndeed || source == kindCareers) && he.Status == 402:
 		return fmt.Errorf("%w (%d)", ErrOutOfRequests, he.Status)
 	case he.Status == 429:
 		return fmt.Errorf("%w (%d)", ErrOutOfRequests, he.Status)

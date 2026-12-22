@@ -47,6 +47,10 @@ type OverlapRow struct {
 	// OnlyGood is the roles only this source found that fit 70 or more:
 	// what it adds that is worth having.
 	OnlyGood int `json:"only_good"`
+	// Sent and Talks are the applications that went out in the period for
+	// roles this source showed, and how many of them came to an interview.
+	Sent  int `json:"sent"`
+	Talks int `json:"talks"`
 }
 
 // RejectView is how the no's in the period went.
@@ -321,6 +325,12 @@ func (e *Engine) Insights(days int) InsightsPage {
 	srcs, _ := s.RoleSources(from)
 	goodIDs := s.GoodSince(from, 70)
 	byLabel := map[string]*OverlapRow{}
+	row := func(l string) *OverlapRow {
+		if byLabel[l] == nil {
+			byLabel[l] = &OverlapRow{Label: l}
+		}
+		return byLabel[l]
+	}
 	for id, list := range srcs {
 		labels := map[string]bool{}
 		for _, x := range list {
@@ -330,11 +340,7 @@ func (e *Engine) Insights(days int) InsightsPage {
 			pg.Both++
 		}
 		for l := range labels {
-			o := byLabel[l]
-			if o == nil {
-				o = &OverlapRow{Label: l}
-				byLabel[l] = o
-			}
+			o := row(l)
 			o.Seen++
 			if len(labels) == 1 {
 				o.Only++
@@ -343,6 +349,20 @@ func (e *Engine) Insights(days int) InsightsPage {
 				}
 			} else {
 				o.Shared++
+			}
+		}
+	}
+	sent, talked, _ := s.SentSources(from)
+	for id, list := range sent {
+		labels := map[string]bool{}
+		for _, x := range list {
+			labels[sourceName(x)] = true
+		}
+		for l := range labels {
+			o := row(l)
+			o.Sent++
+			if talked[id] {
+				o.Talks++
 			}
 		}
 	}

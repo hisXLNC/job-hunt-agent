@@ -448,8 +448,11 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 	companies, _ := e.S.Companies("following")
 	// How many places there are to look at, for the progress bar.
 	look, at := len(liAsk), 0
+	// Workday boards and careers pages take longer to read, so a quick check
+	// reads a few of them in turn, each about once an hour.
+	slow := e.slowBoards(companies, kind == "fast", now)
 	for _, c := range companies {
-		if c.BoardKind != "" && !(kind == "fast" && (c.BoardKind == "workday" || c.BoardKind == "page")) {
+		if c.BoardKind != "" && (!slowBoard(c.BoardKind) || slow[c.ID]) {
 			look++
 		}
 	}
@@ -465,8 +468,7 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 		if c.BoardKind == "" {
 			continue
 		}
-		// A fast pass only re-reads boards that are cheap to read whole.
-		if kind == "fast" && (c.BoardKind == "workday" || c.BoardKind == "page") {
+		if slowBoard(c.BoardKind) && !slow[c.ID] {
 			continue
 		}
 		e.Report(ctx, at, look, c.Name)
@@ -478,6 +480,9 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 			boardFailed[c.ID] = err
 		} else if err == nil {
 			boardOK = append(boardOK, c.ID)
+		}
+		if slow[c.ID] && ctx.Err() == nil {
+			e.slowBoardRead(c.ID, now)
 		}
 		if err != nil {
 			stats.Problems = append(stats.Problems, fmt.Sprintf("%s: %s", c.Name, plainErr(err)))
@@ -620,7 +625,7 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 		e.Report(ctx, look-2, look, "Job Bank, Eluta, FreeHire, the remote boards and the job sites you watch")
 		e.searchPlaces(ctx, p, sinceLast, &stats, &fresh, note)
 	}
-	// 3b. The searches that take a key (Adzuna, Jooble, Google for Jobs, SerpApi), for
+	// 3b. The searches that take a key (Adzuna, Jooble, Google for Jobs, SerpApi, Apify), for
 	// those who set one up. Each has a daily allowance, so a quick check asks
 	// them sparingly, and only those that can be asked for today's postings.
 	if ctx.Err() == nil {
@@ -676,6 +681,46 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 		}
 	}
 	return nil
+}
+
+const (
+	slowMost  = 6                // Workday boards and careers pages one quick check reads
+	slowEvery = 50 * time.Minute // how long one is left between quick reads
+)
+
+func slowBoard(kind string) bool { return kind == "workday" || kind == "page" }
+
+func (e *Engine) slowReads() map[int64]int64 {
+	m := map[int64]int64{}
+	e.S.Get("slow_boards", &m)
+	return m
+}
+
+// slowBoards is which Workday boards and careers pages this search reads: all
+// on a full search, on a quick one the few read longest ago.
+func (e *Engine) slowBoards(companies []store.Company, quick bool, now time.Time) map[int64]bool {
+	last := e.slowReads()
+	var due []int64
+	for _, c := range companies {
+		if slowBoard(c.BoardKind) && (!quick || now.Unix()-last[c.ID] >= int64(slowEvery/time.Second)) {
+			due = append(due, c.ID)
+		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return last[due[i]] < last[due[j]] })
+	if quick && len(due) > slowMost {
+		due = due[:slowMost]
+	}
+	out := map[int64]bool{}
+	for _, id := range due {
+		out[id] = true
+	}
+	return out
+}
+
+func (e *Engine) slowBoardRead(id int64, now time.Time) {
+	m := e.slowReads()
+	m[id] = now.Unix()
+	e.S.Set("slow_boards", m)
 }
 
 // linkedInMost is how many LinkedIn searches one search makes: every title,

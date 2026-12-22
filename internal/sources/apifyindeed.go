@@ -62,7 +62,7 @@ func (c *Client) findApifyIndeed(ctx context.Context, k Keys, q Query) ([]Postin
 		in["postedWithinDays"], in["datePosted"], in["fromDays"] = days, days, days
 	}
 	items, err := c.runApify(ctx, k.ApifyIndeed, actor, in)
-	if err != nil {
+	if len(items) == 0 {
 		return nil, err
 	}
 	posts := parseApifyIndeed(items, country)
@@ -76,7 +76,7 @@ func (c *Client) findApifyIndeed(ctx context.Context, k Keys, q Query) ([]Postin
 	} else {
 		trace.Log("search", "apify indeed: %d postings", len(posts))
 	}
-	return posts, nil
+	return posts, err
 }
 
 // indeedCountry is the two letters Indeed's own sites use: "ca" for

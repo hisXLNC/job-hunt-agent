@@ -275,6 +275,33 @@ func (s *Store) GoodSince(since int64, min int) map[int64]bool {
 	return out
 }
 
+// SentSources lists, for each role applied to since a time, the sources it was
+// seen through and whether it came to an interview.
+func (s *Store) SentSources(since int64) (sources map[int64][]string, talked map[int64]bool, err error) {
+	rows, err := s.db.Query(`SELECT r.id, r.source, r.stage IN ('interview', 'offer'), COALESCE(x.source, '') FROM roles r LEFT JOIN role_seen x ON x.role_id = r.id WHERE r.applied_at > 0 AND r.applied_at >= ?`, since)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	sources, talked = map[int64][]string{}, map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		var own, also string
+		var talk bool
+		if err := rows.Scan(&id, &own, &talk, &also); err != nil {
+			return nil, nil, err
+		}
+		if sources[id] == nil {
+			sources[id] = []string{own}
+		}
+		if also != "" {
+			sources[id] = append(sources[id], also)
+		}
+		talked[id] = talk
+	}
+	return sources, talked, rows.Err()
+}
+
 // RoleSources lists, for roles first seen since a moment, every source each
 // was seen through (its own first). Roles set aside are left out: a source
 // adds nothing by finding what the person does not want.
