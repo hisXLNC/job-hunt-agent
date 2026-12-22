@@ -105,7 +105,7 @@ function sent(d) {
   const r = d.role;
   if (d.preparing) return html`<div class="card row" id="s-cv"><span class="spin"></span><div><h4>Writing your CV and letter</h4><p class="s m">Both at once. This takes about a minute and the page updates by itself.</p></div></div>`;
   if (!d.cv && (d.old_cv || d.letter)) return html`<div class="card col" id="s-cv" style="gap:12px">
-    <div class="row"><div class="grow"><div class="eb">From Job Hunt Old</div><h3 class="mt1">What you ${stageOrder(r.stage) >= 3 ? 'sent' : 'prepared'} for this role</h3></div>
+    <div class="row"><div class="grow"><div class="eb">From Job Hunt Classic</div><h3 class="mt1">What you ${stageOrder(r.stage) >= 3 ? 'sent' : 'prepared'} for this role</h3></div>
       ${d.old_cv ? html`<a class="btn sm" href="/api/roles/${r.id}/old-cv">Download the CV</a>` : ''}</div>
     ${d.old_cv ? '' : html`<p class="s m">The CV file written for this role was not in what was brought over.</p>`}
     ${d.letter ? html`<div class="row wrap"><h4 class="grow">Your letter · ${words(d.letter)} words</h4><button class="btn sm" data-act="copyletter">Copy</button>${files(r, 'letter', 'The letter as it is saved here.')}</div>
@@ -433,7 +433,7 @@ export default {
 function steps(d, tab) {
   const r = d.role;
   const applied = stageOrder(r.stage) >= 3, on = d.cv ? d.cv.doc.changes.filter(c => !c.off).length : 0;
-  const cv = d.preparing ? 'being written' : d.own_cv ? 'your own file' : d.cv ? `${on} change${on === 1 ? '' : 's'}` : d.old_cv ? 'from Job Hunt Old' : 'not prepared yet';
+  const cv = d.preparing ? 'being written' : d.own_cv ? 'your own file' : d.cv ? `${on} change${on === 1 ? '' : 's'}` : d.old_cv ? 'from Job Hunt Classic' : 'not prepared yet';
   const letter = d.preparing || !(d.cv || d.own_letter) ? '' : d.own_letter ? 'your own letter' : d.letter ? `${words(d.letter)} words` : 'no letter';
   const list = [
     ['fit', 'Why it fits', r.fit >= 0 ? `fit ${r.fit}` : d.reading_now ? 'being read' : 'not read yet', r.fit >= 0],

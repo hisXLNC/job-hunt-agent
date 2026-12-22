@@ -473,7 +473,7 @@ func hasActivity(acts []store.Activity, text string) bool {
 	return false
 }
 
-// An interview Job Hunt Old had already put in Google Calendar is taken over
+// An interview Job Hunt Classic had already put in Google Calendar is taken over
 // where it is, not put in a second time. One whose entry is gone is put in afresh.
 func TestAnInterviewTheOldAppPutInGoogleCalendarIsNotPutInTwice(t *testing.T) {
 	e, g := signedInToFakeGoogle(t)

@@ -345,7 +345,7 @@ func TestBringOverFromABackupAndAnOlderDatabase(t *testing.T) {
 	// Something that is not the old Job Hunt is refused in words.
 	junk := filepath.Join(t.TempDir(), "notes.zip")
 	os.WriteFile(junk, []byte("PK\x03\x04 not really"), 0o644)
-	if _, err := e.ImportOld(context.Background(), junk, ""); err == nil || !strings.Contains(err.Error(), "not Job Hunt Old") {
+	if _, err := e.ImportOld(context.Background(), junk, ""); err == nil || !strings.Contains(err.Error(), "not Job Hunt Classic") {
 		t.Fatalf("junk was accepted: %v", err)
 	}
 	if _, err := e.ImportOld(context.Background(), filepath.Join(t.TempDir(), "missing"), ""); err == nil {
@@ -707,7 +707,7 @@ func TestTheConnectionsComeOverOnceForSomeoneAlreadySetUp(t *testing.T) {
 		t.Fatalf("the top-up brought nothing: %+v", m)
 	}
 	notices, unread := e.Notices()
-	if unread == 0 || !strings.Contains(notices[0].Title, "Brought over from Job Hunt Old") || notices[0].Page != "#/settings/connections" || strings.Contains(notices[0].Text+notices[0].Title, "sam@example.com") {
+	if unread == 0 || !strings.Contains(notices[0].Title, "Brought over from Job Hunt Classic") || notices[0].Page != "#/settings/connections" || strings.Contains(notices[0].Text+notices[0].Title, "sam@example.com") {
 		t.Errorf("the bell: %+v", notices)
 	}
 	var olds map[int64]gOld

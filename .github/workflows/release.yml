@@ -133,16 +133,16 @@ jobs:
 
           # 1. A silent install puts everything in place.
           Start-Process dist\JobHunt3-Setup.exe -ArgumentList "/S" -Wait
-          if ((Get-ItemProperty $oldKey).DisplayName -ne "Job Hunt Old") { throw "the old Job Hunt was not renamed in the list of apps" }
-          if (-not (Test-Path "$start\Job Hunt Old.lnk") -or -not (Test-Path "$desk\Job Hunt Old.lnk")) { throw "the old Job Hunt's shortcuts were not renamed" }
-          if ((Get-Content "$start\Job Hunt Old.lnk" -Raw).Trim() -ne "old") { throw "the old Job Hunt's shortcut was overwritten" }
+          if ((Get-ItemProperty $oldKey).DisplayName -ne "Job Hunt Classic") { throw "the old Job Hunt was not renamed in the list of apps" }
+          if (-not (Test-Path "$start\Job Hunt Classic.lnk") -or -not (Test-Path "$desk\Job Hunt Classic.lnk")) { throw "the old Job Hunt's shortcuts were not renamed" }
+          if ((Get-Content "$start\Job Hunt Classic.lnk" -Raw).Trim() -ne "old") { throw "the old Job Hunt's shortcut was overwritten" }
           if (Test-Path "$desk\Job Hunt 3.lnk") { throw "the shortcut under the earlier name was left" }
           if ((Get-Item "$start\Job Hunt.lnk").Length -lt 100) { throw "the Start menu shortcut is not this Job Hunt's" }
           $un0 = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JobHunt3"
           if ($un0.DisplayName -ne "Job Hunt") { throw "the list of apps calls it '$($un0.DisplayName)'" }
           Remove-Item $oldKey -Recurse
-          Remove-Item "$start\Job Hunt Old.lnk", "$desk\Job Hunt Old.lnk"
-          Write-Host "Named Job Hunt; the old one is now Job Hunt Old"
+          Remove-Item "$start\Job Hunt Classic.lnk", "$desk\Job Hunt Classic.lnk"
+          Write-Host "Named Job Hunt; the old one is now Job Hunt Classic"
           if (-not (Test-Path $exe)) { throw "the program was not installed" }
           if (-not (Test-Path "$dir\extension\manifest.json")) { throw "the side panel's files were not installed" }
           if (-not (Test-Path "$dir\Uninstall.exe")) { throw "there is no uninstaller" }
@@ -247,9 +247,23 @@ jobs:
           Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name JobHunt3
           # The window was open when the update began: it must come back afterwards.
           if ($hasWv) { Set-Content "$env:JOBHUNT_HOME\reopen-window" "1" }
+          # The previous Job Hunt under the name versions up to 26.12.59 gave it.
+          New-Item $oldKey -Force | Out-Null
+          Set-ItemProperty $oldKey -Name DisplayName -Value "Job Hunt Old"
+          Set-Content "$start\Job Hunt Old.lnk" "old"
+          Set-Content "$desk\Job Hunt Old.lnk" "old"
           # Not -Wait: that would also wait for Job Hunt, which the installer starts again.
           (Start-Process dist\JobHunt3-Setup.exe -ArgumentList "/S", "/UPDATE" -PassThru).WaitForExit()
           $st = State
+          if ((Get-ItemProperty $oldKey).DisplayName -ne "Job Hunt Classic") { throw "Job Hunt Old was not renamed in the list of apps" }
+          foreach ($d in $start, $desk) {
+            if (Test-Path "$d\Job Hunt Old.lnk") { throw "a shortcut called Job Hunt Old was left" }
+            if ((Get-Content "$d\Job Hunt Classic.lnk" -Raw).Trim() -ne "old") { throw "the old Job Hunt's shortcut was not renamed, or was overwritten" }
+          }
+          if ((Get-Item "$start\Job Hunt.lnk").Length -lt 100) { throw "this Job Hunt's own shortcut was lost to the rename" }
+          Remove-Item $oldKey -Recurse
+          Remove-Item "$start\Job Hunt Classic.lnk", "$desk\Job Hunt Classic.lnk"
+          Write-Host "Self-update: Job Hunt Old became Job Hunt Classic"
           if ($hasWv) { if ((Win) -eq [IntPtr]::Zero) { throw "after updating itself Job Hunt did not open its window again" }; Write-Host "Self-update: the window came back" }
           if ($st.version -ne "${{ steps.v.outputs.version }}") { throw "after updating itself the program says it is version '$($st.version)'" }
           if (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Job Hunt.lnk") { throw "a self-update put back the desktop shortcut the person removed" }

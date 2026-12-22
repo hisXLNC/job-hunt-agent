@@ -95,24 +95,30 @@ FunctionEnd
 !macroend
 
 ; The previous Job Hunt (the one before the rewrite) also called itself "Job
-; Hunt". The first time this one takes the name, the old one's shortcuts and
-; its entry in Windows' list of apps become "Job Hunt Old", so the two can be
-; told apart. Nothing of it is removed or changed otherwise.
-!macro RenameTheOldOne KEY
+; Hunt". Its shortcuts and its entry in Windows' list of apps become "Job Hunt
+; Classic", so the two can be told apart. Nothing of it is removed or changed
+; otherwise. FROM is the name it has now: "Job Hunt" the first time this one
+; takes that name, or "Job Hunt Old", which versions 26.11.52 to 26.12.59 gave
+; it. Once it is renamed, "Job Hunt.lnk" is this program's own shortcut, so only
+; shortcuts under the name found in the list of apps are touched.
+!macro RenameShortcut DIR FROM
+  ${If} ${FileExists} "${DIR}\${FROM}.lnk"
+    Rename "${DIR}\${FROM}.lnk" "${DIR}\Job Hunt Classic.lnk"
+  ${EndIf}
+!macroend
+!macro RenameTheOldOneFrom KEY FROM
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEY}" "DisplayName"
-  ${If} $0 == "Job Hunt"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEY}" "DisplayName" "Job Hunt Old"
-    ${If} ${FileExists} "$SMPROGRAMS\Job Hunt.lnk"
-      Rename "$SMPROGRAMS\Job Hunt.lnk" "$SMPROGRAMS\Job Hunt Old.lnk"
-    ${EndIf}
-    ${If} ${FileExists} "$SMPROGRAMS\Job Hunt\Job Hunt.lnk"
-      Rename "$SMPROGRAMS\Job Hunt\Job Hunt.lnk" "$SMPROGRAMS\Job Hunt\Job Hunt Old.lnk"
-    ${EndIf}
-    ${If} ${FileExists} "$DESKTOP\Job Hunt.lnk"
-      Rename "$DESKTOP\Job Hunt.lnk" "$DESKTOP\Job Hunt Old.lnk"
-    ${EndIf}
+  ${If} $0 == "${FROM}"
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${KEY}" "DisplayName" "Job Hunt Classic"
+    !insertmacro RenameShortcut "$SMPROGRAMS" "${FROM}"
+    !insertmacro RenameShortcut "$SMPROGRAMS\Job Hunt" "${FROM}"
+    !insertmacro RenameShortcut "$DESKTOP" "${FROM}"
   ${EndIf}
   ClearErrors
+!macroend
+!macro RenameTheOldOne KEY
+  !insertmacro RenameTheOldOneFrom "${KEY}" "Job Hunt"
+  !insertmacro RenameTheOldOneFrom "${KEY}" "Job Hunt Old"
 !macroend
 
 Var HadDesktop

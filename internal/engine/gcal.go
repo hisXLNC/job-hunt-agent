@@ -155,7 +155,7 @@ const (
 	gcalLooks  = "google:lookalikes"
 	gcalEvents = "google:events"
 	gcalNo     = "google:dismissed"
-	// Interviews Job Hunt Old had already put in Google Calendar, by their
+	// Interviews Job Hunt Classic had already put in Google Calendar, by their
 	// entries there. Kept through signing out and a change of key, which empty
 	// the links: the entries are still in the calendar.
 	gcalOld = "google:old"
@@ -190,7 +190,7 @@ type gLink struct {
 	Adopted bool `json:"adopted,omitempty"`
 }
 
-// gOld is an interview's entry in Google Calendar as Job Hunt Old made it.
+// gOld is an interview's entry in Google Calendar as Job Hunt Classic made it.
 type gOld struct {
 	Event  string `json:"event"`
 	Prep   string `json:"prep,omitempty"`
@@ -198,7 +198,7 @@ type gOld struct {
 }
 
 // oldGoogleEntry answers, for a conversation not yet in Google Calendar,
-// whether Job Hunt Old already put it there. If its entry is still there it
+// whether Job Hunt Classic already put it there. If its entry is still there it
 // is taken over as the person's own (moved when the conversation moves, its
 // words left alone) instead of a second one being made. An entry that is
 // gone is forgotten, and the conversation is put in afresh.

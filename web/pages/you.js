@@ -753,7 +753,7 @@ function filesCard(fl) {
 }
 
 // This computer's rows, by key: updates, the data folder, the look, files,
-// saved copies, Job Hunt Old, what changed and the debugging page.
+// saved copies, Job Hunt Classic, what changed and the debugging page.
 function computerRows(d, route) {
   const st = app.state, lk = st.look || {}, b = d.backups, fl = d.files, o = d.old?.old;
   const word = (key, i) => { const L = LOOKS[i]; return (L[3].find(x => x[0] === (lk[key] || L[3][0][0])) || L[3][0])[1]; };
@@ -782,7 +782,7 @@ function computerRows(d, route) {
     ['theme', 'Colour, lists and menu', ['', word('colour', 2)], [`${word('colour', 2)} buttons`, `${word('rows', 1).toLowerCase()} lists`, `${word('menu', 0).toLowerCase()} menu`, word('page', 3) === 'Boxes' ? 'blocks in boxes' : 'one open page'].join(' · '), looks()],
     fl && ['files', 'CVs and letters as files', fl.off ? ['', 'Off'] : ['good', 'On'], fl.off ? 'Each CV and letter can also be saved as Word and PDF, in a folder for each role' : `Word and PDF, a folder for each role, in ${fl.dir || fl.default || 'Documents'}`, filesCard(fl)],
     b && ['copies', 'Saved copies of your data', b.staged ? ['warn', 'Waiting'] : n ? ['good', plural(n, 'copy', 'copies')] : ['', 'None yet'], [b.staged ? 'A copy is waiting to be put back' : 'A copy every day', `the newest ${b.keep} kept`, `in ${b.dir}`].join(' · '), copies(b, route, fl?.pick)],
-    d.old && ['old', 'Job Hunt Old', o?.last ? ['good', 'Brought over'] : ['', o?.found ? 'Found' : 'Not found'], 'Bring over what the old app knew: roles you applied to or prepared, CVs, people and what to look for', oldCard(d.old, false)],
+    d.old && ['old', 'Job Hunt Classic', o?.last ? ['good', 'Brought over'] : ['', o?.found ? 'Found' : 'Not found'], 'Bring over what the old app knew: roles you applied to or prepared, CVs, people and what to look for', oldCard(d.old, false)],
     history && ['history', 'What changed in each version', ['', d.version], 'The newest changes first', history, '', 'Show'],
     ['debug', 'Problems and the debugging record', ['', 'Record'], 'The record to send with a problem, recent problems, what Claude was used for, and changes Job Hunt made to your settings', '', '#/settings/debug'],
   ].filter(Boolean);

@@ -2,6 +2,11 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.60
+
+- **The old app is now called "Job Hunt Classic"** instead of "Job Hunt Old": in its shortcuts, in Windows' list of
+  apps and everywhere Job Hunt mentions it. This one stays "Job Hunt". Nothing else about the old app changes.
+
 ## 26.12.59
 
 - **Full searches no longer get skipped.** When a full search came due, Job Hunt could go on missing it until it was

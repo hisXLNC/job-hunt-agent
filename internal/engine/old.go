@@ -69,7 +69,7 @@ func (e *Engine) oldOpen(path string) (*old.Source, error) {
 		path = old.Default()
 	}
 	if path == "" {
-		return nil, errors.New("Job Hunt Old's data was not found on this computer. Choose a backup it made, or its data folder")
+		return nil, errors.New("Job Hunt Classic's data was not found on this computer. Choose a backup it made, or its data folder")
 	}
 	return old.Open(path, filepath.Join(e.Dir, "tmp"))
 }
@@ -279,13 +279,13 @@ func (e *Engine) ImportOld(ctx context.Context, path, shown string) (OldResult, 
 	res := OldResult{At: now.Unix(), Where: firstOf(shown, src.Where)}
 	op := src.Profile()
 	// It is a job like any other: it shows at the top of every page and can be stopped.
-	ctx, j, ok := e.startJob(ctx, "old", "Bringing things over from Job Hunt Old")
+	ctx, j, ok := e.startJob(ctx, "old", "Bringing things over from Job Hunt Classic")
 	if !ok {
 		return res, errors.New("already bringing things over. Give it a few minutes")
 	}
 	defer e.endJob(j)
 	stopped := errors.New("stopped. What was already brought over stays, and nothing is added twice: press the button again to carry on")
-	e.oldSay("Opening Job Hunt Old", 0, 1)
+	e.oldSay("Opening Job Hunt Classic", 0, 1)
 	defer e.oldSay("", 0, 0)
 
 	// 1. Claude, the way the old one reached it, if nothing is set here yet.
@@ -877,7 +877,7 @@ type OldCleared struct {
 // of everything is made first and can be put back from Settings.
 func (e *Engine) ClearOld() (OldCleared, error) {
 	if !e.oldMu.TryLock() {
-		return OldCleared{}, errors.New("things are being brought over from Job Hunt Old right now")
+		return OldCleared{}, errors.New("things are being brought over from Job Hunt Classic right now")
 	}
 	defer e.oldMu.Unlock()
 	out := OldCleared{At: e.Now().Unix()}
@@ -1025,7 +1025,7 @@ func (e *Engine) oldConnections(src *old.Source) (came, notes []string) {
 	// round only where there is none.
 	if signedIn || client != "" {
 		if id, _, _ := e.GoogleSet().key(); id != "" {
-			notes = append(notes, "Your inbox and Google Calendar: press \"Sign in with Google\" once under Settings, Connections, and both are back. Job Hunt Old's own sign-in was left behind, because it also opened your Drive, which this Job Hunt does not ask for.")
+			notes = append(notes, "Your inbox and Google Calendar: press \"Sign in with Google\" once under Settings, Connections, and both are back. Job Hunt Classic's own sign-in was left behind, because it also opened your Drive, which this Job Hunt does not ask for.")
 		} else {
 			notes = append(notes, "Your inbox and Google Calendar: this copy of Job Hunt has no Google sign-in of its own, so they are set up by hand under Settings, Connections: an app password for the inbox, and a sign-in key you make for the calendar.")
 		}
@@ -1040,7 +1040,7 @@ func (e *Engine) oldConnections(src *old.Source) (came, notes []string) {
 		}
 	}
 	if id := strings.TrimSpace(op.Calendar.ID); id != "" && id != "primary" && (client != "" || signedIn) {
-		notes = append(notes, "Google Calendar: Job Hunt Old kept interviews in a calendar of its own choosing. This Job Hunt uses your main calendar.")
+		notes = append(notes, "Google Calendar: Job Hunt Classic kept interviews in a calendar of its own choosing. This Job Hunt uses your main calendar.")
 	}
 	if len(came) > 0 {
 		e.S.Log(store.Activity{Kind: "import", Text: "Brought over from the old Job Hunt: " + strings.Join(came, ", ")})
@@ -1120,9 +1120,9 @@ func (e *Engine) oldConnectionsOnce() {
 	last.Connections = append(last.Connections, came...)
 	last.Notes = append(last.Notes, notes...)
 	e.S.Set(oldDoneKey, last)
-	title := "Brought over from Job Hunt Old: " + strings.Join(came, ", ")
+	title := "Brought over from Job Hunt Classic: " + strings.Join(came, ", ")
 	if len(came) == 0 {
-		title = "Your inbox and calendar in Job Hunt Old"
+		title = "Your inbox and calendar in Job Hunt Classic"
 	}
 	e.Keep("app", title, strings.Join(notes, " "), "#/settings/connections")
 }
@@ -1144,7 +1144,7 @@ func (e *Engine) googleNudgeOnce() {
 	if m.On || strings.TrimSpace(m.User) == "" || g.Refresh != "" && g.Mail {
 		return
 	}
-	e.Keep("app", "Your inbox and calendar: one Google sign-in", "Job Hunt can sign in with Google the way Job Hunt Old did. Press \"Sign in with Google\" once under Settings, Connections: replies in your inbox are noticed and interviews are kept in Google Calendar. No app password, and no key to make.", "#/settings/connections")
+	e.Keep("app", "Your inbox and calendar: one Google sign-in", "Job Hunt can sign in with Google the way Job Hunt Classic did. Press \"Sign in with Google\" once under Settings, Connections: replies in your inbox are noticed and interviews are kept in Google Calendar. No app password, and no key to make.", "#/settings/connections")
 }
 
 // oldSignature brings over the picture of the person's signature the old app
