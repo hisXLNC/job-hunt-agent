@@ -261,7 +261,7 @@ func (s *Store) SeenThrough(roleID int64, source string) {
 // GoodSince is the roles first seen since a moment whose fit is at least min.
 func (s *Store) GoodSince(since int64, min int) map[int64]bool {
 	out := map[int64]bool{}
-	rows, err := s.db.Query(`SELECT id FROM roles WHERE first_seen_at >= ? AND fit >= ?`, since, min)
+	rows, err := s.db.Query(`SELECT id FROM roles WHERE first_seen_at >= ? AND fit >= ? AND closed <> 'screened'`, since, min)
 	if err != nil {
 		return out
 	}
@@ -276,9 +276,10 @@ func (s *Store) GoodSince(since int64, min int) map[int64]bool {
 }
 
 // RoleSources lists, for roles first seen since a moment, every source each
-// was seen through (its own first).
+// was seen through (its own first). Roles set aside are left out: a source
+// adds nothing by finding what the person does not want.
 func (s *Store) RoleSources(since int64) (map[int64][]string, error) {
-	rows, err := s.db.Query(`SELECT r.id, r.source, COALESCE(x.source, '') FROM roles r LEFT JOIN role_seen x ON x.role_id = r.id WHERE r.first_seen_at >= ? ORDER BY r.id`, since)
+	rows, err := s.db.Query(`SELECT r.id, r.source, COALESCE(x.source, '') FROM roles r LEFT JOIN role_seen x ON x.role_id = r.id WHERE r.first_seen_at >= ? AND r.closed <> 'screened' ORDER BY r.id`, since)
 	if err != nil {
 		return nil, err
 	}

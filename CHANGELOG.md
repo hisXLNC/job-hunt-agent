@@ -2,6 +2,22 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.57
+
+- **Jobs that 26.12.56 hid come back.** It took some different jobs for copies of one: with contract work
+  ruled out, "Tax Manager (Contract)" was set aside and "Tax Manager (Permanent)" at the same employer went
+  with it. "Contract", "Temporary" and "Part-time" now keep two titles apart, and so do C++ and C#. The next
+  three full searches look a week back, so hidden jobs that are still listed come in.
+- **An old copy no longer blocks a fresh one.** When one source's copy was set aside (too old, another
+  place, pay under your floor), a copy that clearly says otherwise is now let in. A copy that only leaves the
+  pay out is not, and a role you said no to stays closed.
+- A role you said no to also stays closed when its title is in another script, such as Chinese or Arabic.
+- The computer stays awake while follow-ups, thank-you notes, interview preparation and documents are being
+  written, also when a quick check found the role.
+- "Where roles turn up" on Progress no longer counts roles that were set aside, so "Only here" is what a
+  source really adds. Copies already saved as two roles still count as two until they fall out of the period:
+  the 7-day view is right soonest.
+
 ## 26.12.56
 
 - **"Where roles turn up" on Progress counts the same job once.** It was making most sources look as if

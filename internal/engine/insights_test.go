@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"jobhunt/internal/sources"
 	"strings"
 	"sync"
@@ -233,7 +234,8 @@ func TestOverlapCountsTheSameJobFromEverySource(t *testing.T) {
 	if d := in("adzuna", "adzuna:77", "Tax Technology Mgr (Hybrid)", "Toronto"); d != l {
 		t.Fatalf("Adzuna's copy is role %d, not %d", d, l)
 	}
-	in("adzuna", "adzuna:78", "Payroll Clerk", "Toronto")
+	in("adzuna", "adzuna:78", "Indirect Tax Manager", "Toronto")
+	in("adzuna", "adzuna:79", "Payroll Clerk", "Toronto") // set aside by the rules: not counted
 	got := map[string]OverlapRow{}
 	for _, o := range e.Insights(30).Overlap {
 		got[o.Label] = o
@@ -246,5 +248,47 @@ func TestOverlapCountsTheSameJobFromEverySource(t *testing.T) {
 	}
 	if o := got["Job alert mail"]; o.Seen != 1 || o.Only != 0 {
 		t.Fatalf("alerts: %+v (all %+v)", o, got)
+	}
+}
+
+// Two different jobs are never taken for one, a fresh copy of a job gets past
+// a copy that was set aside as old, and a no stays a no in any script.
+func TestACopyNeverHidesAJob(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	p := e.S.Profile()
+	p.NoTypes, p.MaxAgeDays, p.PayFloor, p.PayStrict = []string{"contract"}, 30, 100000, true
+	stats := RunStats{Kind: "full", ByPlace: map[string][2]int{}, ClearedBy: map[string]int{}}
+	n := 0
+	in := func(firm, title, pay string, age int) (store.Role, bool) {
+		n++
+		c, _, _ := e.S.UpsertCompany(store.Company{Name: firm, State: "suggested"})
+		id, isNew, _ := e.ingest(c.ID, sources.Posting{Source: "linkedin", Key: fmt.Sprintf("k:%d", n), Company: firm, Title: title, Location: "Toronto, ON", Pay: pay, Applicants: -1, PostedAt: time.Now().AddDate(0, 0, -age)}, p, &stats)
+		r, _ := e.S.Role(id)
+		return r, isNew
+	}
+	if r, _ := in("Maple Bank", "Tax Manager (Contract)", "", 0); r.Closed != "screened" {
+		t.Fatalf("a contract role was let in: %+v", r)
+	}
+	if r, isNew := in("Maple Bank", "Tax Manager (Permanent)", "", 0); !isNew || r.Closed != "" {
+		t.Fatalf("the permanent role is hidden: %q %q", r.Closed, r.ClosedWhy)
+	}
+	in("Cedar Works", "Tax Manager", "", 60)
+	if r, isNew := in("Cedar Works", "Tax Manager", "", 1); !isNew || r.Closed != "" {
+		t.Fatalf("the fresh copy is hidden: %q %q", r.Closed, r.ClosedWhy)
+	}
+	if r, isNew := in("Cedar Works", "Tax Manager", "", 2); isNew || r.Closed != "" {
+		t.Fatalf("a third copy did not join the open role: new %v, %q", isNew, r.Closed)
+	}
+	in("Harbour Trust", "Tax Manager", "$60,000 a year", 0)
+	if _, isNew := in("Harbour Trust", "Tax Manager", "", 0); isNew {
+		t.Fatal("a copy that leaves the pay out got past the floor")
+	}
+	for _, title := range []string{"税务经理", "Tax Manager"} {
+		r, _ := in("North Pier", title, "", 0)
+		e.S.CloseRole(r.ID, "no", "")
+		if again, isNew := in("North Pier", title, "", 0); isNew || again.Closed != "no" {
+			t.Fatalf("%s: a no came back", title)
+		}
 	}
 }

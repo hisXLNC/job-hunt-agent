@@ -161,7 +161,7 @@ func (e *Engine) roleFacts(c *Card, r store.Role, desc string, rd *brain.Reading
 		if n := e.S.Count(`SELECT COUNT(*) FROM roles WHERE company_id = ? AND id <> ? AND applied_at > 0`, r.CompanyID, r.ID); n > 0 {
 			add("Applied here "+times(n), "info")
 		}
-		if n := e.S.Count(`SELECT COUNT(*) FROM roles WHERE company_id = ? AND id <> ? AND lower(title) = lower(?)`, r.CompanyID, r.ID, r.Title); n > 0 {
+		if n := e.S.Count(`SELECT COUNT(*) FROM roles WHERE company_id = ? AND id <> ? AND closed <> 'screened' AND lower(title) = lower(?)`, r.CompanyID, r.ID, r.Title); n > 0 {
 			add(fmt.Sprintf("Posted %d times", n+1), "warn")
 		}
 	}

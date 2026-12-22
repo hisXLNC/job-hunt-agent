@@ -32,6 +32,9 @@ func TestOnlyLongWorkKeepsTheComputerAwake(t *testing.T) {
 		{"mail", "", now, false},
 		{"search", "Searching every source", now, true},
 		{"prepare:12", "Preparing your documents", now, true},
+		{"chases", "Writing your follow-ups", now, true},
+		{"thanks:3", "Writing a thank-you", now, true},
+		{"prep:3", "Preparing you for a conversation", now, true},
 		{"update", "Installing version 1", now, true},
 		{"search", "Searching every source", now.Add(-3 * time.Hour), false},
 	} {
@@ -40,5 +43,18 @@ func TestOnlyLongWorkKeepsTheComputerAwake(t *testing.T) {
 		if got := e.holdsAwake(now); got != c.awake {
 			t.Errorf("%s (%q, started %s ago): awake %v, want %v", c.name, c.doing, now.Sub(c.started).Round(time.Minute), got, c.awake)
 		}
+	}
+	clear()
+	add("search", "Checking for postings under an hour old", now)
+	e.mu.Lock()
+	e.preps[7] = true
+	e.mu.Unlock()
+	if !e.holdsAwake(now) {
+		t.Error("a quick check that is writing documents lets the computer sleep")
+	}
+	clear()
+	add("read", "Reading new roles", now)
+	if !e.holdsAwake(now) {
+		t.Error("reading new roles lets the computer sleep while it writes documents")
 	}
 }

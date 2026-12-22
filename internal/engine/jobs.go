@@ -151,7 +151,7 @@ func (j *task) percent(now time.Time) int {
 // long jobs the person waits on. The quick checks (new postings every 20
 // minutes, the inbox, followed employers) are left out: each one would reset
 // Windows' sleep timer, and with one every few minutes the computer never slept.
-var awakeJobs = []string{"search", "prepare:", "update", "old", "cvredo", "reshape:", "rescore", "claude-install", "arriving"}
+var awakeJobs = []string{"search", "prepare:", "chases", "thanks:", "prep:", "cvidea:", "update", "old", "cvredo", "reshape:", "rescore", "claude-install", "arriving"}
 
 // awakeMost is how long one job may hold the computer awake. A job still
 // running after that is more likely stuck than busy.
@@ -164,6 +164,9 @@ func (e *Engine) holdsAwake(now time.Time) bool {
 	for _, j := range e.jobs {
 		if j.doing == "" || j.stopped || now.Sub(j.started) > awakeMost {
 			continue
+		}
+		if len(e.preps) > 0 {
+			return true // whatever found the role, its documents are being written
 		}
 		if j.name == "search" && strings.HasPrefix(j.doing, "Checking for postings under") {
 			continue // the quick check

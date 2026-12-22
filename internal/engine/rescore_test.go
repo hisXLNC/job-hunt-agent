@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"jobhunt/internal/brain"
 	"jobhunt/internal/store"
@@ -130,5 +131,44 @@ func TestForceSearch(t *testing.T) {
 	}
 	if runs, _ := e.S.Runs("search:full", 1); len(runs) == 0 {
 		t.Error("a forced search is not kept as a full search")
+	}
+}
+
+// After 26.12.56 hid some jobs, three finished full searches look a week
+// back, then the window is the usual one again. A stopped search is not one.
+func TestThreeSearchesLookBackForHiddenJobs(t *testing.T) {
+	e, _ := newEngine(t)
+	setUp(t, e)
+	var mu sync.Mutex
+	last := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "seeMoreJobPostings") {
+			mu.Lock()
+			last = r.URL.Query().Get("f_TPR")
+			mu.Unlock()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	e.Src.Base["linkedin"] = srv.URL
+	st := e.searchState()
+	st.LastFull = e.Now().Add(-time.Hour).Unix()
+	e.S.Set("search", st)
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	e.Search(stopped, "full")
+	if n := e.S.GetInt("lookback_57"); n != 0 {
+		t.Fatalf("a stopped search counted: %d", n)
+	}
+	for i, want := range []string{"r604800", "r604800", "r604800", "r93600"} {
+		if err := e.Search(context.Background(), "full"); err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		got := last
+		mu.Unlock()
+		if got != want {
+			t.Fatalf("search %d looked back %q, want %q", i+1, got, want)
+		}
 	}
 }

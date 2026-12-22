@@ -521,6 +521,12 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 	} else if d := now.Sub(time.Unix(st.LastFull, 0)) + 2*time.Hour; d > sinceLast {
 		sinceLast = min(d, 14*24*time.Hour)
 	}
+	// 26.12.56 took some jobs for copies of others and hid them. The next
+	// three full searches look a week back, so those still listed come in.
+	lookBack := kind == "full" && e.S.GetInt("lookback_57") < 3
+	if lookBack {
+		sinceLast = max(sinceLast, 7*24*time.Hour)
+	}
 	if e.placeSet().off("linkedin") {
 		// Switched off by the person.
 	} else if now.Unix() >= st.LinkedInUntil {
@@ -655,6 +661,9 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 	e.keepOutcomes(&stats)
 	e.S.EndRun(runID, state, stats, strings.Join(stats.Problems, "\n"))
 	if state == "done" {
+		if lookBack {
+			e.S.Set("lookback_57", e.S.GetInt("lookback_57")+1)
+		}
 		e.noteThin(stats)
 	}
 	if stats.Kept > 0 || kind == "full" {
@@ -1081,7 +1090,16 @@ func (e *Engine) ingestBand(companyID int64, post sources.Posting, p store.Profi
 	}
 	// The same job seen through another place is the same role; and a role
 	// the person said no to stays said no to, however it reappears.
-	if id, closed, dup := e.S.SimilarRole(companyID, post.Title, post.Location); dup {
+	// Except a copy the quick rules set aside for something this one says
+	// otherwise: that copy was old, this one is fresh. This one is let in.
+	alsoFrom := ""
+	id, closed, dup := e.S.SimilarRole(companyID, post.Title, post.Location)
+	if dup && closed == "screened" {
+		if old, err := e.S.Role(id); err == nil && e.saysOtherwise(p, old, post, companyID, searchedBand != "") {
+			dup, alsoFrom = false, old.Source
+		}
+	}
+	if dup {
 		seenAs.RoleID, seenAs.Outcome = id, "here"
 		if closed == "no" {
 			stats.Cleared++
@@ -1118,6 +1136,9 @@ func (e *Engine) ingestBand(companyID int64, post sources.Posting, p store.Profi
 	if err != nil {
 		return 0, false, false
 	}
+	if alsoFrom != "" {
+		e.S.SeenThrough(id, alsoFrom)
+	}
 	seenAs.RoleID = id
 	if reason == titleAside {
 		stats.titleAside = append(stats.titleAside, id)
@@ -1132,6 +1153,30 @@ func (e *Engine) ingestBand(companyID int64, post sources.Posting, p store.Profi
 	seenAs.Outcome = "new"
 	stats.decided(seenAs)
 	return id, true, false
+}
+
+// saysOtherwise says whether a posting clears up what its earlier copy was
+// set aside for. Saying nothing is not enough: a copy that leaves the pay out
+// does not undo the one that named it under the floor.
+func (e *Engine) saysOtherwise(p store.Profile, old store.Role, post sources.Posting, companyID int64, searched bool) bool {
+	says := false
+	switch why := old.ClosedWhy; {
+	case strings.HasPrefix(why, "Posted more than"):
+		says = !post.PostedAt.IsZero()
+	case strings.HasPrefix(why, "A kind of job you ruled out"):
+		says = JobType(post.Title, post.Description) != ""
+	case why == "Pays under your floor":
+		says = PayPerYear(post.Pay) > 0
+	case why == "Based somewhere else":
+		says = strings.TrimSpace(post.Location) != ""
+	case strings.HasPrefix(why, "Not a way of working"):
+		says = post.Workplace != ""
+	}
+	if !says {
+		return false
+	}
+	reason, _ := screen(p, post, searched)
+	return reason == "" && e.ratingAside(companyID, post.Company) == ""
 }
 
 // ---- reading and preparing ---------------------------------------------------------------

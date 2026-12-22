@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 )
 
 // ---- companies ---------------------------------------------------------------
@@ -456,9 +458,10 @@ func (s *Store) RoleByURL(link string) (id int64, closed string, ok bool) {
 
 // SimilarRole finds a role at the same company with the same title in the
 // same place, so the same job seen through two places is one role. A role
-// the person said no to is preferred, so a repost of it stays closed.
+// the person said no to is preferred, so a repost of it stays closed; one
+// the rules set aside comes last.
 func (s *Store) SimilarRole(companyID int64, title, location string) (id int64, closed string, ok bool) {
-	rows, err := s.db.Query(`SELECT id, closed, location, title FROM roles WHERE company_id = ? ORDER BY (closed = 'no') DESC, id DESC`, companyID)
+	rows, err := s.db.Query(`SELECT id, closed, location, title FROM roles WHERE company_id = ? ORDER BY (closed = 'no') DESC, (closed = 'screened'), id DESC`, companyID)
 	if err != nil {
 		return 0, "", false
 	}
@@ -475,36 +478,34 @@ func (s *Store) SimilarRole(companyID int64, title, location string) (id int64, 
 // SameTitle says whether two titles name the same job, the way job sites
 // write them differently: "Sr. Tax Analyst (Hybrid)" and "Senior Tax
 // Analyst - Toronto" are one job. Only shortenings, the way of working and
-// the job's own town are let go; any other word keeps two titles apart.
+// the job's own town are let go. Any other word keeps two titles apart, and
+// so does "contract", "temporary" or "part-time" on one of them: taking two
+// jobs for one hides the second, which is worse than showing one job twice.
 func SameTitle(a, aPlace, b, bPlace string) bool {
-	towns := map[string]bool{}
+	if strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) {
+		return true
+	}
+	ends := titleHow
 	for _, p := range []string{aPlace, bPlace} {
-		for _, w := range titleWords(strings.Split(p+",", ",")[0]) {
-			towns[w] = true
+		if town := titleWords(strings.Split(p, ",")[0]); len(town) > 0 {
+			ends = append(ends[:len(ends):len(ends)], town)
 		}
 	}
-	x, y := titleCore(a, towns), titleCore(b, towns)
-	return x != "" && x == y
+	x := titleCore(a, ends)
+	return x != "" && x == titleCore(b, ends)
 }
 
-var titleShort = map[string]string{"sr": "senior", "snr": "senior", "jr": "junior", "mgr": "manager", "mngr": "manager", "assoc": "associate", "asst": "assistant", "coord": "coordinator", "admin": "administrator", "acct": "accountant"}
+var titleShort = map[string]string{"sr": "senior", "snr": "senior", "jr": "junior", "mgr": "manager", "mngr": "manager", "assoc": "associate", "asst": "assistant", "coord": "coordinator"}
 
-// Words that say how or where the job is done, not what it is.
-var titleHow = map[string]bool{"remote": true, "hybrid": true, "onsite": true, "on": true, "site": true, "in": true, "office": true, "full": true, "part": true, "time": true, "fulltime": true, "parttime": true,
-	"contract": true, "permanent": true, "temporary": true, "temp": true, "ft": true, "pt": true, "canada": true}
+// What may stand at the end of a title without making it another job.
+var titleHow = [][]string{{"remote"}, {"hybrid"}, {"onsite"}, {"on", "site"}, {"in", "office"}, {"full", "time"}, {"fulltime"}, {"permanent"}, {"canada"}}
 
+// titleWords is a text's words in any script, in small letters, with common
+// shortenings written out. "C++" and "C#" keep their signs.
 func titleWords(s string) []string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-			b.WriteRune(r)
-		} else if r == '&' {
-			b.WriteString(" and ")
-		} else {
-			b.WriteByte(' ')
-		}
-	}
-	words := strings.Fields(b.String())
+	words := strings.FieldsFunc(strings.ReplaceAll(strings.ToLower(s), "&", " and "), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) && r != '+' && r != '#'
+	})
 	for i, w := range words {
 		if long, ok := titleShort[w]; ok {
 			words[i] = long
@@ -513,12 +514,16 @@ func titleWords(s string) []string {
 	return words
 }
 
-// titleCore is a title's words with the way of working and the town taken
-// off its end.
-func titleCore(t string, towns map[string]bool) string {
+// titleCore is a title's words with the given endings taken off.
+func titleCore(t string, ends [][]string) string {
 	words := titleWords(t)
-	for len(words) > 1 && (titleHow[words[len(words)-1]] || towns[words[len(words)-1]]) {
-		words = words[:len(words)-1]
+	for again := true; again; {
+		again = false
+		for _, end := range ends {
+			if n := len(words) - len(end); n > 0 && slices.Equal(words[n:], end) {
+				words, again = words[:n], true
+			}
+		}
 	}
 	return strings.Join(words, " ")
 }
