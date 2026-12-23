@@ -2,6 +2,12 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.62
+
+- **No more leftover tabs in Windows.** When Job Hunt read a job site in a hidden Edge and had to stop it early,
+  Windows kept an entry for that tab until it was restarted, and these could pile up into the hundreds. Hidden tabs
+  are no longer listed with Windows at all.
+
 ## 26.12.61
 
 - **Michael Page is searched properly again.** When it had no jobs for one title, Job Hunt took that for a page that
