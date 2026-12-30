@@ -61,7 +61,7 @@ jobs:
           while read -r ref; do [ "$ref" = refs/remotes/origin/HEAD ] || clean "$ref" || old+=("refs/heads/${ref#refs/remotes/origin/}"); done < <(git for-each-ref --format='%(refname)' refs/remotes/origin)
           echo "Branches and versions: ${#old[@]} to remove"
           for ((i = 0; i < ${#old[@]}; i += 50)); do
-            git push -q "https://x-access-token:$GH_TOKEN@github.com/$REPO" --delete "${old[@]:i:50}"
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/$REPO" --delete "${old[@]:i:50}"
           done
 
           # The records of old builds name the old commits.
