@@ -1,0 +1,77 @@
+name: Remove the old versions
+
+# Pressed once, by the owner of this repository, to take what came before the clean history out of
+# public view: old branches, old versions, their release pages and the records of old builds.
+# What was built on the clean history stays. This cannot be undone here; a private copy of the
+# old history was made first. This file goes away afterwards.
+on:
+  workflow_dispatch:
+    inputs:
+      sure:
+        description: "Type DELETE to remove everything older than 26.12.66 for good"
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  remove:
+    if: github.ref == 'refs/heads/redesign' && inputs.sure == 'DELETE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      # The first commit of the clean history. Whatever does not grow from it is old.
+      ROOT: 292ace3c0cdb8301cb37c7ff9c35b2bca9b16df9
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Remove what is old
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          git cat-file -e "$ROOT^{commit}"
+          clean() { git merge-base --is-ancestor "$ROOT" "$1" 2> /dev/null; }
+          clean origin/redesign || { echo "redesign is not the clean history: nothing removed"; exit 1; }
+          default=$(gh api "repos/$REPO" --jq .default_branch)
+          if ! clean "origin/$default"; then echo "::error::$default is still the main branch. Under Settings, General, Default branch, switch to redesign, then run this again."; exit 1; fi
+
+          # Release pages first: a page whose version is gone would stay behind as a draft.
+          gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[] | [.id, .tag_name] | @tsv' > /tmp/releases
+          kept=0; gone=0
+          while IFS=$'\t' read -r id tag; do
+            if clean "refs/tags/$tag"; then kept=$((kept+1)); echo "keeps the release $tag"; continue; fi
+            gh api -X DELETE "repos/$REPO/releases/$id"; gone=$((gone+1)); sleep 0.5
+          done < /tmp/releases
+          echo "Release pages: $gone removed, $kept kept"
+          [ "$kept" -ge 1 ] || { echo "no release was kept"; exit 1; }
+
+          old=()
+          while read -r ref; do clean "$ref" || old+=("$ref"); done < <(git for-each-ref --format='%(refname)' refs/tags)
+          while read -r ref; do [ "$ref" = refs/remotes/origin/HEAD ] || clean "$ref" || old+=("refs/heads/${ref#refs/remotes/origin/}"); done < <(git for-each-ref --format='%(refname)' refs/remotes/origin)
+          echo "Branches and versions: ${#old[@]} to remove"
+          for ((i = 0; i < ${#old[@]}; i += 50)); do
+            git push -q "https://x-access-token:$GH_TOKEN@github.com/$REPO" --delete "${old[@]:i:50}"
+          done
+
+          # The records of old builds name the old commits.
+          gh api "repos/$REPO/actions/runs?per_page=100" --paginate --jq '.workflow_runs[] | [.id, .head_sha, .status] | @tsv' > /tmp/runs
+          runs=0
+          while IFS=$'\t' read -r id sha status; do
+            if clean "$sha" || [ "$status" != completed ]; then continue; fi
+            gh api -X DELETE "repos/$REPO/actions/runs/$id" || continue
+            runs=$((runs+1)); sleep 0.4
+          done < /tmp/runs
+          echo "Records of old builds: $runs removed"
+
+          echo "Left:"; git ls-remote --heads --tags "https://github.com/$REPO"
