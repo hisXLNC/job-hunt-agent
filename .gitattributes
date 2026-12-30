@@ -1,0 +1,2 @@
+# Scripts run on the Windows build machine too, where bash turns away Windows line endings.
+*.sh text eol=lf
