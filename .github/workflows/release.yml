@@ -128,9 +128,11 @@ jobs:
           $exe = "$dir\JobHunt3.exe"
           $env:JOBHUNT_HOME = "$env:RUNNER_TEMP\jobhunt-trial"
           function Running { [bool](Get-Process JobHunt3 -ErrorAction SilentlyContinue) }
+          # What Job Hunt's own programs show: the key in its data folder.
+          function Own { @{ "X-JobHunt" = "1"; "X-JobHunt-Door" = (Get-Content "$env:JOBHUNT_HOME\door.key" -Raw).Trim() } }
           function State {
             for ($i = 0; $i -lt 40; $i++) {
-              try { return Invoke-RestMethod "http://127.0.0.1:47700/api/state" -TimeoutSec 3 } catch { Start-Sleep -Milliseconds 500 }
+              try { return Invoke-RestMethod "http://127.0.0.1:47700/api/state" -Headers (Own) -TimeoutSec 3 } catch { Start-Sleep -Milliseconds 500 }
             }
             throw "Job Hunt did not answer on this computer"
           }
@@ -177,12 +179,18 @@ jobs:
           $st = State
           if ($st.version -ne "${{ steps.v.outputs.version }}") { throw "the program says it is version '$($st.version)'" }
           if (-not (Test-Path "$env:JOBHUNT_HOME\jobhunt.db")) { throw "Job Hunt did not create its data" }
-          $page = Invoke-WebRequest "http://127.0.0.1:47700/" -UseBasicParsing -TimeoutSec 5
-          if ($page.Content -notmatch "Job Hunt") { throw "the first page did not load" }
+          $page = Invoke-WebRequest "http://127.0.0.1:47700/" -Headers (Own) -UseBasicParsing -TimeoutSec 5
+          if ($page.Content -notmatch 'id="app"') { throw "the first page did not load" }
+          # Without the key: nothing about the person, whoever asks from this computer.
+          foreach ($p in "", "api/state", "api/you") {
+            $code = 200
+            try { Invoke-WebRequest "http://127.0.0.1:47700/$p" -UseBasicParsing -TimeoutSec 5 | Out-Null } catch { $code = [int]$_.Exception.Response.StatusCode }
+            if ($code -ne 403) { throw "/$p answered $code to somebody without the key" }
+          }
           Write-Host "Started: version $($st.version), data created, pages served"
           # The icon by the clock and notifications must not stop the program. A build machine has
           # nobody signed in at a screen, so a notification that can't be shown is only noted.
-          try { Invoke-RestMethod "http://127.0.0.1:47700/api/desk/test" -Method Post -Headers @{ "X-JobHunt" = "1" } -TimeoutSec 30 | Out-Null; Write-Host "A Windows notification was shown" } catch { Write-Host "Notification not shown here: $($_.ErrorDetails.Message)" }
+          try { Invoke-RestMethod "http://127.0.0.1:47700/api/desk/test" -Method Post -Headers (Own) -TimeoutSec 30 | Out-Null; Write-Host "A Windows notification was shown" } catch { Write-Host "Notification not shown here: $($_.ErrorDetails.Message)" }
           State | Out-Null
 
           # 2b. The Claude app's connector: installed, answers, reaches the Job Hunt that is running,
@@ -192,7 +200,7 @@ jobs:
           $cfg = "$env:APPDATA\Claude\claude_desktop_config.json"
           New-Item (Split-Path $cfg) -ItemType Directory -Force | Out-Null
           [IO.File]::WriteAllText($cfg, '{"mcpServers":{"other":{"command":"x"},"job-hunt":{"command":"old.exe","args":["--mcp"]}},"theme":"dark"}')
-          Invoke-RestMethod "http://127.0.0.1:47700/api/claudeapp" -Method Put -ContentType "application/json" -Body '{"on":true}' -Headers @{ "X-JobHunt" = "1" } | Out-Null
+          Invoke-RestMethod "http://127.0.0.1:47700/api/claudeapp" -Method Put -ContentType "application/json" -Body '{"on":true}' -Headers (Own) | Out-Null
           $c = Get-Content $cfg -Raw | ConvertFrom-Json
           if ($c.mcpServers.'job-hunt'.command -ne $con -or $c.mcpServers.other.command -ne "x" -or $c.theme -ne "dark") { throw "the Claude app's settings are wrong: $(Get-Content $cfg -Raw)" }
           $psi = New-Object Diagnostics.ProcessStartInfo $con
@@ -247,6 +255,7 @@ jobs:
               Get-Process | Where-Object { $_.Name -match "webview|JobHunt|msedge" } | Format-Table Name, Id | Out-String | Write-Host
               throw "the window opened with nothing inside it"
             }
+            if (Select-String -Path $log -Pattern 'showing "locked' -SimpleMatch) { throw "Job Hunt's own window was not let in" }
             $h = Win
             if ($h -eq [IntPtr]::Zero) { throw "Job Hunt's own window went away after opening" }
             Start-Process $exe -Wait

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"jobhunt/internal/door"
 	"jobhunt/internal/engine"
 	"jobhunt/internal/store"
 )
@@ -33,13 +34,14 @@ func newServer(t *testing.T) (*Server, http.Handler) {
 	if err := e.SetLLM(engine.LLMSettings{Engine: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	srv := &Server{E: e, S: s, Port: testPort, Web: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}}
+	srv := &Server{Door: door.With("the-person"), E: e, S: s, Port: testPort, Web: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}}
 	return srv, srv.Handler()
 }
 
 type call struct {
 	method, path, host, origin, key, body, site string
 	marker                                      bool
+	stranger                                    bool // another account or program on this computer
 }
 
 func do(h http.Handler, c call) *httptest.ResponseRecorder {
@@ -62,6 +64,9 @@ func do(h http.Handler, c call) *httptest.ResponseRecorder {
 	}
 	if c.site != "" {
 		r.Header.Set("Sec-Fetch-Site", c.site)
+	}
+	if !c.stranger {
+		door.With("the-person").Show(r)
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)

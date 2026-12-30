@@ -139,6 +139,7 @@ input.secret{-webkit-text-security:disc}
 .sheet{background:#fff;border:1px solid var(--line);border-radius:var(--r-s);padding:26px 30px;font-family:Calibri,"Segoe UI",sans-serif;font-size:12.5px;line-height:1.4;color:#111}
 .sheet h5{font-size:18px;font-weight:700}.sheet h6{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #999;margin:12px 0 5px;padding-bottom:2px}
 .sheet ul{margin:2px 0 6px 18px}.sheet .ih{display:flex;justify-content:space-between;font-weight:700;margin-top:6px}
+.door{max-width:520px;margin:12vh auto}
 .setup{max-width:760px;margin:40px auto;display:grid;gap:16px}.setup .card.next{opacity:.6}
 .step{display:flex;gap:14px;align-items:flex-start}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:end}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}

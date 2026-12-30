@@ -33,6 +33,7 @@ import (
 	"jobhunt/internal/brain"
 	"jobhunt/internal/connector"
 	"jobhunt/internal/cv"
+	"jobhunt/internal/door"
 	"jobhunt/internal/engine"
 	"jobhunt/internal/llm"
 	"jobhunt/internal/old"
@@ -67,8 +68,13 @@ type Server struct {
 	// are not to be touched (the demo).
 	ClaudeApp func() connector.ClaudeApp
 
+	// Door knows the person's own window and programs from everybody else on this computer.
+	// Without one nothing is let in.
+	Door *door.Door
+
 	mu      sync.Mutex
-	pending ExtSet // the extension asking to connect, if any
+	pending ExtSet   // the extension asking to connect, if any
+	ask     *doorAsk // the browser asking to be let in, if any
 
 	mux     *http.ServeMux
 	inner   http.Handler // the guarded routes; the assistant calls them like a page would
@@ -246,7 +252,9 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-			next.ServeHTTP(w, r)
+			if !s.atTheDoor(w, r) {
+				next.ServeHTTP(w, r)
+			}
 			return
 		}
 		o := r.Header.Get("Origin")
@@ -273,6 +281,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			}
 			if strings.HasPrefix(r.URL.Path, "/api/ext/") && r.URL.Path != "/api/ext/pair" && r.URL.Path != "/api/ext/unpair" {
 				http.Error(w, "not allowed", http.StatusForbidden)
+				return
+			}
+			// Being on this computer is not enough: another account on it, or
+			// a program that can't read the person's files, is not the person.
+			if s.atTheDoor(w, r) {
 				return
 			}
 		case fromExt:
@@ -2260,6 +2273,7 @@ func (s *Server) Handler() http.Handler {
 
 	// ---- the browser extension -----------------------------------------------------
 	s.extRoutes(h)
+	s.doorRoutes(h)
 
 	// ---- the pages -------------------------------------------------------------------
 	files := http.FileServerFS(s.Web)
@@ -2401,6 +2415,7 @@ type State struct {
 	Claude     engine.ClaudeState `json:"claude"`
 	Status     engine.Status      `json:"status"`
 	ExtPending bool               `json:"ext_pending"`
+	DoorAsk    string             `json:"door_ask,omitempty"` // the number a browser that asks to be let in shows
 	Version    string             `json:"version"`
 	Update     *engine.Update     `json:"update,omitempty"`
 	CanInstall bool               `json:"can_install"`
@@ -2426,7 +2441,7 @@ func (s *Server) state() State {
 	s.mu.Unlock()
 	qs, _ := st.OpenQuestions()
 	return State{
-		SetupDone: p.SetupDone, Name: p.Name, City: p.City, Moving: moving, Days: days, Claude: e.Claude(), Status: e.Status(), ExtPending: pending, Version: Version, Update: e.NewerVersion(), CanInstall: e.CanInstall(), AutoUpdate: e.AutoUpdate(), Checked: e.UpdateChecked(), WhatsNew: s.whatsNew(), Theme: e.Theme(), Notices: e.UnreadNotices(), Other: e.OtherComputer(),
+		SetupDone: p.SetupDone, Name: p.Name, City: p.City, Moving: moving, Days: days, Claude: e.Claude(), Status: e.Status(), ExtPending: pending, DoorAsk: s.doorCode(), Version: Version, Update: e.NewerVersion(), CanInstall: e.CanInstall(), AutoUpdate: e.AutoUpdate(), Checked: e.UpdateChecked(), WhatsNew: s.whatsNew(), Theme: e.Theme(), Notices: e.UnreadNotices(), Other: e.OtherComputer(),
 		MailCan: mailCan(e.MailSet()), Look: e.Look(),
 		Counts: map[string]int{
 			"ready":     counts["ready"],

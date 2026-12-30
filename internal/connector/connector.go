@@ -20,6 +20,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"jobhunt/internal/door"
 )
 
 var protocols = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
@@ -189,6 +191,10 @@ func Ask(port int) func(ctx context.Context, name string, args json.RawMessage) 
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-JobHunt", "1")
+		// Read each time: Job Hunt may have been started, and made its key, since.
+		if key := door.Key(door.Dir()); key != "" {
+			door.With(key).Show(req)
+		}
 		resp, err := c.Do(req)
 		if err != nil {
 			var late interface{ Timeout() bool }

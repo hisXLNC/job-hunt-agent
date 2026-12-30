@@ -141,12 +141,15 @@ Section "Job Hunt" SecApp
   Delete "$SMPROGRAMS\${OLDNAME}.lnk"
   SetOutPath "$INSTDIR"
   File "/oname=${PROGRAM}" "${EXE}"
-  ; The small program the Claude app starts. While the Claude app has it open the
-  ; one that is there stays: it only passes calls on, and the next update brings
-  ; the new one.
+  ; The small program the Claude app starts. While the Claude app has it open
+  ; Windows won't replace it but will rename it: that one carries on under the
+  ; other name until the Claude app closes, and the new one is there for the next start.
+  Delete "$INSTDIR\JobHuntConnector.old"
+  Rename "$INSTDIR\JobHuntConnector.exe" "$INSTDIR\JobHuntConnector.old"
   SetOverwrite try
   File "/oname=JobHuntConnector.exe" "${CONNECTOR}"
   SetOverwrite on
+  Delete "$INSTDIR\JobHuntConnector.old"
   ClearErrors
   SetOutPath "$INSTDIR\extension"
   File /r /x *.go /x testpages "${EXT}\*.*"
@@ -193,6 +196,7 @@ Section "Uninstall"
   Pop $0
   Sleep 300
   Delete "$INSTDIR\JobHuntConnector.exe"
+  Delete "$INSTDIR\JobHuntConnector.old"
   Delete "$INSTDIR\${PROGRAM}"
   RMDir /r "$INSTDIR\extension"
   Delete "$INSTDIR\Uninstall.exe"

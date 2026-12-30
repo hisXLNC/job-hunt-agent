@@ -40,6 +40,7 @@ export async function api(path, opts = {}) {
   let r;
   try { r = await fetch('/api/' + path, init); } catch { throw new Error('Job Hunt is not running. Start it again from the Start menu.'); }
   const data = await r.json().catch(() => ({}));
+  if (data.locked) { location.reload(); throw new Error(data.error); } // this browser is no longer let in: the page says how to be
   if (!r.ok) { if (r.status >= 500) note(`${init.method} ${path} answered ${r.status}: ${data.error || ''}`); throw new Error(data.error || 'Something went wrong.'); }
   return data;
 }
@@ -521,6 +522,24 @@ function carryBox() {
   box.innerHTML = html`<div class="card" role="dialog" aria-label="Carry on from another computer"><h3>Carry on from ${o.computer}?</h3>${carryOn(o)}</div>`.s;
   document.body.append(box);
 }
+// Another browser on this computer asks to be let in. The question comes up on
+// whatever page is open and goes away by itself when that browser gives up.
+let doorShown = '';
+function doorBox() {
+  const code = app.state?.door_ask || '';
+  if (code === doorShown) return;
+  doorShown = code;
+  document.getElementById('doorask')?.remove();
+  if (!code) return;
+  const box = document.createElement('div');
+  box.id = 'doorask';
+  box.className = 'modal';
+  box.innerHTML = html`<div class="card col g4" role="alertdialog" aria-label="Let a browser in"><h3>Let another browser open Job Hunt?</h3>
+    <p class="s">A browser on this computer asks to open your pages. It shows this number:</p><p class="t-xl"><b>${code}</b></p>
+    <p class="s m">Say yes only if you asked for this yourself, just now, and the number is the same. It can then see everything here and change it, until you shut browsers out again under Settings, This computer.</p>
+    <div class="row g3"><button class="btn p" data-door="yes">Let it in</button><button class="btn" data-door="no">No</button></div></div>`.s;
+  document.body.append(box);
+}
 async function carryGo(el) {
   el.disabled = true;
   try {
@@ -569,6 +588,7 @@ async function refreshState() {
   bellCount();
   whatsNew();
   carryBox();
+  doorBox();
   const pl = document.getElementById('pilot');
   if (pl) pl.innerHTML = pilot().s;
   for (const n of NAV) { const b = document.getElementById('b-' + n[0]); if (b) b.innerHTML = piece(badge(n[0])); }
@@ -586,6 +606,13 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('[data-close-menu]')) { const m = ev.target.closest('details'); if (m) m.open = false; }
   const go = ev.target.closest('[data-resume]');
   if (go) { ev.preventDefault(); try { await post('jobs/resume'); } catch (e) { toast(e.message, true); } refreshState(); return; }
+  const dr = ev.target.closest('[data-door]');
+  if (dr) {
+    const yes = dr.dataset.door === 'yes';
+    try { await post('door/answer', { code: doorShown, yes }); toast(yes ? 'That browser is let in' : 'Not let in'); } catch (e) { toast(e.message, true); }
+    refreshState();
+    return;
+  }
   if (ev.target.closest('[data-seen]')) { document.getElementById('whatsnew')?.remove(); post('update/seen').catch(() => {}); carryBox(); return; }
   // The version number: open Updates, look for a newer version, and show it.
   const ver = ev.target.closest('[data-ver]');

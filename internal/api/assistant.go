@@ -300,12 +300,13 @@ var notForAssistant = map[string]string{
 	"GET /api/calendar.ics": "the calendar as a file",
 	// The Claude app's door leads to this same list; whether it is there is the person's switch.
 	"POST /api/connector": "the Claude app's way to this list", "PUT /api/claudeapp": "another program's settings",
-	// The phone's door and the side panel's are opened by the person.
+	// Who may open the pages, the phone's door and the side panel's are the person's to say.
+	"POST /api/door/answer": "who may open Job Hunt", "POST /api/door/renew": "who may open Job Hunt",
 	"GET /api/phoneaccess": "phone access", "PUT /api/phoneaccess": "phone access", "POST /api/phoneaccess/code": "phone access", "DELETE /api/phoneaccess/devices/{id}": "phone access",
 	"GET /api/ext/me": "the side panel's", "GET /api/ext/next": "the side panel's", "GET /api/ext/role": "the side panel's", "GET /api/ext/role/{id}": "the side panel's",
 	"GET /api/ext/role/{id}/cv.docx": "the side panel's", "GET /api/ext/role/{id}/cv.pdf": "the side panel's", "GET /api/ext/role/{id}/letter.docx": "the side panel's", "GET /api/ext/role/{id}/letter.pdf": "the side panel's",
 	"POST /api/ext/answer": "the side panel's", "POST /api/ext/indeed": "the side panel's", "POST /api/ext/answers": "the side panel's", "POST /api/ext/hello": "the side panel's", "POST /api/ext/leads": "the side panel's",
-	"POST /api/ext/note/{id}/sent": "the side panel's", "POST /api/ext/pair": "the side panel's", "POST /api/ext/person": "the side panel's", "POST /api/ext/posting": "the side panel's",
+	"POST /api/ext/note/{id}/sent": "the side panel's", "POST /api/ext/pair": "the side panel's", "POST /api/ext/person": "the side panel's", "POST /api/ext/open": "the side panel's", "POST /api/ext/posting": "the side panel's",
 	"POST /api/ext/role/{id}/applicants": "the side panel's", "POST /api/ext/role/{id}/applied": "the side panel's", "POST /api/ext/role/{id}/no": "the side panel's",
 	"POST /api/ext/role/{id}/prepare": "the side panel's", "POST /api/ext/role/{id}/team": "the side panel's", "POST /api/ext/unpair": "the side panel's",
 	// The program itself.
@@ -467,6 +468,9 @@ func (s *Server) inside(ctx context.Context, method, target string, body []byte,
 		return 400, []byte(`{"error":"couldn't understand the call"}`)
 	}
 	req.Header.Set("X-JobHunt", "1")
+	if s.Door != nil {
+		s.Door.Show(req)
+	}
 	if ctype != "" {
 		req.Header.Set("Content-Type", ctype)
 	}

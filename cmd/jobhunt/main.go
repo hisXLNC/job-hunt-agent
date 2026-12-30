@@ -23,6 +23,7 @@ import (
 
 	"jobhunt/internal/api"
 	"jobhunt/internal/connector"
+	"jobhunt/internal/door"
 	"jobhunt/internal/engine"
 	"jobhunt/internal/sources"
 	"jobhunt/internal/store"
@@ -37,7 +38,7 @@ func dataDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	d := filepath.Join(base, "Job Hunt 3")
+	d := door.Dir()
 	// The trial builds kept their data under an earlier name: carry on with it.
 	if _, err := os.Stat(d); os.IsNotExist(err) {
 		if was := filepath.Join(base, "Job Hunt 2"); exists(filepath.Join(was, "jobhunt.db")) {
@@ -52,18 +53,30 @@ func exists(p string) bool {
 	return err == nil
 }
 
+// ours marks a call to the Job Hunt that is running as coming from the same
+// Windows account: it shows the key only that account can read.
+func ours(req *http.Request) {
+	req.Header.Set("X-JobHunt", "1")
+	if key := door.Key(door.Dir()); key != "" {
+		door.With(key).Show(req)
+	}
+}
+
 // askToStop tells the Job Hunt already running on this port to stop, and
 // waits until it has. The installer uses it before replacing the program.
 func askToStop(port int) {
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/quit", port)
 	req, _ := http.NewRequest("POST", url, nil)
-	req.Header.Set("X-JobHunt", "1")
+	ours(req)
 	c := http.Client{Timeout: 3 * time.Second}
 	resp, err := c.Do(req)
 	if err != nil {
 		return // nothing is running
 	}
 	resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden {
+		return // another Windows account's Job Hunt: not ours to stop
+	}
 	for i := 0; i < 40; i++ {
 		time.Sleep(250 * time.Millisecond)
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -121,17 +134,18 @@ func main() {
 				// one that can't gets a browser.
 				body, _ := json.Marshal(map[string]string{"page": page})
 				req, _ := http.NewRequest("POST", url+"api/window", bytes.NewReader(body))
-				req.Header.Set("X-JobHunt", "1")
+				ours(req)
 				req.Header.Set("Content-Type", "application/json")
-				if r2, err := c.Do(req); err == nil && r2.StatusCode == 200 {
+				r2, err := c.Do(req)
+				if err == nil {
 					r2.Body.Close()
-				} else {
+				}
+				if err == nil && r2.StatusCode == http.StatusForbidden {
+					sayInBox("Job Hunt is already running in another Windows account on this computer. Stop it there first: right-click its icon by the clock and choose Stop Job Hunt.")
+				} else if err != nil || r2.StatusCode != 200 {
 					trace.Log("window", "the running Job Hunt did not bring its window forward (%v); opening a plain window", err)
-					if d, err := dataDir(); err == nil {
-						openWindow(url+page, d)
-					} else {
-						openWindow(url+page, "")
-					}
+					d := door.Dir()
+					openWindow(door.With(door.Key(d)).Link(url, page), d)
 				}
 			}
 			return
@@ -190,8 +204,12 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	startWindow(url, dir)
-	srv := &api.Server{E: e, S: s, Web: web.FS, Port: *port, Quit: stop, Show: showWindow, Startup: startsWithWindows, SetStartup: setStartsWithWindows, PC: machine(), Restart: func() error {
+	own, err := door.Open(dir)
+	if err != nil {
+		fatal(fmt.Errorf("Job Hunt couldn't write in its data folder %s: %w", dir, err))
+	}
+	startWindow(func(page string) string { return own.Link(url, page) }, dir)
+	srv := &api.Server{Door: own, E: e, S: s, Web: web.FS, Port: *port, Quit: stop, Show: showWindow, Startup: startsWithWindows, SetStartup: setStartsWithWindows, PC: machine(), Restart: func() error {
 		noteWindowOpen(dir)
 		return restartSelf(stop)
 	}}

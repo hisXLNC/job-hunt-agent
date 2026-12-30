@@ -61,6 +61,12 @@ function ago(ts) {
 const STAGE = { new: 'Being read', found: 'Worth a look', ready: 'Ready to send', applied: 'Applied', reply: 'In conversation', interview: 'Interview', offer: 'Offer' };
 const CLOSED = { screened: 'Set aside', no: 'Not interested', rejected: 'They said no', expired: 'Taken down', withdrawn: 'Withdrawn' };
 
+// A page of Job Hunt's opens in Job Hunt's own window; its address is not for browsers that weren't let in.
+const inApp = (page, text, cls) => h('a', { class: cls, href: APP + page, target: '_blank', rel: 'noopener', onclick: ev => {
+  ev.preventDefault();
+  call('open', { method: 'POST', body: { page } }).catch(() => chrome.tabs.create({ url: APP + page }));
+} }, text);
+
 class Away extends Error {}
 
 async function call(path, { method = 'GET', body, raw } = {}) {
@@ -754,7 +760,7 @@ function roleCard(r) {
       h('span', { class: 'grow' }), btn('Not for me', 'no', null, 'ghost danger')));
   }
   kids.push(teamCard(r));
-  kids.push(h('div', { class: 'row' }, h('a', { class: 's grow', href: `${APP}#/roles/${r.id}`, target: '_blank', rel: 'noopener' }, 'Open in Job Hunt'),
+  kids.push(h('div', { class: 'row' }, inApp(`#/roles/${r.id}`, 'Open in Job Hunt', 's grow'),
     page.carried ? h('button', { class: 'btn ghost s', disabled: !!working, onclick: () => run('notThisRole', actions.notThisRole) }, 'Not this role') : null));
   if (page.carried) kids.unshift(h('div', { class: 's m' }, 'You came to this page from this role.'));
   return h('section', { class: 'card' }, kids);
@@ -778,7 +784,7 @@ function personCard() {
     n ? h('textarea', { id: 'note', maxlength: 300, 'aria-label': 'Your note', oninput: ev => { count.textContent = `${ev.target.value.length} of 300`; } }, n.body) : h('p', { class: 's m' }, 'No note yet. Write one in Job Hunt.'),
     n ? h('div', { class: 'row' }, btn('Copy', 'copyNote', null, 'p'), sent ? null : btn('I sent it', 'sentNote')) : null,
     h('p', { class: 's m' }, 'Job Hunt never sends it. Paste it into Connect, Add a note.'),
-    h('a', { class: 's', href: `${APP}#/people/${person.id}`, target: '_blank', rel: 'noopener' }, 'Open in Job Hunt'));
+    inApp(`#/people/${person.id}`, 'Open in Job Hunt', 's'));
 }
 
 function pageCard() {
@@ -795,7 +801,7 @@ function pageCard() {
     case 'posts': return h('section', { class: 'card' }, h('div', { class: 'eb' }, 'This page'), h('h2', {}, 'Hiring posts'),
       h('p', { class: 's m' }, 'Job Hunt reads the posts on this page and keeps the ones where someone says they are hiring. Each one is sized up, with who to write to. Ask in Job Hunt for a note; you send it yourself.'),
       btn('Send hiring posts to Leads', 'sendPosts', null, 'p wide'),
-      h('a', { class: 's', href: `${APP}#/leads`, target: '_blank', rel: 'noopener' }, 'Open Leads in Job Hunt'));
+      inApp(`#/leads`, 'Open Leads in Job Hunt', 's'));
     case 'unknown': return h('section', { class: 'card' }, h('div', { class: 'eb' }, 'This page'), h('h2', {}, 'Is this a job posting?'),
       h('p', { class: 's m' }, 'Send it to Job Hunt and it is scored against your CV, with a CV and letter written if it fits.'), btn('Send this posting to Job Hunt', 'send', null, 'p wide'),
       btn('Fill in a form on this page', 'fill', null, 'wide'));
@@ -828,7 +834,7 @@ function render() {
   } else if (state === 'pair') {
     kids = [h('section', { class: 'card ask' }, h('h2', {}, 'Approve this panel in Job Hunt'), h('div', { class: 'code', 'aria-label': 'Code ' + code.split('').join(' ') }, code),
       h('p', { class: 's' }, 'In Job Hunt open Settings, then Connections, then "Getting it and pairing". Check that it shows this code and press Approve.'),
-      h('a', { class: 'btn wide', href: `${APP}#/settings/connections`, target: '_blank', rel: 'noopener' }, 'Open Job Hunt'))];
+      inApp(`#/settings/connections`, 'Open Job Hunt', 'btn wide'))];
   } else {
     kids = [newCard(), versionCard(), applyingCard(), flashCard(), submitCard(), offersCard(), pageCard(), nextCard(), logLink()];
   }

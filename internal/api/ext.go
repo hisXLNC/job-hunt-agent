@@ -162,6 +162,20 @@ func (s *Server) extRoutes(h func(string, handler)) {
 		counts, _ := st.RoleCounts()
 		return map[string]any{"ok": true, "name": p.Name, "ready": counts["ready"], "version": Version, "ext_version": extVersion()}, nil
 	})
+	// A link in the side panel to one of Job Hunt's pages: its own window comes forward on it.
+	h("POST /api/ext/open", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Page string `json:"page"`
+		}
+		if err := read(r, &in); err != nil {
+			return nil, err
+		}
+		if s.Show == nil || !windowPage.MatchString(in.Page) {
+			return nil, &apiError{404, "Open Job Hunt from the Start menu."}
+		}
+		s.Show(in.Page)
+		return nil, nil
+	})
 	// The roles ready to apply to, most urgent first.
 	h("GET /api/ext/next", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var out []extRole

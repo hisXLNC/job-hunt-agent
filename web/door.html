@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Hunt</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<meta name="color-scheme" content="light dark">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="door card col g4">
+<img src="/logo.svg" alt="" width="40" height="40">
+<h1 id="head">This browser isn't let in yet</h1>
+<p class="m" id="say">Job Hunt opens in its own window, so nobody else on this computer can read your pages. You can also let this browser in, once, for good.</p>
+<p class="t-xl" id="code" hidden></p>
+<div class="row wrap g3" id="acts"><button type="button" class="btn p" id="window">Open Job Hunt's window</button><button type="button" class="btn" id="ask">Let this browser in</button></div>
+<p class="s c-crit" id="err" role="alert" hidden></p>
+</main>
+<script type="module" src="door.js"></script>
+</body>
+</html>

@@ -69,6 +69,7 @@ const SETTINGS = [
   ['computer', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
   ['computer', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
   ['computer', 'desk', 'wake', 'Wake this computer for searches', 'wake sleep timer power standby night'],
+  ['computer', 'desk', '', 'Other browsers that may open Job Hunt', 'browser let in shut out lock access security account chrome edge firefox'],
   ['computer', 'desk', 'browser', 'Browser that links open in', 'browser chrome edge firefox brave links open default'],
   ['connections', 'claude', '', 'Install Claude Code and sign in', 'claude code install sign in login subscription cli'],
   ['connections', 'bookmark', '', 'Bookmark button and copied job links', 'bookmarklet bookmark clipboard copy link firefox safari without extension'],
@@ -627,6 +628,7 @@ function deskRows(d) {
     row('Keep this computer awake', 'A sleeping computer finds nothing. The screen can still turn off.', pick('awake', k.awake || 'working', [['working', 'During full searches and writing'], ['always', 'Always, while searching is on'], ['off', 'Never']], 'Keep this computer awake')),
     pw && row('Wake this computer for searches', html`From sleep, not when it is shut down.${k.wake && pw.wake_at ? ` Next wake: ${when(pw.wake_at)}, a minute before the search.` : ''}${k.wake && pw.known && pw.blocked ? html` <span class="c-warn">Windows' power settings don't allow wake timers, so this computer stays asleep.</span>${pw.can_allow ? html` <a href="#" data-act="allowwake">Allow wake timers</a>` : ''}` : ''}${k.wake && pw.modern ? ' This computer uses Modern Standby, where Windows may not wake it for a program: keep it plugged in, and set Keep this computer awake to Always if searches are missed.' : ''}`, flip('deskset', 'wake', !!k.wake, 'Wake this computer for searches')),
     (d.pc?.browsers || []).length && row('Open links in', "Postings, LinkedIn and other sites you open from Job Hunt's window. The side panel works in Chrome and Edge.", pick('browser', k.browser || '', [['', "Windows' own choice"], ...d.pc.browsers.map(b => [b.id, b.name])], 'Open links in')),
+    row('Other browsers', html`Job Hunt's pages open only in its own window, so nobody else on this computer can read them. <a href="#" data-act="tobrowser">Use a browser too</a>`, html`<button class="btn sm" data-act="shutout" data-confirm="Shut out every browser you let in?" title="Every browser you let in has to ask again. This window and your phones stay as they are.">Shut them out</button>`),
     row('Morning summary', 'What needs you today, in one notice. Reminders also come the evening before an interview, after one, and two days before a posting closes.', pick('morning', k.morning ?? -1, [[-1, 'Never'], [6, '6:00'], [7, '7:00'], [8, '8:00'], [9, '9:00'], [10, '10:00']], 'Morning summary')),
   ].filter(Boolean);
 }
@@ -1058,6 +1060,9 @@ export default {
     saveclip: ({ value }) => put('desk', { clip: value }).then(() => toast(value ? 'On. Copy a link to a posting and Job Hunt offers to add it.' : 'Off. Copied links are left alone.')),
     allowwake: () => post('desk/allow-wake').then(() => toast('Wake timers are allowed while this computer is plugged in')),
     installclaude: () => post('claude-code/install').then(() => toast('Installing Claude Code. A notice says when it is done, in about a minute.')),
+    // The browser finds the page that lets it ask; the question then comes up here.
+    tobrowser: () => { const at = location.origin + '/'; window.jhOpen ? window.jhOpen(at) : window.open(at, '_blank', 'noopener'); return false; },
+    shutout: () => post('door/renew').then(() => { toast('Every other browser has to ask again'); return false; }),
     signinclaude: () => post('claude-code/signin').then(() => { toast('A sign-in window opened and your browser follows. Sign in there, then come back and press Check sign-in.'); return false; }),
     checkclaude: () => post('claude-code/status').then(r => { toast(r.message); return false; }),
     bookmarkhelp: () => { toast('Drag this button to your bookmarks bar, then press it there on a posting.'); return false; },

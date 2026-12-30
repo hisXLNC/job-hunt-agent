@@ -79,12 +79,13 @@ type windowState struct {
 }
 
 type nativeWindow struct {
-	url, dir string
-	ask      chan string
-	mu       sync.Mutex
-	w        webview2.WebView
-	hwnd     uintptr
-	broken   bool // this computer can't show the window; a browser is used instead
+	link   func(page string) string
+	dir    string
+	ask    chan string
+	mu     sync.Mutex
+	w      webview2.WebView
+	hwnd   uintptr
+	broken bool // this computer can't show the window; a browser is used instead
 }
 
 var win *nativeWindow
@@ -122,9 +123,10 @@ func hasWebView2() bool {
 	return false
 }
 
-func startWindow(url, dir string) {
+// link makes the address that opens a page once (internal/door).
+func startWindow(link func(page string) string, dir string) {
 	sharpOnEveryScreen()
-	win = &nativeWindow{url: url, dir: dir, ask: make(chan string, 4), broken: !hasWebView2()}
+	win = &nativeWindow{link: link, dir: dir, ask: make(chan string, 4), broken: !hasWebView2()}
 	if win.broken {
 		trace.Log("window", "the part of Windows that draws Job Hunt's window (WebView2) is not installed; using an Edge window instead")
 	}
@@ -143,7 +145,7 @@ func showWindow(page string) {
 	n.mu.Unlock()
 	switch {
 	case broken:
-		openWindow(n.url+page, n.dir)
+		openWindow(n.link(page), n.dir)
 	case w != nil:
 		if r, _, _ := pIsIconic.Call(hwnd); r != 0 {
 			pShowWindow.Call(hwnd, 9) // restore
@@ -194,7 +196,7 @@ func (n *nativeWindow) loop() {
 		// A window that would not open this time is tried again next time;
 		// meanwhile the pages open in a plain window of their own.
 		if !n.open(page) {
-			openWindow(n.url+page, n.dir)
+			openWindow(n.link(page), n.dir)
 		}
 	}
 }
@@ -256,8 +258,8 @@ func (n *nativeWindow) open(page string) (ok bool) {
 		}
 		trace.Log("window", "showing %q", page)
 	})
-	w.Init("window.jhNative = true; addEventListener('load', function () { if (window.jhShown) window.jhShown(location.hash); });")
-	w.Navigate(n.url + page)
+	w.Init("window.jhNative = true; addEventListener('load', function () { if (window.jhShown) window.jhShown((document.getElementById('app') ? '' : 'locked ') + location.hash); });")
+	w.Navigate(n.link(page))
 	n.mu.Lock()
 	n.w, n.hwnd = w, hwnd
 	n.mu.Unlock()

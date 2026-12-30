@@ -27,8 +27,8 @@ has none unless it is given one:
 
 ## The Claude app's connector
 
-`JobHuntConnector.exe` (`cmd/connector`) is installed beside the program. An update leaves the one that is there when the
-Claude app has it open; it only passes calls on, so an older one keeps working. Removing Job Hunt takes it out of the
+`JobHuntConnector.exe` (`cmd/connector`) is installed beside the program. An update renames the one the Claude app
+has open, which carries on until the Claude app closes, and puts the new one in its place. Removing Job Hunt takes it out of the
 Claude app's settings. Its name in Task Manager comes from `connector.rc`:
 
     cd installer && x86_64-w64-mingw32-windres --use-temp-file --preprocessor=cat -O coff -o ../cmd/connector/rsrc_windows_amd64.syso connector.rc

@@ -3,11 +3,14 @@
 package main
 
 // Only Windows has Job Hunt's own window; elsewhere the pages open in a browser.
-var otherURL, otherDir string
+var (
+	otherLink func(page string) string
+	otherDir  string
+)
 
-func startWindow(url, dir string) { otherURL, otherDir = url, dir }
-func showWindow(page string)      { openWindow(otherURL+page, otherDir) }
-func windowOpen() bool            { return false }
-func closeWindow()                {}
-func appLink(link string) string  { return link }
-func sayInBox(string)             {}
+func startWindow(link func(page string) string, dir string) { otherLink, otherDir = link, dir }
+func showWindow(page string)                                { openWindow(otherLink(page), otherDir) }
+func windowOpen() bool                                      { return false }
+func closeWindow()                                          {}
+func appLink(link string) string                            { return link }
+func sayInBox(string)                                       {}
