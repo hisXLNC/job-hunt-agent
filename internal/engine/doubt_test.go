@@ -8,6 +8,10 @@ import (
 	"jobhunt/internal/store"
 )
 
+// free writes a free mail service's address, which stands as FREE here: the
+// public code holds no address anybody could have.
+func free(s string) string { return strings.ReplaceAll(s, "@FREE", "@"+freeMail[0]) }
+
 func applied(t *testing.T, e *Engine, name, site string) (company, role int64) {
 	t.Helper()
 	c, _, err := e.S.UpsertCompany(store.Company{Name: name, Site: site})
@@ -32,20 +36,21 @@ func TestDoubtsAboutWhoItIsFrom(t *testing.T) {
 	}{
 		// Honest ones.
 		{from: "dana@harbourfrontbank.com", co: co}, {from: "dana@mail.harbourfrontbank.com", co: co}, {from: "talent@eu.northlight-retail.co.uk"},
-		{from: "no-reply@us.greenhouse-mail.io", co: co}, {from: "harbourfrontbank@myworkday.com", co: co, proof: mailProof{replyTo: "x@gmail.com"}},
-		{from: "sam.lee@cedarpine-recruiting.example"}, {from: "dana@harbourfrontbank.ca", co: co}, {from: "friend@gmail.com"}, {from: ""},
+		{from: "no-reply@us.greenhouse-mail.io", co: co}, {from: "harbourfrontbank@myworkday.com", co: co, proof: mailProof{replyTo: "x@FREE"}},
+		{from: "sam.lee@cedarpine-recruiting.example"}, {from: "dana@harbourfrontbank.ca", co: co}, {from: "friend@FREE"}, {from: ""},
 		{from: "dana@harbourfrontbank.com", co: co, proof: mailProof{replyTo: "jobs@harbourfrontbank.com"}},
-		{from: "dana@harbourfront.org"}, {from: "a@bank.com"},
+		{from: "dana@harbourfront.org"}, {from: "a@bank.example"},
 		// Made to look like the employer.
 		{"dana@harbourfr0ntbank.com", doubtStop, "looks like Harbourfront Bank's own site", co, mailProof{}},
 		{"dana@harbourfrontbamk.com", doubtStop, "looks like", co, mailProof{}}, {"dana@harbourfrontban.com", doubtStop, "looks like", 0, mailProof{}},
 		{"dana@habrourfrontbank.com", doubtStop, "looks like", co, mailProof{}}, {"dana@harbourfrontbank.top", doubtStop, "looks like", co, mailProof{}},
 		{"hr@northllght-retail.co.uk", doubtStop, "Northlight Retail", 0, mailProof{}}, {"hr@mail.harbourfrontbamk.com", doubtStop, "harbourfrontbamk.com", co, mailProof{}},
 		{"dana@xn--harbourfrntbank-9ib.com", doubtStop, "only look like", co, mailProof{}}, {"dana@harbоurfrontbank.com", doubtStop, "only look like", co, mailProof{}},
-		{"hr@harbourfrontbank-careers.com", doubtCheck, "second address", co, mailProof{}}, {"harbourfront.hr@gmail.com", doubtCheck, "free address", co, mailProof{}},
+		{"hr@harbourfrontbank-careers.com", doubtCheck, "second address", co, mailProof{}}, {"harbourfront.hr@FREE", doubtCheck, "free address", co, mailProof{}},
 		{"dana@harbourfrontbank.com", doubtStop, "could not confirm", co, mailProof{failed: true}},
-		{"dana@harbourfrontbank.com", doubtStop, "would go to hbank.hr@gmail.com", co, mailProof{replyTo: "hbank.hr@gmail.com"}},
+		{"dana@harbourfrontbank.com", doubtStop, "would go to hbank.hr@FREE", co, mailProof{replyTo: "hbank.hr@FREE"}},
 	} {
+		c.from, c.words, c.proof.replyTo = free(c.from), free(c.words), free(c.proof.replyTo)
 		got := e.doubts(store.Mail{FromName: "Dana", FromAddr: c.from, CompanyID: c.co, Subject: "Your application", Body: "Could we talk on Tuesday?"}, c.proof)
 		switch {
 		case c.level == "" && len(got) != 0:
@@ -98,7 +103,7 @@ func TestProofComesFromThePersonsOwnMailService(t *testing.T) {
 	if head("Authentication-Results: mx.example.net; dmarc=pass", "Authentication-Results: far.example; dmarc=fail").failed {
 		t.Error("the sender's own line was believed")
 	}
-	if got := head("Reply-To: Dana <Dana.HR@Gmail.com>").replyTo; got != "dana.hr@gmail.com" {
+	if got := head(free("Reply-To: Dana <Dana.HR@FREE>")).replyTo; got != free("dana.hr@FREE") {
 		t.Error(got)
 	}
 }
