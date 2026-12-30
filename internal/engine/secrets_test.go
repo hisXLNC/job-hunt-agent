@@ -19,7 +19,7 @@ import (
 func TestEveryKeyIsOnTheList(t *testing.T) {
 	looksLikeOne := regexp.MustCompile(`key|pass|secret|refresh|token|topic|^url$|vpn|jooble|serpapi|^jsearch$|apify`)
 	notOne := map[string]bool{"sourcekeys.adzuna_paid": true, "sourcekeys.apify_actor": true, "sourcekeys.apify_month": true}
-	settings := map[string]any{"llm": LLMSettings{}, otherKey: OtherAI{}, "mail": MailSet{}, gcalKey: GoogleSet{}, "owncal": OwnCal{}, "phone": PhoneSet{}, sourceKeysKey: SourceKeys{}, "copyseal": store.Seal{}}
+	settings := map[string]any{"llm": LLMSettings{}, otherKey: OtherAI{}, "mail": MailSet{}, gcalKey: GoogleSet{}, "owncal": OwnCal{}, "phone": PhoneSet{}, sourceKeysKey: SourceKeys{}, "copyseal": store.Seal{}, phoneCertKey: PhoneCert{}}
 	for name, v := range settings {
 		fields := store.SecretFields(name)
 		tags := []string{}

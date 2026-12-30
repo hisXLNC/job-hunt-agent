@@ -5,11 +5,14 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,11 +44,13 @@ type PhoneDevice struct {
 	Cut   string `json:"cut,omitempty"`  // the hash of the key in its Shortcut's links, when it has them (shortcut.go)
 	Added int64  `json:"added"`
 	Seen  int64  `json:"seen"`
+	Safe  bool   `json:"safe"` // its key has only ever travelled encrypted (phonetls.go)
 }
 
 // PhoneAccess is the setting.
 type PhoneAccess struct {
 	On      bool          `json:"on"`
+	Secure  bool          `json:"secure"` // encrypted on the home network too (phonetls.go)
 	Devices []PhoneDevice `json:"devices"`
 }
 
@@ -203,13 +208,20 @@ func orderAddresses(list []netAddr, out net.IP) []map[string]string {
 
 func (s *Server) phoneBase(kind string) string {
 	list := lanAddresses()
+	at := func(a map[string]string) string {
+		how := "http"
+		if a["kind"] == "home" && s.phoneAccess().Secure {
+			how = "https"
+		}
+		return fmt.Sprintf("%s://%s:%d", how, a["ip"], s.PhonePort())
+	}
 	for _, a := range list {
 		if a["kind"] == kind {
-			return fmt.Sprintf("http://%s:%d", a["ip"], s.PhonePort())
+			return at(a)
 		}
 	}
 	if kind == "" && len(list) > 0 {
-		return fmt.Sprintf("http://%s:%d", list[0]["ip"], s.PhonePort())
+		return at(list[0])
 	}
 	return ""
 }
@@ -256,11 +268,13 @@ func (s *Server) StartPhone() {
 		return
 	}
 	s.phone.ln, s.phone.err = ln, ""
-	go s.phoneServer().Serve(ln)
+	go s.servePhone(ln)
 }
 
 func (s *Server) phoneServer() *http.Server {
-	return &http.Server{Handler: nearOnly(s.phoneHandler()), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
+	return &http.Server{Handler: nearOnly(s.safely(s.phoneHandler())), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
+		// A phone that hasn't agreed to the certificate yet hangs up: not a fault.
+		ErrorLog: log.New(io.Discard, "", 0)}
 }
 
 // nearOnly answers only what comes from this computer's own network or
@@ -404,7 +418,7 @@ func (s *Server) phoneHandler() http.Handler {
 				http.Error(w, "not allowed", http.StatusForbidden)
 				return
 			}
-			writeJSON(w, 200, map[string]any{"path": s.fillMake(d, r.Host), "minutes": int(fillOfferFor / time.Minute)})
+			writeJSON(w, 200, map[string]any{"path": s.fillMake(d, r.Host), "base": plainBase(r), "minutes": int(fillOfferFor / time.Minute)})
 		case r.URL.Path == "/api/phone/shortcut" && r.Method == http.MethodPost:
 			// A paired phone asks for the two links its Shortcut is built from.
 			d := s.phoneDevice(r)
@@ -417,7 +431,7 @@ func (s *Server) phoneHandler() http.Handler {
 				return
 			}
 			read, fill := s.cutMake(d)
-			writeJSON(w, 200, map[string]string{"read": read, "fill": fill})
+			writeJSON(w, 200, map[string]string{"read": read, "fill": fill, "base": plainBase(r)})
 		case strings.HasPrefix(r.URL.Path, "/shortcut/"):
 			s.cutCall(w, r)
 		case strings.HasPrefix(r.URL.Path, "/api/fill/"):
@@ -488,13 +502,13 @@ func (s *Server) phonePair(w http.ResponseWriter, r *http.Request) {
 	key := randomHex(32)
 	now := s.E.Now().Unix()
 	s.changePhone(func(p *PhoneAccess) {
-		p.Devices = append(p.Devices, PhoneDevice{ID: randomHex(6), Name: phoneName(r.UserAgent()), Hash: hashKey(key), Added: now, Seen: now})
+		p.Devices = append(p.Devices, PhoneDevice{ID: randomHex(6), Name: phoneName(r.UserAgent()), Hash: hashKey(key), Added: now, Seen: now, Safe: encrypted(r)})
 		if len(p.Devices) > phoneMost {
 			p.Devices = p.Devices[len(p.Devices)-phoneMost:]
 		}
 	})
 	s.S.Changed("connections")
-	http.SetCookie(w, &http.Cookie{Name: phoneCookie, Value: key, Path: "/", MaxAge: 400 * 86400, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	givePhoneKey(w, r, key)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -530,17 +544,39 @@ func (s *Server) reachRoutes(h func(string, handler)) {
 		s.phone.mu.Lock()
 		problem := s.phone.err
 		s.phone.mu.Unlock()
-		return map[string]any{"on": p.On, "port": s.PhonePort(), "devices": devices, "problem": problem, "addresses": lanAddresses()}
+		print := ""
+		if p.On && p.Secure {
+			if c, err := e.PhoneCert(); err == nil {
+				print = engine.Fingerprint(c)
+			}
+		}
+		return map[string]any{"on": p.On, "secure": p.Secure, "print": print, "port": s.PhonePort(), "devices": devices, "problem": problem, "addresses": lanAddresses()}
 	}
 	h("GET /api/phoneaccess", func(w http.ResponseWriter, r *http.Request) (any, error) { return view(), nil })
 	h("PUT /api/phoneaccess", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
-			On bool `json:"on"`
+			On, Secure *bool
 		}
 		if err := read(r, &in); err != nil {
 			return nil, err
 		}
-		if _, err := s.changePhone(func(p *PhoneAccess) { p.On = in.On }); err != nil {
+		if in.Secure != nil && *in.Secure {
+			if _, err := e.PhoneCert(); err != nil {
+				return nil, bad("Job Hunt couldn't make what it needs to encrypt the connection: " + err.Error())
+			}
+		}
+		if _, err := s.changePhone(func(p *PhoneAccess) {
+			if in.On != nil {
+				p.On = *in.On
+			}
+			if in.Secure != nil {
+				p.Secure = *in.Secure
+				if p.Secure {
+					// A key that once went over the Wi-Fi in the open may have been read there.
+					p.Devices = slices.DeleteFunc(p.Devices, func(d PhoneDevice) bool { return !d.Safe })
+				}
+			}
+		}); err != nil {
 			return nil, err
 		}
 		s.StartPhone()

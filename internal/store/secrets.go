@@ -28,6 +28,7 @@ var secretFields = map[string][]string{
 	"owncal":     {"url"},
 	"phone":      {"topic"},
 	sealKey:      {"key"},
+	"phonecert":  {"key"},
 	"sourcekeys": {"adzuna_key", "jooble", "vpn", "adzuna_vpn", "jsearch", "serpapi", "apify", "apify_indeed", "apify_careers"},
 }
 

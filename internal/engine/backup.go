@@ -342,7 +342,7 @@ type RestoreOutcome struct {
 // belong to the computer, not to the data: a saved copy never brings back a
 // phone or a side panel that was taken off, and another computer's copy
 // never brings its own.
-var ofThisComputer = []string{"phoneaccess", "ext"}
+var ofThisComputer = []string{"phoneaccess", "ext", "phonecert"}
 
 // whose says, for each setting that holds a key, which fields tell whose key
 // it is: a password goes back only beside the address it belongs to.

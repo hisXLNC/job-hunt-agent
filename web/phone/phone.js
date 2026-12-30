@@ -40,6 +40,7 @@ let me = null;
 async function call(method, path, body) {
   const r = await fetch('/api/' + path, { method, headers: method === 'GET' ? {} : { 'X-JobHunt': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { me = null; throw Object.assign(new Error('pair'), { pair: true }); }
+  if (r.status === 426) { location.href = 'https://' + location.host + '/'; throw new Error('The connection is encrypted now. Opening the new address…'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'That didn\'t work. Try again.');
   return d;
@@ -439,9 +440,10 @@ function fill() {
     el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(url) } }, 'Copy it')));
   const makeTwo = doing('Make my two links', async () => {
     const r = await post('phone/shortcut');
-    links.replaceChildren(link('First link: reads the form', location.origin + r.read), link('Second link: brings the answers', location.origin + r.fill),
+    links.replaceChildren(link('First link: reads the form', (r.base || location.origin) + r.read), link('Second link: brings the answers', (r.base || location.origin) + r.fill),
       el('p', { class: 'm' }, 'These two links are this phone\'s key to your details and answers: keep them in the shortcut and don\'t pass them on. They are shown this once. Making them again ends these, and the shortcut then needs the new ones.'),
-      el('p', { class: 'm' }, `They work wherever this page does at ${location.host}. If that is your home Wi-Fi's address and you also apply away from home, open Job Hunt at its Tailscale address and make them there instead: that address works at home too, with Tailscale on.`));
+      el('p', { class: 'm' }, `They work wherever this page does at ${location.host}. If that is your home Wi-Fi's address and you also apply away from home, open Job Hunt at its Tailscale address and make them there instead: that address works at home too, with Tailscale on.`),
+      r.base ? el('p', { class: 'm' }, 'Over your home Wi-Fi the shortcut goes unencrypted, because an iPhone won\'t let a shortcut use a certificate made at home. Made at the Tailscale address it is encrypted.') : '');
   }, 'btn p');
   const cut = [
     el('div', { class: 'card col' },
@@ -475,7 +477,7 @@ function fill() {
   const out = el('div', { class: 'col' });
   const make = doing('Make my link', async () => {
     const r = await post('phone/fill');
-    const url = location.origin + r.path;
+    const url = (r.base || location.origin) + r.path;
     const box = el('textarea', { rows: 3, readonly: true, 'aria-label': 'The link to the form filler' }, url);
     out.replaceChildren(box,
       el('div', { class: 'row' }, el('button', { class: 'btn p', type: 'button', on: { click: () => copyText(url) } }, 'Copy the link'), el('a', { class: 'btn', href: r.path }, 'Open it here')),
