@@ -27,6 +27,7 @@ var secretFields = map[string][]string{
 	"google":     {"secret", "refresh"},
 	"owncal":     {"url"},
 	"phone":      {"topic"},
+	sealKey:      {"key"},
 	"sourcekeys": {"adzuna_key", "jooble", "vpn", "adzuna_vpn", "jsearch", "serpapi", "apify", "apify_indeed", "apify_careers"},
 }
 
@@ -216,7 +217,7 @@ func withoutKeys(path string) (bool, error) {
 // saved. The copy is replaced only by a whole one, and keeps its date.
 func CleanCopy(path string) (bool, error) {
 	st, err := os.Stat(path)
-	if err != nil {
+	if err != nil || Sealed(path) { // sealed ones were made without keys
 		return false, err
 	}
 	part := path + ".part"

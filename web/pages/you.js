@@ -67,6 +67,7 @@ const SETTINGS = [
   ['computer', 'theme', '', 'Colour: blue, green, plum or slate', 'colour color accent blue green plum purple slate grey buttons links look'],
   ['computer', 'copies', '', 'Saved copies: restore one', 'backup backups copy copies restore put back recover undo lost'],
   ['computer', 'copies', 'dir', 'Where copies are kept', 'backup folder where location drive path onedrive usb'],
+  ['computer', 'copypass', '', 'A password on the saved copies', 'password passphrase encrypt encryption lock backup copies cloud secure'],
   ['computer', 'copies', 'keep', 'How many copies are kept', 'backup keep how many 7 14 30 days'],
   ['computer', 'desk', 'wake', 'Wake this computer for searches', 'wake sleep timer power standby night'],
   ['computer', 'desk', '', 'Other browsers that may open Job Hunt', 'browser let in shut out lock access security account chrome edge firefox'],
@@ -483,7 +484,7 @@ function openOf(route) {
   const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
   if (!hit) return '';
   if (hit.set === 'profile') return GROUP_OF[hit.field] || '';
-  return { talkset: 'owncal', bookmark: 'panel', cloud: 'copies' }[hit.set] || hit.set;
+  return { talkset: 'owncal', bookmark: 'panel', cloud: 'copies', copypass: 'copies' }[hit.set] || hit.set;
 }
 // The You page: one page, no menu.
 function youPage(d, route) {
@@ -723,6 +724,7 @@ function looks() {
       <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
 }
 
+let asking = ''; // the copy whose password is being typed
 let handed = null; // the hand-over just made, said until the page is left
 const bytes = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 // The saved copies of the data, and putting one back.
@@ -734,19 +736,25 @@ function copies(b, route, pick) {
     ${st ? html`<div class="s inset warn"><b>The copy from ${st.at ? exact(st.at) : 'earlier'} is ready to be put back.</b> It takes the place of your data the next time Job Hunt starts. What you have now is saved first, as a copy of its own.
         <div class="row wrap mt3 g3">${b.can_restart ? html`<button class="btn sm p" data-act="restart" data-confirm="Restart Job Hunt now? It stops for a few seconds, puts the copy back and comes back by itself.">Restart Job Hunt now</button>` : html`<span class="xs"><b>Stop Job Hunt</b> with the button above, then start it again from the Start menu.</span>`}<button class="btn sm" data-act="cancelrestore" title="Forgets the copy that was waiting. Your data stays as it is.">Don't put it back</button></div></div>` : ''}
     ${all.length ? html`<table class="tbl" style="margin:0 -6px;width:calc(100% + 12px)"><thead><tr><th>Saved</th><th>What</th><th>Size</th><th></th></tr></thead><tbody>
-      ${shown.map(c => html`<tr><td class="s nw" title="${exact(c.at)}"><b>${new Date(c.at * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> <span class="m">${new Date(c.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td><td class="s m" title="${c.name}">${c.what || (c.before ? 'Before a restore' : 'Daily copy')}</td><td class="s m nw">${bytes(c.size)}</td>
-        <td class="ta-r">${st && st.name === c.name ? html`<span class="chip warn">Waiting</span>` : html`<button class="btn sm" data-act="restore" data-name="${c.name}" data-busy="Checking…" data-confirm="Put back the copy from ${exact(c.at)}?\n\nEverything added or changed since then is replaced. What you have now is saved first, as a copy of its own, so you can come back to it.\n\nNothing changes until Job Hunt next starts." title="Checks this copy and gets it ready. It takes the place of your data when Job Hunt next starts; what you have now is saved first.">Restore this copy</button>`}</td></tr>`)}</tbody></table>
+      ${shown.map(c => html`<tr><td class="s nw" title="${exact(c.at)}"><b>${new Date(c.at * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b> <span class="m">${new Date(c.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td><td class="s m" title="${c.name}">${c.what || (c.before ? 'Before a restore' : 'Daily copy')}${c.locked ? html` <span class="chip" title="${c.needs ? 'It was saved with a password this computer doesn\'t know.' : 'Only somebody with the password can open it.'}">Password</span>` : ''}</td><td class="s m nw">${bytes(c.size)}</td>
+        <td class="ta-r">${st && st.name === c.name ? html`<span class="chip warn">Waiting</span>` : asking === c.name ? html`<form class="row g2 passrow" data-act="restore" data-busy="Opening…"><input type="hidden" name="name" value="${c.name}"><input type="password" name="password" placeholder="Its password" aria-label="The password of this copy" autocomplete="off" required><button class="btn sm p">Open it</button></form>` : html`<button class="btn sm" data-act="${c.needs ? 'askpass' : 'restore'}" data-name="${c.name}" data-busy="Checking…" data-confirm="Put back the copy from ${exact(c.at)}?\n\nEverything added or changed since then is replaced. What you have now is saved first, as a copy of its own, so you can come back to it.\n\nNothing changes until Job Hunt next starts." title="Checks this copy and gets it ready. It takes the place of your data when Job Hunt next starts; what you have now is saved first.">Restore this copy</button>`}</td></tr>`)}</tbody></table>
 `
       : html`<p class="s m">No copies yet. The first is saved within a day, or press Save a copy now.</p>`}
     <div class="hr"></div>
     <div class="col g2" data-set="cloud"><h4>On another computer, or safe if this one breaks</h4>
-      <p class="xs m">Keep the copies inside a cloud drive's folder and the drive's own program carries them off this computer. On the other computer, install Job Hunt and keep its copies in the same folder: when it starts, it offers to carry on where you left off. A spreadsheet of your applications is kept there too, up to date. Use Job Hunt on one computer at a time: nothing is merged.</p>
+      <p class="xs m">Keep the copies inside a cloud drive's folder and the drive's own program carries them off this computer. On the other computer, install Job Hunt and keep its copies in the same folder: when it starts, it offers to carry on where you left off.${b.password ? '' : ' A spreadsheet of your applications is kept there too, up to date.'} Use Job Hunt on one computer at a time: nothing is merged.</p>
       ${b.other ? html`<div style="background:var(--accent-soft);padding:10px 12px;border-radius:var(--r-m)">${carryOn(b.other)}</div>` : ''}
       ${handed ? html`<div class="s inset good"><b>Handed over at ${when(handed.at)}.</b> A fresh copy is in ${handed.dir}. Stop Job Hunt here, then open it on the other computer and choose Continue. Give the drive a minute to carry the copy across.
         <div class="row mt3"><button class="btn sm" data-act="quit" data-confirm="Stop Job Hunt on this computer?">Stop Job Hunt here</button></div></div>`
         : b.custom ? html`<div class="row wrap g3"><button class="btn sm" data-act="handover" data-busy="Saving…" title="Saves a fresh copy in the copies folder now, for the other computer to carry on from.">Hand over to the other computer</button><span class="xs m grow">This computer is ${b.computer}.</span></div>` : ''}
       ${(b.cloud || []).length ? html`<div class="row wrap">${b.cloud.map(c => c.used ? html`<span class="chip good" title="${c.dir}">Copies are kept in ${c.name}</span>` : html`<button class="btn sm" data-act="cloudcopies" data-dir="${c.dir}" title="Makes the folder ${c.dir} and keeps the copies there, refreshed every three hours.">Keep copies in ${c.name}</button>`)}</div>`
         : html`<p class="xs m">No Google Drive, OneDrive or Dropbox folder was found on this computer. Install Google Drive for desktop (or OneDrive) and come back, or paste any folder below.</p>`}</div>
+    <div class="hr"></div>
+    <form data-act="copypass" class="col g3" data-busy="Working on the copies…" data-set="copypass"><div class="row g3"><h4>A password on the copies</h4><span class="chip ${b.password_again ? 'crit' : b.password ? 'good' : ''}">${b.password_again ? 'Type it again' : b.password ? 'On' : 'Off'}</span></div>
+      ${b.password_again ? html`<p class="s"><b>No copy is saved until you type the password again.</b> This computer doesn't have it: the data came from another computer or another Windows account.</p>` : ''}
+      <p class="xs m">${b.password ? 'Every copy needs it to be opened anywhere else. This computer remembers it for itself.' : 'Anyone who can open the folder can read a copy: your CVs, the roles, your messages. With a password they can\'t, and neither can the cloud drive\'s company.'} <b>Nobody can get it back for you.</b> Write it down somewhere safe: without it the copies are lost.${b.custom && !b.password ? ' The spreadsheet of your applications can\'t have a password, so it is taken out of the folder.' : ''}</p>
+      <div class="grid2"><label class="field">${b.password ? 'New password' : 'Password'} <span class="h">At least 8 letters. A few plain words are best.</span><input type="password" name="password" autocomplete="off"></label><label class="field">Once more <span class="h">So a slip doesn't lock you out.</span><input type="password" name="again" autocomplete="off"></label></div>
+      <div class="row wrap g3"><button class="btn sm p">${b.password_again ? 'Use this password' : b.password ? 'Change the password' : 'Put a password on'}</button>${b.password ? html`<button type="button" class="btn sm" data-act="copypassoff" data-busy="Working on the copies…" data-confirm="Take the password off? The copies on this computer are saved again without it, and anyone who can open the folder can read them.">Take it off</button>` : ''}</div></form>
     <div class="hr"></div>
     <form data-act="savebackups" class="col g3"><div class="grid2" style="grid-template-columns:minmax(0,1fr) 150px"><label class="field">Where copies are kept <span class="h">The whole path of a folder that is already there, such as one on another drive. Leave empty for the data folder.</span><input type="text" name="dir" value="${b.custom ? b.dir : ''}" placeholder="${b.default_dir}" autocomplete="off" spellcheck="false"></label>
       <label class="field">Keep the newest<select name="keep">${[7, 14, 30].map(n => html`<option value="${n}" ${b.keep === n ? 'selected' : ''}>${n} copies</option>`)}</select></label></div>
@@ -872,7 +880,15 @@ export default {
     async theme({ d }) { await put('theme', { theme: d.theme }); app.state.theme = d.theme; applyTheme(d.theme, app.state.look); redraw(); },
     async look({ d }) { const r = await put('theme', { [d.key]: d.to }); app.state.look = r.look; applyTheme(app.state.theme, r.look); redraw(); },
     savebackups: ({ f }) => put('backups', { dir: f.dir.trim(), keep: +f.keep }).then(b => toast(`Saved. Copies go to ${b.dir}; the newest ${b.keep} are kept.`)),
-    restore: ({ d }) => post('backups/restore', { name: d.name }).then(b => toast(b.can_restart ? 'Ready. It is put back when Job Hunt restarts: press Restart Job Hunt now.' : 'Ready. Stop Job Hunt and start it again to put it back.')),
+    askpass({ d }) { asking = d.name; setTimeout(() => document.querySelector('.passrow input[name=password]')?.focus(), 50); },
+    async copypass({ f }) {
+      if (!f.password) throw new Error('Type the password first.');
+      if (f.password !== f.again) throw new Error('The two are not the same. Type it again.');
+      await put('backups/password', { password: f.password });
+      toast('Done. Your copies have a password now.');
+    },
+    copypassoff: () => put('backups/password', { password: '' }).then(() => toast('The copies have no password any more')),
+    restore: ({ d, f }) => post('backups/restore', { name: f?.name || d.name, password: f?.password || '' }).then(b => (asking = '', b)).then(b => toast(b.can_restart ? 'Ready. It is put back when Job Hunt restarts: press Restart Job Hunt now.' : 'Ready. Stop Job Hunt and start it again to put it back.')),
     cancelrestore: () => del('backups/restore').then(() => toast('Nothing will be put back. Your data stays as it is.')),
     async restart() {
       await post('restart');

@@ -37,6 +37,7 @@ type Handover struct {
 	At       int64  `json:"at"`     // when that copy was made
 	Copy     string `json:"copy"`   // its file name in the copies folder
 	Handed   bool   `json:"handed"` // it was made by "Hand over to the other computer"
+	Needs    bool   `json:"needs"`  // it has a password this computer doesn't know
 	// Both: this computer was used too since the two were last in step, so
 	// carrying on there leaves this computer's own work since Since behind
 	// (saved as a copy first, never merged).
@@ -192,6 +193,9 @@ func (e *Engine) OtherComputer() *Handover {
 	if best == nil {
 		return nil
 	}
+	if path := filepath.Join(dir, best.Copy); store.Sealed(path) && !e.S.CopySeal().Opens(path) {
+		best.Needs = true
+	}
 	// Used here too since the two were last in step? A minute's grace for
 	// what was still finishing as the person handed over.
 	if e.startWork > st.Synced+60 {
@@ -203,12 +207,12 @@ func (e *Engine) OtherComputer() *Handover {
 // ContinueFrom gets another computer's copy ready to be put back, as the
 // safe restore does: what is here now is saved as a copy first, when Job
 // Hunt next starts.
-func (e *Engine) ContinueFrom(name string) (*Handover, error) {
+func (e *Engine) ContinueFrom(name, password string) (*Handover, error) {
 	h := e.OtherComputer()
 	if h == nil || h.Copy != name {
 		return nil, errors.New("There is no newer copy from another computer to carry on from.")
 	}
-	if _, err := e.StageRestore(name); err != nil {
+	if _, err := e.StageRestore(name, password); err != nil {
 		return nil, err
 	}
 	st := e.inStep()
@@ -305,7 +309,7 @@ func (e *Engine) WriteRolesCSV(w io.Writer) error {
 // cloud drive is. It is written only when something in it changed.
 func (e *Engine) KeepApplicationsSheet() error {
 	dir := e.sharedDir()
-	if dir == "" {
+	if dir == "" || e.S.CopySeal().On { // it can't have a password, and says where the person applied
 		return nil
 	}
 	var buf bytes.Buffer

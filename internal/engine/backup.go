@@ -30,6 +30,8 @@ type Copy struct {
 	Size   int64  `json:"size"`
 	Before bool   `json:"before"` // saved by Job Hunt just before a copy was put back, or before a clear-out
 	What   string `json:"what"`   // what it was saved before, in words
+	Locked bool   `json:"locked"` // it has a password
+	Needs  bool   `json:"needs"`  // and has to be told it: this computer doesn't know the key
 }
 
 // StagedRestore is a saved copy waiting to be put back at the next start.
@@ -177,6 +179,7 @@ func prune(dir string, match *regexp.Regexp, keep int) {
 // Copies lists the saved copies, newest first.
 func (e *Engine) Copies() []Copy {
 	entries, _ := os.ReadDir(e.BackupDir())
+	seal := e.S.CopySeal()
 	out := []Copy{}
 	for _, en := range entries {
 		name := en.Name()
@@ -189,6 +192,9 @@ func (e *Engine) Copies() []Copy {
 			continue
 		}
 		c := Copy{Name: name, At: info.ModTime().Unix(), Size: info.Size(), Before: before}
+		if path := filepath.Join(e.BackupDir(), name); store.Sealed(path) {
+			c.Locked, c.Needs = true, !seal.Opens(path)
+		}
 		switch {
 		case strings.HasPrefix(name, "jobhunt-before-clearing-"):
 			c.What = "Before clearing the old Job Hunt's jobs"
@@ -220,7 +226,8 @@ func replacedDB(dir string) string  { return filepath.Join(restoreDir(dir), "rep
 
 // StageRestore gets a saved copy ready to be put back. Nothing changes until
 // the program next starts: a database is not swapped under a running program.
-func (e *Engine) StageRestore(name string) (*StagedRestore, error) {
+// password is for a copy that has one this computer doesn't know, "" otherwise.
+func (e *Engine) StageRestore(name, password string) (*StagedRestore, error) {
 	if e.Dir == "" {
 		return nil, errors.New("no data folder")
 	}
@@ -232,16 +239,21 @@ func (e *Engine) StageRestore(name string) (*StagedRestore, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errors.New("That copy isn't there any more.")
 	}
-	if err := store.Check(src); err != nil {
-		return nil, fmt.Errorf("This copy can't be put back: %v.", err)
-	}
 	if err := os.MkdirAll(restoreDir(e.Dir), 0o700); err != nil {
 		return nil, err
 	}
 	tmp := pendingDB(e.Dir) + ".tmp"
-	if err := copyFile(src, tmp); err != nil {
+	if store.Sealed(src) {
+		if err := e.unseal(src, tmp, password); err != nil {
+			return nil, err
+		}
+	} else if err := copyFile(src, tmp); err != nil {
 		os.Remove(tmp)
 		return nil, fmt.Errorf("Couldn't get the copy ready: %v", err)
+	}
+	if err := store.Check(tmp); err != nil {
+		os.Remove(tmp)
+		return nil, fmt.Errorf("This copy can't be put back: %v.", err)
 	}
 	st := StagedRestore{Name: name, At: info.ModTime().Unix(), StagedAt: e.Now().Unix(), Keep: e.BackupSet()}
 	b, _ := json.Marshal(st)
@@ -348,6 +360,9 @@ func keysBack(name string, copied, here json.RawMessage) json.RawMessage {
 	if json.Unmarshal(copied, &c) != nil || len(c) == 0 {
 		return here // connected here since the copy was saved
 	}
+	if name == "copyseal" {
+		return here // the password copies get on this computer
+	}
 	same := func(f string) bool {
 		var x, y any
 		json.Unmarshal(c[f], &x)
@@ -431,6 +446,128 @@ func (e *Engine) CleanOldCopies() {
 			e.Keep("app", "Your saved copies no longer hold keys or passwords", "Earlier copies in "+e.sharedDir()+" did. If other people can open that folder, or it is in a cloud drive that keeps old versions, make a new app password and new keys, and remove the old ones.", "#/settings/connections")
 		}
 	}
+}
+
+// unseal opens a copy with a password into dst: with this computer's own key,
+// else with the password given. A password that opens another computer's copy
+// is this computer's from then on when it had none, or had the same one: the
+// two then open each other's copies without asking.
+func (e *Engine) unseal(src, dst, password string) error {
+	own := e.S.CopySeal()
+	if own.Opens(src) {
+		if err := store.OpenFile(src, dst, own); !errors.Is(err, store.ErrPassword) {
+			return err
+		}
+	}
+	if password == "" {
+		return store.ErrSealed
+	}
+	s, err := store.With(src, password)
+	if err != nil {
+		return err
+	}
+	if err := store.OpenFile(src, dst, s); err != nil {
+		return err
+	}
+	if !own.On || own.Key == "" || own.Is(password) {
+		return e.S.SetCopySeal(s)
+	}
+	return nil
+}
+
+const shortestPassword = 8
+
+// SetCopyPassword puts a password on the saved copies, the ones there are and
+// the ones to come, changes it, or ("") takes it off.
+func (e *Engine) SetCopyPassword(password string) error {
+	if e.Dir == "" {
+		return errors.New("no data folder")
+	}
+	old, now := e.S.CopySeal(), store.Seal{}
+	if password != "" {
+		if len([]rune(password)) < shortestPassword {
+			return fmt.Errorf("Use at least %d letters. A few plain words together are best.", shortestPassword)
+		}
+		now = store.NewSeal(password)
+	} else if !old.On {
+		return nil
+	}
+	e.copying.Lock()
+	// First the setting: were it to stop half way, the next copy is right and
+	// every copy still opens with the password it was made with.
+	if err := e.S.SetCopySeal(now); err != nil {
+		e.copying.Unlock()
+		return err
+	}
+	dirs := []string{e.BackupDir()}
+	if d := e.DefaultBackupDir(); filepath.Clean(d) != filepath.Clean(dirs[0]) {
+		dirs = append(dirs, d)
+	}
+	left := 0
+	for _, dir := range dirs {
+		entries, _ := os.ReadDir(dir)
+		for _, en := range entries {
+			// Another computer's own copy is that computer's.
+			if en.IsDir() || !dailyCopy.MatchString(en.Name()) && !beforeCopy.MatchString(en.Name()) && en.Name() != e.ownCopyName() {
+				continue
+			}
+			if err := e.reseal(filepath.Join(dir, en.Name()), old, now); err != nil {
+				left++
+				trace.Log("problem", "the password of the copy %s wasn't changed: %v", en.Name(), err)
+			}
+		}
+	}
+	e.copying.Unlock()
+	if now.On {
+		// The list of applications for a spreadsheet can't have a password, so it isn't kept there.
+		if dir := e.sharedDir(); dir != "" {
+			os.Remove(filepath.Join(dir, applyName))
+		}
+	}
+	e.S.Changed("app")
+	if e.sharedDir() != "" {
+		e.Backup() // so the note about this computer's latest copy says its size as it is now
+	}
+	if left > 0 {
+		return fmt.Errorf("Done for new copies. %d of the old ones couldn't be changed and still open as before.", left)
+	}
+	return nil
+}
+
+// reseal makes a copy again with another password or none. It keeps its date.
+func (e *Engine) reseal(path string, old, now store.Seal) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(restoreDir(e.Dir), 0o700); err != nil {
+		return err
+	}
+	tmp := filepath.Join(restoreDir(e.Dir), "reseal.tmp")
+	defer os.Remove(tmp)
+	if store.Sealed(path) {
+		err = store.OpenFile(path, tmp, old)
+	} else {
+		if _, err := store.CleanCopy(path); err != nil {
+			return err
+		}
+		err = copyFile(path, tmp)
+	}
+	if err != nil {
+		return err
+	}
+	if now.On {
+		err = store.SealFile(tmp, path, now)
+	} else {
+		if err = copyFile(tmp, path+".part"); err == nil {
+			err = os.Rename(path+".part", path)
+		}
+	}
+	if err != nil {
+		os.Remove(path + ".part")
+		return err
+	}
+	return os.Chtimes(path, st.ModTime(), st.ModTime())
 }
 
 // ApplyStagedRestore puts back the saved copy the person chose, if one is
@@ -552,6 +689,9 @@ func (e *Engine) Restored(out *RestoreOutcome) {
 		missing = missing || !had && len(copied) > 2
 	}
 	text := fmt.Sprintf("Your data is now the copy from %s.", when)
+	if s := e.S.CopySeal(); s.On && s.Key == "" {
+		text += " Type the password for saved copies once more on this computer, under Settings, This computer: no copy is saved until then."
+	}
 	if missing {
 		text += " Copies don't hold keys or passwords, so connect Claude, your inbox and the job sources once on this computer, under Settings, Connections."
 	}

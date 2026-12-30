@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -128,13 +130,13 @@ func TestPuttingASavedCopyBack(t *testing.T) {
 	e.SetTheme("dark")
 
 	for _, name := range []string{"", "../jobhunt.db", "jobhunt-2026-01-01.db", "jobhunt.db", `..\jobhunt-2026-01-01.db`} {
-		if _, err := e.StageRestore(name); err == nil {
+		if _, err := e.StageRestore(name, ""); err == nil {
 			t.Errorf("%q was staged", name)
 		}
 	}
 	junk := filepath.Join(e.BackupDir(), "jobhunt-2020-01-01.db")
 	os.WriteFile(junk, []byte("not a database at all, just words"), 0o600)
-	if _, err := e.StageRestore(filepath.Base(junk)); err == nil {
+	if _, err := e.StageRestore(filepath.Base(junk), ""); err == nil {
 		t.Fatal("a file that is not a database was staged")
 	}
 	if e.StagedRestore() != nil {
@@ -145,7 +147,7 @@ func TestPuttingASavedCopyBack(t *testing.T) {
 	if out := ApplyStagedRestore(dir, db, time.Now()); out != nil {
 		t.Fatalf("applied with nothing staged: %+v", out)
 	}
-	st, err := e.StageRestore(filepath.Base(saved))
+	st, err := e.StageRestore(filepath.Base(saved), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +162,7 @@ func TestPuttingASavedCopyBack(t *testing.T) {
 	if err := e.CancelRestore(); err != nil || e.StagedRestore() != nil {
 		t.Fatalf("cancel: %v", err)
 	}
-	if _, err := e.StageRestore(filepath.Base(saved)); err != nil {
+	if _, err := e.StageRestore(filepath.Base(saved), ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -317,7 +319,7 @@ func TestRestoreKeepsWhoMayReachThisComputer(t *testing.T) {
 	// The phone is lost and taken off; the side panel is unpaired.
 	e.S.Set("phoneaccess", access{On: true, Devices: []dev{{ID: "new-phone"}}})
 	e.S.Set("ext", struct{}{})
-	if _, err := e.StageRestore(filepath.Base(saved)); err != nil {
+	if _, err := e.StageRestore(filepath.Base(saved), ""); err != nil {
 		t.Fatal(err)
 	}
 	e.Stop()
@@ -337,5 +339,108 @@ func TestRestoreKeepsWhoMayReachThisComputer(t *testing.T) {
 	e2.S.Get("ext", &x)
 	if x["id"] != "" || x["key_hash"] != "" {
 		t.Fatalf("the side panel came back: %+v", x)
+	}
+}
+
+func TestAPasswordOnTheCopies(t *testing.T) {
+	desk, _ := newEngine(t)
+	setUp(t, desk)
+	desk.HostName = "DESK"
+	shared := t.TempDir()
+	if err := desk.SetBackup(BackupSet{Dir: shared, Keep: 7}); err != nil {
+		t.Fatal(err)
+	}
+	daily, err := desk.Backup()
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := time.Now().AddDate(0, 0, -3).Truncate(time.Second)
+	old := filepath.Join(shared, "jobhunt-2026-01-02.db")
+	copyFile(daily, old)
+	os.Chtimes(old, was, was)
+	if _, err := os.Stat(filepath.Join(shared, applyName)); err != nil {
+		t.Fatal("no spreadsheet to begin with")
+	}
+	if err := desk.SetCopyPassword("short"); err == nil {
+		t.Error("a short password was taken")
+	}
+	const pw = "paper boat green lamp"
+	if err := desk.SetCopyPassword(pw); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := os.ReadDir(shared)
+	for _, f := range files {
+		if strings.HasSuffix(f.Name(), ".db") && !store.Sealed(filepath.Join(shared, f.Name())) || strings.HasSuffix(f.Name(), ".csv") || strings.HasSuffix(f.Name(), ".part") {
+			t.Errorf("%s is there for anybody", f.Name())
+		}
+	}
+	if st, _ := os.Stat(old); !st.ModTime().Equal(was) {
+		t.Errorf("the old copy says %v", st.ModTime())
+	}
+	if len(desk.Copies()) != 3 {
+		t.Errorf("%+v", desk.Copies())
+	}
+	for _, c := range desk.Copies() {
+		if !c.Locked || c.Needs {
+			t.Errorf("%+v", c)
+		}
+	}
+	// Here nothing has to be typed.
+	if _, err := desk.StageRestore(filepath.Base(old), ""); err != nil {
+		t.Fatal(err)
+	}
+	desk.CancelRestore()
+
+	// On the laptop the password is asked for once.
+	laptop, _ := newEngine(t)
+	laptop.HostName = "LAPTOP"
+	if err := laptop.SetBackup(BackupSet{Dir: shared, Keep: 7}); err != nil {
+		t.Fatal(err)
+	}
+	h := laptop.OtherComputer()
+	if h == nil || !h.Needs {
+		t.Fatalf("%+v", h)
+	}
+	if _, err := laptop.ContinueFrom(h.Copy, ""); !errors.Is(err, store.ErrSealed) {
+		t.Errorf("without the password: %v", err)
+	}
+	if _, err := laptop.ContinueFrom(h.Copy, "paper boat green lamb"); !errors.Is(err, store.ErrPassword) || laptop.StagedRestore() != nil {
+		t.Errorf("the wrong password: %v", err)
+	}
+	if _, err := laptop.ContinueFrom(h.Copy, pw); err != nil {
+		t.Fatal(err)
+	}
+	laptop.CancelRestore()
+	laptop.setInStep(inStep{})
+	if h := laptop.OtherComputer(); h == nil || h.Needs {
+		t.Errorf("asked again: %+v", h)
+	}
+	// What the laptop saves the desk opens without asking.
+	if _, err := laptop.Backup(); err != nil {
+		t.Fatal(err)
+	}
+	if h := desk.OtherComputer(); h == nil || h.Needs {
+		t.Errorf("%+v", h)
+	}
+
+	// Taken off: this computer's copies open for anybody again, none is lost.
+	if err := desk.SetCopyPassword(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Check(old); err != nil {
+		t.Errorf("after taking it off: %v", err)
+	}
+	if desk.S.CopySeal().On {
+		t.Error("still on")
+	}
+}
+
+// The key of the copies' password stays with the computer through a restore.
+func TestARestoreKeepsTheCopiesPassword(t *testing.T) {
+	here := json.RawMessage(`{"on":true,"salt":"AAAA","key":"k1"}`)
+	for _, copied := range []string{``, `{"on":true,"salt":"BBBB"}`, `{"on":false}`} {
+		if got := keysBack("copyseal", json.RawMessage(copied), here); string(got) != string(here) {
+			t.Errorf("%s: %s", copied, got)
+		}
 	}
 }

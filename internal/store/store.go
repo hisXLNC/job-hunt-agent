@@ -429,7 +429,20 @@ func (s *Store) migrate() error {
 // already there is replaced only once the new one is whole: the disk may be
 // full, or the folder may be gone.
 func (s *Store) Backup(dst string) error {
+	seal := s.CopySeal()
 	part := dst + ".part"
+	if seal.On {
+		if seal.Key == "" {
+			// Never in the clear instead: the person asked for a password.
+			return errors.New("the password for saved copies has to be typed again on this computer")
+		}
+		// Made beside the data, sealed on its way out: a cloud drive carries off
+		// whatever appears in its folder.
+		if part = dst + ".open"; s.path != ":memory:" {
+			part = s.path + ".copy.part"
+		}
+		defer os.Remove(part)
+	}
 	os.Remove(part)
 	if _, err := s.db.Exec(`VACUUM INTO ?`, part); err != nil {
 		os.Remove(part)
@@ -439,6 +452,9 @@ func (s *Store) Backup(dst string) error {
 	if _, err := withoutKeys(part); err != nil {
 		os.Remove(part)
 		return err
+	}
+	if seal.On {
+		return SealFile(part, dst, seal)
 	}
 	if err := os.Rename(part, dst); err != nil {
 		os.Remove(part)
@@ -458,6 +474,9 @@ func Check(path string) error {
 	}
 	_, err = io.ReadFull(f, head)
 	f.Close()
+	if err == nil && string(head) == sealMagic {
+		return ErrSealed
+	}
 	if err != nil || string(head) != "SQLite format 3\x00" {
 		return errors.New("that file is not a Job Hunt copy")
 	}

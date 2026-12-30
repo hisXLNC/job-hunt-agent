@@ -92,10 +92,10 @@ func TestCarryOnWhereYouLeftOffOnAnotherComputer(t *testing.T) {
 	if !listed {
 		t.Errorf("the other computer's copy isn't listed: %+v", laptop.Copies())
 	}
-	if _, err := laptop.ContinueFrom("jobhunt-before-restore-x.db"); err == nil {
+	if _, err := laptop.ContinueFrom("jobhunt-before-restore-x.db", ""); err == nil {
 		t.Error("carried on from a copy that isn't the one offered")
 	}
-	if _, err := laptop.ContinueFrom(h.Copy); err != nil {
+	if _, err := laptop.ContinueFrom(h.Copy, ""); err != nil {
 		t.Fatal(err)
 	}
 	if laptop.StagedRestore() == nil || laptop.OtherComputer() != nil {

@@ -506,6 +506,7 @@ export function carryOn(o) {
   return html`<div class="col g3"><b class="s">Your work on ${o.computer} is newer: ${o.handed ? 'handed over' : 'saved'} ${ago(o.at)}.</b>
     ${o.both ? html`<p class="s" style="background:var(--warn-soft);padding:9px 11px;border-radius:var(--r-m)"><b>Job Hunt was used on this computer too</b> since ${since}. Only one computer works at a time: nothing is merged. Carrying on puts ${o.computer}'s copy in place of what is here, and what is here is saved first as a copy of its own, so you can come back to it.</p>`
       : html`<p class="s m">Job Hunt puts that copy in place of what is here and starts again. What is here is saved first, as a copy of its own.</p>`}
+    ${o.needs ? html`<label class="field passfield">Password of ${o.computer}'s copies<input type="password" data-carrypass autocomplete="off"></label>` : ''}
     <div class="row wrap g3"><button class="btn sm p" data-carry="go" data-copy="${o.copy}">Continue where you left off on ${o.computer}</button><button class="btn sm" data-carry="stay" title="Keeps working with what is on this computer. A newer copy from ${o.computer} is offered again.">Keep working here</button></div></div>`;
 }
 let carryShown = '';
@@ -520,6 +521,7 @@ function carryBox() {
   box.id = 'carryon';
   box.className = 'modal';
   box.innerHTML = html`<div class="card" role="dialog" aria-label="Carry on from another computer"><h3>Carry on from ${o.computer}?</h3>${carryOn(o)}</div>`.s;
+  noFill(box);
   document.body.append(box);
 }
 // Another browser on this computer asks to be let in. The question comes up on
@@ -543,7 +545,7 @@ function doorBox() {
 async function carryGo(el) {
   el.disabled = true;
   try {
-    const b = await post('backups/continue', { copy: el.dataset.copy });
+    const b = await post('backups/continue', { copy: el.dataset.copy, password: el.closest('.col')?.querySelector('[data-carrypass]')?.value || '' });
     document.getElementById('carryon')?.remove();
     if (!b.can_restart) { toast('Ready. Stop Job Hunt and start it again to carry on.'); return refreshState(); }
     await post('restart');

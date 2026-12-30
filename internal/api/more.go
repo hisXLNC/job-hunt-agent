@@ -83,17 +83,18 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 
 	// ---- saved copies --------------------------------------------------------------
 	backups := func() map[string]any {
-		set := e.BackupSet()
+		set, seal := e.BackupSet(), s.S.CopySeal()
 		return map[string]any{"dir": e.BackupDir(), "default_dir": e.DefaultBackupDir(), "custom": set.Dir != "", "keep": set.Keep,
 			"copies": e.Copies(), "cloud": e.CloudFolders(), "staged": e.StagedRestore(), "can_restart": s.Restart != nil,
-			"computer": e.Computer(), "other": e.OtherComputer()}
+			"computer": e.Computer(), "other": e.OtherComputer(), "password": seal.On, "password_again": seal.On && seal.Key == ""}
 	}
 	// ---- carrying on on another computer -------------------------------------------
 	// Another computer's newer copy is put back the safe way (what is here is
 	// saved first) when Job Hunt next starts; the page offers to restart.
 	h("POST /api/backups/continue", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
-			Copy string `json:"copy"`
+			Copy     string `json:"copy"`
+			Password string `json:"password"`
 		}
 		if err := read(r, &in); err != nil {
 			return nil, err
@@ -101,7 +102,7 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 		if e.Busy("update") {
 			return nil, bad("An update is being installed. Try again when Job Hunt is back.")
 		}
-		if _, err := e.ContinueFrom(in.Copy); err != nil {
+		if _, err := e.ContinueFrom(in.Copy, in.Password); err != nil {
 			return nil, bad(err.Error())
 		}
 		return backups(), nil
@@ -152,9 +153,23 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 		}
 		return backups(), nil
 	})
+	// The password on the copies: it goes in and never comes out.
+	h("PUT /api/backups/password", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Password string `json:"password"`
+		}
+		if err := read(r, &in); err != nil {
+			return nil, err
+		}
+		if err := e.SetCopyPassword(in.Password); err != nil {
+			return nil, bad(err.Error())
+		}
+		return backups(), nil
+	})
 	h("POST /api/backups/restore", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
-			Name string `json:"name"`
+			Name     string `json:"name"`
+			Password string `json:"password"`
 		}
 		if err := read(r, &in); err != nil {
 			return nil, err
@@ -162,7 +177,7 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 		if e.Busy("update") {
 			return nil, bad("An update is being installed. Try again when Job Hunt is back.")
 		}
-		if _, err := e.StageRestore(in.Name); err != nil {
+		if _, err := e.StageRestore(in.Name, in.Password); err != nil {
 			return nil, bad(err.Error())
 		}
 		return backups(), nil
