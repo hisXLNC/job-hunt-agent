@@ -104,7 +104,7 @@ func seedDemo(e *engine.Engine) error {
 
 	for _, c := range []store.Company{
 		{Name: "Maple Ledger", About: "A Toronto software company of about 400 people that makes sales-tax and e-invoicing software used by mid-sized retailers and distributors across Canada and the United States.", Sector: "Tax software", Why: "Builds the kind of tax engine you have implemented", BoardKind: "greenhouse", BoardToken: "mapleledger"},
-		{Name: "Harbourfront Bank", About: "One of the larger retail and commercial banks in Canada, based in Toronto, with about 30,000 staff and branches in every province.", Sector: "Banking", Why: "Large in-house tax technology team in Toronto", BoardKind: "workday", BoardToken: "harbourfront.wd3/careers"},
+		{Name: "Harbourfront Bank", Site: "https://harbourfrontbank.example", About: "One of the larger retail and commercial banks in Canada, based in Toronto, with about 30,000 staff and branches in every province.", Sector: "Banking", Why: "Large in-house tax technology team in Toronto", BoardKind: "workday", BoardToken: "harbourfront.wd3/careers"},
 		{Name: "Northlight Retail", About: "A national chain of home and outdoor stores with about 250 shops and an online business, run from a head office in Mississauga.", Sector: "Retail", Why: "On SAP S/4HANA with stores in every province", BoardKind: "lever", BoardToken: "northlight"},
 		{Name: "Cedar & Pine Advisory", About: "A mid-sized Canadian accounting and advisory firm with offices in Toronto, Calgary and Vancouver; its clients are mostly private companies and public bodies.", Sector: "Professional services", Why: "Indirect tax technology practice; hires from industry"},
 		{Name: "Lakeshore Logistics", About: "A freight and customs broker that moves goods by road and rail between Canada and the United States, with about 1,200 staff.", Sector: "Logistics", Why: "Cross-border GST and HST at volume", BoardKind: "ashby", BoardToken: "lakeshore"},
@@ -185,6 +185,9 @@ func seedDemo(e *engine.Engine) error {
 		e.PasteMail(ctx, "Priya Nair <priya.nair@cedarpine.example>", "Your application: Senior Manager, Indirect Tax Technology",
 			"Hi Sam,\n\nThank you for applying to Cedar & Pine Advisory. Your background with Vertex on S/4HANA is very relevant. Do you have availability for a 30 minute call next week?\n\nPriya", ids[5])
 	}
+	// And one that isn't from whom it says, to show what Job Hunt does about those.
+	e.PasteMail(ctx, "Harbourfront Bank HR <hr@harbourfrontbamk.example>", "Harbourfront Bank: you are shortlisted",
+		"Dear Sam,\n\nYou are shortlisted at Harbourfront Bank. To hold your place, pay a refundable deposit of $80 today and send us a photo of your passport. The interview is on Telegram.\n\nHR Team", 0)
 
 	// People: the five kinds who answer a newcomer.
 	people := []struct{ name, title, company, kind, why string }{

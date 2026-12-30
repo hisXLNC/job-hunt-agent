@@ -353,6 +353,10 @@ ALTER TABLE cvs ADD COLUMN aside INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX roles_seen ON roles(first_seen_at, stage, closed);
 CREATE INDEX roles_applied ON roles(applied_at);
 `,
+	// 11: what is odd about a message, as a list; '' for nothing.
+	`
+ALTER TABLE mails ADD COLUMN doubts TEXT NOT NULL DEFAULT '';
+`,
 }
 
 // Open opens (creating and upgrading if needed) the database at path.

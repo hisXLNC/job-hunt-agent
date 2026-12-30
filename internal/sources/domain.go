@@ -165,10 +165,12 @@ const KindLogos = "logos"
 // a website named by Claude, which can be wrong.
 func Plausible(name, domain string) bool {
 	d := OwnSite(strings.ToLower(strings.TrimSpace(domain)))
-	if d == "" || !ownEnding(d) {
-		return false
-	}
-	label, _, _ := strings.Cut(d, ".")
+	return d != "" && ownEnding(d) && SpellsName(name, d)
+}
+
+// SpellsName says whether a domain has the employer's name in it, in any country.
+func SpellsName(name, domain string) bool {
+	label, _, _ := strings.Cut(domain, ".")
 	words := nameKey(name)
 	if len(words) == 0 {
 		return false

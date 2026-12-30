@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -30,6 +31,29 @@ type Mail struct {
 
 	Role    string `json:"role,omitempty"`
 	Company string `json:"company,omitempty"`
+
+	Doubts []Doubt `json:"doubts,omitempty"` // the worst first
+}
+
+// Doubt is one odd thing about a message.
+type Doubt struct {
+	Level string `json:"level"` // "stop" or "check"
+	Text  string `json:"text"`
+}
+
+func doubtsText(ds []Doubt) string {
+	if len(ds) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(ds)
+	return string(b)
+}
+
+// MailDoubts keeps what is odd about a message.
+func (s *Store) MailDoubts(id int64, ds []Doubt) error {
+	_, err := s.db.Exec(`UPDATE mails SET doubts = ? WHERE id = ?`, doubtsText(ds), id)
+	s.Changed("mail")
+	return err
 }
 
 // MailSeen reports whether a message was already taken in.
@@ -45,9 +69,9 @@ func (s *Store) AddMail(m Mail) (int64, bool, error) {
 	if m.At == 0 {
 		m.At = s.now()
 	}
-	res, err := s.db.Exec(`INSERT INTO mails(msg_id, from_name, from_addr, subject, at, body, role_id, company_id, person_id, kind, summary, next, draft, state, created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(msg_id) DO NOTHING`,
-		m.MsgID, m.FromName, m.FromAddr, m.Subject, m.At, m.Body, m.RoleID, m.CompanyID, m.PersonID, m.Kind, m.Summary, m.Next, m.Draft, m.State, s.now())
+	res, err := s.db.Exec(`INSERT INTO mails(msg_id, from_name, from_addr, subject, at, body, role_id, company_id, person_id, kind, summary, next, draft, state, created_at, doubts)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(msg_id) DO NOTHING`,
+		m.MsgID, m.FromName, m.FromAddr, m.Subject, m.At, m.Body, m.RoleID, m.CompanyID, m.PersonID, m.Kind, m.Summary, m.Next, m.Draft, m.State, s.now(), doubtsText(m.Doubts))
 	if err != nil {
 		return 0, false, err
 	}
@@ -73,13 +97,17 @@ func (s *Store) DeleteMail(id int64) error {
 	return err
 }
 
-const mailCols = `m.id, m.msg_id, m.from_name, m.from_addr, m.subject, m.at, m.role_id, m.company_id, m.person_id, m.kind, m.summary, m.next, m.draft, m.state, m.created_at, COALESCE(r.title, ''), COALESCE(c.name, '')`
+const mailCols = `m.id, m.msg_id, m.from_name, m.from_addr, m.subject, m.at, m.role_id, m.company_id, m.person_id, m.kind, m.summary, m.next, m.draft, m.state, m.created_at, m.doubts, COALESCE(r.title, ''), COALESCE(c.name, '')`
 const mailFrom = ` FROM mails m LEFT JOIN roles r ON r.id = m.role_id LEFT JOIN companies c ON c.id = CASE WHEN m.company_id != 0 THEN m.company_id ELSE r.company_id END`
 
 func scanMail(sc interface{ Scan(...any) error }, extra ...any) (Mail, error) {
 	var m Mail
-	dst := append([]any{&m.ID, &m.MsgID, &m.FromName, &m.FromAddr, &m.Subject, &m.At, &m.RoleID, &m.CompanyID, &m.PersonID, &m.Kind, &m.Summary, &m.Next, &m.Draft, &m.State, &m.CreatedAt, &m.Role, &m.Company}, extra...)
+	var ds string
+	dst := append([]any{&m.ID, &m.MsgID, &m.FromName, &m.FromAddr, &m.Subject, &m.At, &m.RoleID, &m.CompanyID, &m.PersonID, &m.Kind, &m.Summary, &m.Next, &m.Draft, &m.State, &m.CreatedAt, &ds, &m.Role, &m.Company}, extra...)
 	err := sc.Scan(dst...)
+	if ds != "" {
+		json.Unmarshal([]byte(ds), &m.Doubts)
+	}
 	return m, err
 }
 

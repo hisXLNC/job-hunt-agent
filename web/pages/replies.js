@@ -2,6 +2,16 @@ import { html, Safe, api, post, put, del, ago, when, tile, toast, copy, listSize
 import { toField, outButtons, outActions } from '../outbox.js';
 
 const KINDS = { interview: ['Wants to talk', 'good'], assessment: ['Assessment', 'warn'], question: ['Asks you something', 'blue'], offer: ['Offer', 'good'], rejection: ['Said no', 'crit'], receipt: ['Received', ''], person: ['From a person', 'blue'], other: ['Other', ''] };
+// What Job Hunt found odd about a message: "stop" is hardly ever honest, "check" often is.
+const odd = m => m.doubts?.length ? html`<span class="chip ${m.doubts[0].level === 'stop' ? 'crit' : 'warn'}" title="${m.doubts.map(x => x.text).join('\n')}">${m.doubts[0].level === 'stop' ? 'Be careful' : 'Check first'}</span>` : '';
+const oddCard = m => {
+  if (!m.doubts?.length) return '';
+  const stop = m.doubts[0].level === 'stop';
+  return html`<div class="card col g3 ${stop ? 'oddstop' : 'oddcheck'}" role="note"><h3>${stop ? 'This may not be from who it says' : 'Look twice before you answer'}</h3>
+    <ul class="s col g2">${m.doubts.map(x => html`<li>${x.text}</li>`)}</ul>
+    <p class="s"><b>What to do:</b> ${stop ? 'don\'t answer, pay, open its links or send any document.' : 'before you answer,'} ${stop ? 'Find' : 'find'} the employer's own site yourself, not through a link in this message, and ask there whether they wrote to you.</p>
+    <p class="xs m">Job Hunt looks for common signs, on this computer. It can be wrong, and a message without a warning is not proven safe.</p></div>`;
+};
 const chip = k => { const [l, c] = KINDS[k] || [k, '']; return html`<span class="chip ${c}">${l}</span>`; };
 
 let adding = false; // the Paste a message form is open; kept so a redraw doesn't shut it
@@ -22,9 +32,9 @@ function list(d, route) {
       <span class="grow"></span>${d.on ? html`<span class="xs m">${d.last_at ? html`Checked ${rel(d.last_at)}` : ''}</span><button class="btn sm" data-act="check">${d.checking ? 'Checking…' : 'Check now'}</button>` : ''}${paste}</div></div>
     ${d.mail?.length ? html`<div class="card p0"><table class="tbl long"><thead><tr><th>From</th><th>What they say</th><th>About</th><th>When</th><th></th></tr></thead><tbody>
       ${d.mail.map(m => html`<tr><td style="width:22%"><div class="row">${tile(m.company || m.from_name, true, m.company_id)}<div><a class="t" href="#/replies/${m.id}">${m.from_name || m.from_addr || 'Unknown sender'}</a><span class="xs m">${employer(m.company, m.company_id)}</span></div></div></td>
-        <td class="s">${chip(m.kind)} <span class="ink2">${m.summary || m.subject}</span>${m.state === 'new' && m.next ? html`<div class="xs mt0"><b>Next:</b> ${m.next}</div>` : ''}</td>
+        <td class="s">${odd(m)} ${chip(m.kind)} <span class="ink2">${m.summary || m.subject}</span>${m.state === 'new' && m.next ? html`<div class="xs mt0"><b>Next:</b> ${m.next}</div>` : ''}</td>
         <td class="s">${m.role_id ? html`<a href="#/roles/${m.role_id}">${m.role}</a>` : html`<span class="m">–</span>`}</td><td class="s m nw">${rel(m.at)}</td>
-        <td class="ta-r"><a class="btn sm ${m.state === 'new' ? 'p' : ''}" href="#/replies/${m.id}">${m.state === 'new' ? 'Read and reply' : 'Open'}</a></td></tr>`)}</tbody></table></div>${endless('replies', (d.mail || []).length, d.total)}`
+        <td class="ta-r"><a class="btn sm ${m.state === 'new' && m.doubts?.[0]?.level !== 'stop' ? 'p' : ''}" href="#/replies/${m.id}">${m.state === 'new' && m.doubts?.[0]?.level !== 'stop' ? 'Read and reply' : 'Open'}</a></td></tr>`)}</tbody></table></div>${endless('replies', (d.mail || []).length, d.total)}`
       : html`<div class="card empty"><h3>${q.state || q.kind ? 'Nothing here' : 'Nothing is waiting for you'}</h3><p>When an employer or someone you wrote to answers, it shows up here. Job Hunt writes a reply when you ask for one.</p></div>`}
   </div></div>`;
 }
@@ -32,7 +42,7 @@ function list(d, route) {
 function one(m) {
   const to = m.from_addr, subj = /^re:/i.test(m.subject) ? m.subject : 'Re: ' + (m.subject || '');
   const mailto = to ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(m.draft || '')}` : '';
-  return html`<div class="body cols wide"><div class="col g5">
+  return html`<div class="body cols wide"><div class="col g5">${oddCard(m)}
     <div class="card col g3"><div class="row wrap g3">${chip(m.kind)}<span class="s m">${when(m.at)}</span>${m.role_id ? html`<a class="chip" href="#/roles/${m.role_id}">${m.role}</a>` : ''}${m.company_id ? html`<a class="chip" href="#/employer/${m.company_id}">${m.company}</a>` : ''}</div>
       <h2>${m.summary || m.subject}</h2>${m.next ? html`<p><b>What to do:</b> ${m.next}</p>` : ''}</div>
     <div class="card"><div class="row"><div class="grow"><div class="eb">Their message</div><div class="s mt1"><b>${m.from_name}</b> <span class="m">${m.from_addr}</span></div><div class="s m">${m.subject}</div></div></div>

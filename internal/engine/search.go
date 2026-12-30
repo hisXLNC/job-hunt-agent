@@ -249,6 +249,7 @@ func slowDown(err error) bool {
 func (e *Engine) AfterUpdate() {
 	var done bool
 	e.keepMutedAside()
+	e.doubtOld()
 	if e.S.Get("fixed_72", &done); !done {
 		if n := e.S.MergeSameEmployers(); n > 0 {
 			e.S.Log(store.Activity{Kind: "company", Text: fmt.Sprintf("Put together %s saved under two names, like BMO and Bank of Montreal", countWord(n, "employer"))})

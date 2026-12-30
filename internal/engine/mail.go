@@ -609,13 +609,14 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 				continue
 			}
 			var text string
+			var proof mailProof
 			for _, bl := range body {
 				if len(bl.lits) > 0 {
-					text = bodyText(bl.lits[0])
+					text, proof = bodyText(bl.lits[0]), proofOf(bl.lits[0])
 				}
 			}
 			m2.Body = text
-			if err := e.takeMail(ctx, m2); err != nil {
+			if err := e.takeMail(ctx, m2, proof); err != nil {
 				if stopsWork(err) || ctx.Err() != nil {
 					// Try these again next time rather than lose them.
 					again(h)
@@ -681,6 +682,7 @@ func (e *Engine) mailUnread(m store.Mail, why error) (again bool) {
 	delete(tries, m.MsgID)
 	e.S.Set(mailTriesKey, tries)
 	m.Kind, m.State = "person", "new"
+	m.Doubts = e.doubts(m, mailProof{})
 	m.Summary = "Job Hunt couldn't read this message by itself. Open it and see what they say."
 	if _, isNew, err := e.S.AddMail(m); err == nil && isNew {
 		e.Say(false, "An employer wrote to you", firstOf(m.FromName, m.FromAddr)+" wrote to you", firstOf(m.Subject, m.Summary), "#/replies")
@@ -811,7 +813,7 @@ func (e *Engine) heardFrom(p store.Person, replied bool) {
 }
 
 // takeMail reads one message, files it, and moves the role it is about.
-func (e *Engine) takeMail(ctx context.Context, m store.Mail) error {
+func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) error {
 	var refs []brain.RoleRef
 	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"ready", "applied", "reply", "interview", "offer"}, Sort: "stage", Limit: 80})
 	// A confirmation can be for a role the person applied to before Job Hunt
@@ -856,11 +858,21 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail) error {
 	default:
 		m.State = "new"
 	}
+	m.Doubts = e.doubts(m, proof)
+	if isStop(m.Doubts) {
+		m.State = "new" // whatever it says it is, the person looks at it
+		m.Next = doubtNext
+	}
 	id, isNew, err := e.S.AddMail(m)
 	if err != nil || !isNew {
 		return err
 	}
-	_ = id
+	if isStop(m.Doubts) {
+		// It may not be from whom it says: no role moves, nothing is booked and nobody is marked as answered.
+		e.S.Log(store.Activity{Kind: "mail", CompanyID: m.CompanyID, Text: "Look twice at a message from " + firstOf(m.FromName, m.FromAddr)})
+		e.Say(false, "A message to be careful with", firstOf(m.FromName, m.FromAddr)+" may not be who they say", m.Doubts[0].Text, "#/replies")
+		return nil
+	}
 	if m.PersonID != 0 {
 		if p, err := e.S.Person(m.PersonID); err == nil {
 			e.heardFrom(p, true)
@@ -1029,7 +1041,7 @@ func (e *Engine) PasteMail(ctx context.Context, from, subject, body string, role
 	if e.S.MailSeen(m.MsgID) {
 		return 0, errors.New("that message is already here")
 	}
-	if err := e.takeMail(ctx, m); err != nil {
+	if err := e.takeMail(ctx, m, mailProof{}); err != nil {
 		return 0, err
 	}
 	var id int64
