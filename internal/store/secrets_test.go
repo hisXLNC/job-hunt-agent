@@ -34,6 +34,15 @@ func account(name string) *Locker {
 	}
 }
 
+// openedWith opens stores with this locker until the test ends, whatever the
+// computer the tests run on has of its own.
+func openedWith(t *testing.T, l *Locker) {
+	t.Helper()
+	was := newLocker
+	newLocker = func() *Locker { return l }
+	t.Cleanup(func() { newLocker = was })
+}
+
 type mailish struct {
 	On   bool   `json:"on"`
 	User string `json:"user"`
@@ -84,11 +93,9 @@ func TestKeysAreLockedInTheFileAndLeftOutOfCopies(t *testing.T) {
 		t.Fatal("the test's old data doesn't hold the password")
 	}
 
+	openedWith(t, account("sam"))
 	s, err := Open(file)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UseLocker(account("sam")); err != nil {
 		t.Fatal(err)
 	}
 	var m mailish
@@ -151,9 +158,9 @@ func TestKeysAreLockedInTheFileAndLeftOutOfCopies(t *testing.T) {
 	}
 
 	// The data file taken to another account gives nothing away.
+	openedWith(t, account("eve"))
 	s2, _ := Open(file)
 	defer s2.Close()
-	s2.UseLocker(account("eve"))
 	var stolen mailish
 	s2.Get("mail", &stolen)
 	if stolen.Pass != "" || stolen.User != "sam" {
@@ -163,12 +170,13 @@ func TestKeysAreLockedInTheFileAndLeftOutOfCopies(t *testing.T) {
 
 // When Windows can't lock, the setting is still saved, and locked later.
 func TestAKeyIsSavedWhenLockingFails(t *testing.T) {
+	good := account("sam")
+	openedWith(t, good)
 	s, err := Open(filepath.Join(t.TempDir(), "jobhunt.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	good := account("sam")
 	s.UseLocker(&Locker{Lock: func([]byte) ([]byte, error) { return nil, errors.New("not now") }, Unlock: good.Unlock})
 	s.Set("mail", mailish{Pass: "p1"})
 	var m mailish

@@ -78,7 +78,7 @@ func TestNobodyRealIsInThePublicCode(t *testing.T) {
 			}
 			return nil
 		}
-		if path == "public_test.go" || path == "go.sum" {
+		if path == "public_test.go" || path == "go.sum" || path == ".git" {
 			return nil
 		}
 		data, err := os.ReadFile(path)

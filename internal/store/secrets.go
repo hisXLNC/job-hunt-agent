@@ -49,6 +49,9 @@ type Locker struct {
 	Lock, Unlock func([]byte) ([]byte, error)
 }
 
+// newLocker is the locker a store is opened with. The tests put their own in its place.
+var newLocker = systemLocker
+
 // UseLocker replaces this computer's locker (tests).
 func (s *Store) UseLocker(l *Locker) error {
 	s.locker = l

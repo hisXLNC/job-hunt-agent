@@ -379,7 +379,7 @@ func Open(path string) (*Store, error) {
 	if path == ":memory:" {
 		db.SetMaxOpenConns(1)
 	}
-	s := &Store{db: db, path: path, subs: map[chan string]struct{}{}, Now: time.Now, locker: systemLocker()}
+	s := &Store{db: db, path: path, subs: map[chan string]struct{}{}, Now: time.Now, locker: newLocker()}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
