@@ -149,7 +149,7 @@ func TestTheTownsAroundAnUnknownCityAreAskedOnce(t *testing.T) {
 }
 
 func TestPayIsReadInOtherCurrencies(t *testing.T) {
-	for in, want := range map[string]int{"KWD 1,200 - 1,500 per month": 18000, "KWD 350 per month": 4200, "INR 80,000 per month": 960000, "₹12,00,000": 0, "JPY 8,000,000 per year": 8000000, "£45k": 45000, "$45 per hour": 93600, "AED 25,000 per month": 300000} {
+	for in, want := range map[string]int{"KWD 1,200 - 1,500 per month": 18000, "KWD 350 per month": 4200, "USD 300 per month": 3600, "INR 80,000 per month": 960000, "₹12,00,000": 0, "JPY 8,000,000 per year": 8000000, "£45k": 45000, "$45 per hour": 93600, "AED 25,000 per month": 300000} {
 		if got := PayPerYear(in); want > 0 && got != want {
 			t.Errorf("%q a year is %d, want %d", in, got, want)
 		}
