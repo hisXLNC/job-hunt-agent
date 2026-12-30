@@ -1,7 +1,8 @@
 # Job Hunt
 
 Work and releases happen on the branch `redesign`. It is a ground-up rewrite of an older app ("Job Hunt Classic"),
-whose code is no longer in this repository. The public history starts at 26.12.66.
+kept for reference as one copy on the branch `job-hunt-classic`: never build on it, and never put its old history back
+(it held personal details). The public history of `redesign` starts at 26.12.66.
 
 Versions are dated, `year.month.count` (26.11.22 is the 23rd release of November 2026): the count goes
 up by one with every release and starts at 0 in a new month. It carries on from the old app's 26.11.21.
