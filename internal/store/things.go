@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+
+	"jobhunt/internal/place"
 )
 
 // ---- companies ---------------------------------------------------------------
@@ -42,12 +45,27 @@ type Company struct {
 
 var corpWords = map[string]bool{"inc": true, "incorporated": true, "ltd": true, "limited": true, "llp": true, "llc": true, "corp": true, "corporation": true, "co": true, "company": true, "plc": true, "gmbh": true, "sa": true, "ag": true, "the": true, "lp": true}
 
+// Endings of company forms elsewhere. They say nothing only at the end:
+// "AS Roma" is a name.
+var endWords = map[string]bool{"bv": true, "nv": true, "ab": true, "as": true, "asa": true, "oy": true, "oyj": true, "aps": true, "kg": true, "kgaa": true, "ug": true, "sas": true, "sarl": true, "srl": true, "sl": true, "sro": true,
+	"kk": true, "pte": true, "pty": true, "pvt": true, "sdn": true, "bhd": true, "wll": true, "ksc": true, "kscp": true, "kscc": true, "psc": true, "pjsc": true, "fze": true, "fzco": true, "dmcc": true, "and": true}
+
+// dottedRe finds a company form written with dots: "S.A.", "B.V.", "K.S.C.P."
+var dottedRe = regexp.MustCompile(`(?:\b\pL\.\s?){1,4}\pL\b\.?`)
+
 // NormName reduces a company name to a comparable form, so "Thomson Reuters
 // Canada Ltd." and "thomson reuters" are the same employer.
 func NormName(name string) string {
 	var b strings.Builder
+	if m := dottedRe.FindStringIndex(name); m != nil && m[0] > 0 {
+		name = name[:m[0]] + strings.NewReplacer(".", "", " ", "").Replace(name[m[0]:m[1]]) + name[m[1]:]
+	}
 	for _, r := range strings.ToLower(name) {
 		switch {
+		case r == '\'' || r == '’' || r == 'ʼ':
+			// "L'Oréal" and "Loreal" are one
+		case r > 127 && (unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsDigit(r)):
+			b.WriteString(plainLetter(r)) // "Société Générale", "بنك الكويت", "楽天"
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
 			b.WriteRune(r)
 		case r == '&':
@@ -64,8 +82,13 @@ func NormName(name string) string {
 		}
 		keep = append(keep, w)
 	}
+	for len(keep) > 1 && endWords[keep[len(keep)-1]] {
+		keep = keep[:len(keep)-1]
+	}
 	if len(keep) > 1 && keep[len(keep)-1] == "canada" {
 		keep = keep[:len(keep)-1]
+	} else {
+		keep = place.Branch(keep)
 	}
 	if len(keep) == 0 {
 		keep = words
@@ -75,6 +98,18 @@ func NormName(name string) string {
 		return a
 	}
 	return n
+}
+
+var plainLetters = map[rune]string{'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ą': "a", 'æ': "ae", 'ç': "c", 'ć': "c", 'č': "c", 'ď': "d", 'đ': "d", 'è': "e", 'é': "e", 'ê': "e", 'ë': "e", 'ę': "e", 'ě': "e", 'ē': "e",
+	'ğ': "g", 'ì': "i", 'í': "i", 'î': "i", 'ï': "i", 'ı': "i", 'ī': "i", 'ł': "l", 'ñ': "n", 'ń': "n", 'ň': "n", 'ò': "o", 'ó': "o", 'ô': "o", 'õ': "o", 'ö': "o", 'ø': "o", 'ő': "o", 'œ': "oe", 'ř': "r", 'ś': "s", 'š': "s", 'ş': "s", 'ș': "s", 'ß': "ss",
+	'ť': "t", 'ț': "t", 'ţ': "t", 'ù': "u", 'ú': "u", 'û': "u", 'ü': "u", 'ů': "u", 'ű': "u", 'ū': "u", 'ý': "y", 'ÿ': "y", 'ź': "z", 'ž': "z", 'ż': "z"}
+
+// plainLetter is a letter without its accent; one of another alphabet stays.
+func plainLetter(r rune) string {
+	if p, ok := plainLetters[r]; ok {
+		return p
+	}
+	return string(r)
 }
 
 // sameEmployer maps the other names postings use for a well-known employer

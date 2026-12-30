@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"jobhunt/internal/place"
 )
 
 func TestElutaSearchAndPosting(t *testing.T) {
@@ -147,8 +149,8 @@ func TestRegionOpenTo(t *testing.T) {
 		{"Anywhere in the World", "CA", true}, {"", "CA", true}, {"USA Only", "CA", false}, {"North America Only", "CA", true},
 		{"Europe Only", "DE", true}, {"UK Only", "CA", false}, {"Mars Only", "CA", true}, {"USA Only", "", true},
 	} {
-		if got := regionOpenTo(c.region, c.country); got != c.want {
-			t.Errorf("regionOpenTo(%q, %q) = %v", c.region, c.country, got)
+		if got := place.OpenTo(c.region, c.country); got != c.want {
+			t.Errorf("OpenTo(%q, %q) = %v", c.region, c.country, got)
 		}
 	}
 	if !titleHolds("Senior Tax Manager, Canada", "tax manager") || titleHolds("Manager of Payroll", "tax manager") || titleHolds("Tax", "") {

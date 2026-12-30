@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"jobhunt/internal/place"
 )
 
 // Finding an employer's website from its name, for its logo. Clearbit's
@@ -24,8 +26,9 @@ var (
 	// Words an abbreviation leaves out: Ontario Power Generation is OPG, the
 	// Royal Bank of Canada RBC.
 	smallWords = map[string]bool{"of": true, "and": true, "for": true, "the": true, "de": true, "du": true, "et": true, "des": true}
-	// Domains that name a company's own site; a foreign country's domain or a
-	// jobs-only one is more often someone else's.
+	// Domains that name a company's own site, beside those of the country the
+	// person works in; another country's domain or a jobs-only one is more
+	// often someone else's.
 	ownEndings = []string{".com", ".ca", ".org", ".net", ".io", ".co", ".ai", ".us", ".app", ".tech", ".dev", ".bank", ".gc.ca", ".gov"}
 )
 
@@ -50,7 +53,7 @@ func nameKey(name string) []string {
 func nameForms(name string) (forms []string, short string) {
 	if m := bracketRe.FindStringSubmatchIndex(name); m != nil {
 		in, rest := nameKey(name[m[2]:m[3]]), name[:m[0]]+" "+name[m[1]:]
-		if len(in) > 0 && !countryWords[in[0]] && len(nameKey(rest)) > 0 { // "KPMG (Canada)" stays as it is
+		if len(in) > 0 && !countryWords[in[0]] && place.Code(strings.Join(in, " ")) == "" && len(nameKey(rest)) > 0 { // "KPMG (Canada)" stays as it is
 			name = rest
 			if len(in) == 1 && len(in[0]) >= 3 {
 				short = in[0]
@@ -66,10 +69,17 @@ func nameForms(name string) (forms []string, short string) {
 		k = k[:len(k)-1]
 		forms = append(forms, strings.Join(k, " "))
 	}
+	if b := place.Branch(k); len(b) < len(k) {
+		forms = append(forms, strings.Join(b, " ")) // "Deloitte New Zealand" is Deloitte
+	}
 	return forms, short
 }
 
-func ownEnding(domain string) bool {
+// ownEnding: home is the country the person works in, two letters.
+func ownEnding(domain, home string) bool {
+	if e := place.Ending(home); e != "" && strings.HasSuffix(domain, e) {
+		return true
+	}
 	for _, e := range ownEndings {
 		if strings.HasSuffix(domain, e) {
 			return true
@@ -107,7 +117,7 @@ func (c *Client) FindDomain(ctx context.Context, name string) (string, error) {
 		spelled := strings.ReplaceAll(form, " ", "")
 		for _, g := range got {
 			d := OwnSite(strings.ToLower(strings.TrimSpace(g.Domain)))
-			if d == "" || !ownEnding(d) || strings.Join(nameKey(g.Name), " ") != form {
+			if d == "" || !ownEnding(d, c.home()) || strings.Join(nameKey(g.Name), " ") != form {
 				continue
 			}
 			label, _, _ := strings.Cut(d, ".")
@@ -117,7 +127,7 @@ func (c *Client) FindDomain(ctx context.Context, name string) (string, error) {
 			case abbreviated:
 			case strings.HasPrefix(label, spelled) && starts == "":
 				starts = d
-			case i == 0 && weak == "" && Plausible(name, d):
+			case i == 0 && weak == "" && Plausible(name, d, c.home()):
 				weak = d
 			}
 		}
@@ -163,9 +173,9 @@ const KindLogos = "logos"
 // Plausible says whether a domain could be the named employer's: its name
 // spelled out, its initials, or one of its longer words is in it. It guards
 // a website named by Claude, which can be wrong.
-func Plausible(name, domain string) bool {
+func Plausible(name, domain, country string) bool {
 	d := OwnSite(strings.ToLower(strings.TrimSpace(domain)))
-	return d != "" && ownEnding(d) && SpellsName(name, d)
+	return d != "" && ownEnding(d, country) && SpellsName(name, d)
 }
 
 // SpellsName says whether a domain has the employer's name in it, in any country.

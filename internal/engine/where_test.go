@@ -15,10 +15,10 @@ func TestTheSearchedPlaces(t *testing.T) {
 	p := store.Profile{City: "Toronto", Country: "Canada", Places: []string{"Mississauga", "Hamilton", " hamilton ", "Kitchener, ON", "Ottawa", ""}}
 	got := searchedPlaces(p)
 	want := []where{
-		{"Toronto", "Toronto, Canada", "ON"},
-		{"Hamilton", "Hamilton, Canada", "ON"},
-		{"Kitchener", "Kitchener, ON, Canada", "ON"},
-		{"Ottawa", "Ottawa, Canada", "ON"},
+		{"Toronto", "Toronto, Canada", "ON", 35},
+		{"Hamilton", "Hamilton, Canada", "ON", 20},
+		{"Kitchener", "Kitchener, ON, Canada", "ON", 20},
+		{"Ottawa", "Ottawa, Canada", "ON", 25},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("places = %+v", got)

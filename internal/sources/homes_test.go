@@ -38,7 +38,7 @@ func TestHomeOf(t *testing.T) {
 		"Meta Consulting":         "",
 		"":                        "",
 	} {
-		if got := HomeOf(name); got != want {
+		if got := HomeOf(name, "CA"); got != want {
 			t.Errorf("HomeOf(%q) = %q, want %q", name, got, want)
 		}
 	}
@@ -60,11 +60,11 @@ func TestPlausibleKnowsAbbreviations(t *testing.T) {
 		{"Royal Bank of Canada", "sosonko.com", false},
 		{"Bank of Montreal", "bm.com", false}, // two letters say too little
 	} {
-		if got := Plausible(c.name, c.domain); got != c.want {
+		if got := Plausible(c.name, c.domain, "CA"); got != c.want {
 			t.Errorf("Plausible(%q, %q) = %v", c.name, c.domain, got)
 		}
 	}
-	if !TheirSite("Google", "google.com") || TheirSite("Google", "") || TheirSite("TD", "sosonko.com") {
+	if !TheirSite("Google", "google.com", "CA") || TheirSite("Google", "", "CA") || TheirSite("TD", "sosonko.com", "CA") {
 		t.Error("TheirSite")
 	}
 }

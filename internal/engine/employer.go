@@ -480,7 +480,7 @@ func (e *Engine) warmLogo(id int64) {
 	// A website once taken for the employer's that doesn't carry its name
 	// (the company lookup's "TD Bank" was someone else's site) is dropped,
 	// with the picture that came from it.
-	if kept := e.keptSite(id); kept.Domain != "" && kept.Domain != "-" && !sources.TheirSite(e.companyName(id), kept.Domain) {
+	if kept := e.keptSite(id); kept.Domain != "" && kept.Domain != "-" && !sources.TheirSite(e.companyName(id), kept.Domain, e.Country()) {
 		e.S.Set(siteKey(id), keptSite{Asked: kept.Asked})
 		os.Remove(file)
 	}
@@ -533,7 +533,7 @@ func (e *Engine) keptSite(id int64) keptSite {
 // lookup, whose answer is kept ("-" for none, asked again after a month).
 // Claude is never waited for here: see askForSites.
 func (e *Engine) foundDomain(ctx context.Context, id int64, name string) string {
-	if d := sources.HomeOf(name); d != "" {
+	if d := sources.HomeOf(name, e.Country()); d != "" {
 		return d
 	}
 	kept := e.keptSite(id)
@@ -639,7 +639,7 @@ func (e *Engine) askForSites(ctx context.Context) error {
 		kept := e.keptSite(id)
 		kept.Asked = true
 		d := sources.OwnSite(got[i])
-		if d != "" && !sources.Plausible(asks[i].Name, d) {
+		if d != "" && !sources.Plausible(asks[i].Name, d, e.Country()) {
 			trace.Log("fetch", "Claude's website for %q, %s, doesn't look like it; not used", asks[i].Name, d)
 			d = ""
 		}

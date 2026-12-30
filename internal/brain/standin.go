@@ -29,6 +29,8 @@ func StandIn() llm.Engine {
 			out = map[string]any{"employers": standEmployers(req.Input.(Person))}
 		case "employer_sites":
 			out = map[string]any{"sites": standSites(req.Input.([]SiteAsk))}
+		case "area":
+			out = standArea(req.Input.(AreaAsk))
 		case "title_look":
 			out = map[string]any{"keep": standTitleLook(req.Input.(titleLookInput))}
 		case "about_employers":

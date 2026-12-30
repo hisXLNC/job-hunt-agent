@@ -42,7 +42,7 @@ func (e *Engine) shapeRequest(r *llm.Request) {
 	if set.Effort != "" {
 		r.Effort = set.Effort
 	}
-	if r.Task == "employer_sites" { // a list of names: the cheapest does
+	if r.Task == "employer_sites" || r.Task == "area" { // a list of names: the cheapest does
 		r.Model, r.Effort = llm.CheapModel, "low"
 	}
 }

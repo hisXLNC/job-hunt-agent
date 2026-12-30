@@ -698,6 +698,24 @@ type Profile struct {
 	NoIndustries []string `json:"no_industries,omitempty"` // industries they do not want
 	DealBreakers []string `json:"deal_breakers,omitempty"` // things that rule a role out, in their words
 	CareerPath   string   `json:"career_path,omitempty"`   // where they want their career to go; roles are tagged on or off it
+
+	// Area is what Claude said about the towns around City, when it was asked
+	// (engine/area.go). Kept apart from the profile: it is not the person's to fill in.
+	Area *Area `json:"-"`
+}
+
+// AreaKey is where Area is kept.
+const AreaKey = "area"
+
+// Area is the job market around one city.
+type Area struct {
+	City    string   `json:"city"`    // lower case
+	Country string   `json:"country"` // two letters
+	Towns   []string `json:"towns"`   // lower case; ~ before one that shares its name with another place
+	Region  []string `json:"region"`
+	Miles   int      `json:"miles"`
+	At      int64    `json:"at"`
+	Asked   bool     `json:"asked"` // Claude answered, even if it didn't know the city
 }
 
 // Seniorities are the levels a person can say they want, lowest first.
@@ -774,6 +792,10 @@ const (
 func (s *Store) Profile() Profile {
 	var p Profile
 	s.Get("profile", &p)
+	var a Area
+	if s.Get(AreaKey, &a); a.City != "" {
+		p.Area = &a
+	}
 	if p.MayPrepare == "" {
 		p.MayPrepare = "do"
 	}

@@ -34,7 +34,7 @@ func TestLetterWithSignaturePicture(t *testing.T) {
 	}
 	l := Letter{Name: "Sam Rivera", Body: "Dear team,\n\nHello.", Signature: []string{"Kind regards,", "Sam Rivera"}, Picture: &pic}
 
-	data, err := RenderLetter(l)
+	data, err := RenderLetter(l, "en-CA")
 	if err != nil {
 		t.Fatal(err)
 	}

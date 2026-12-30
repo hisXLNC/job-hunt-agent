@@ -52,7 +52,7 @@ func FindBrowser() string {
 // Renderer returns a function for Client.Render that loads a page in the
 // given browser, with its own empty profile kept in dir, and returns the
 // page as the browser shows it. One page is loaded at a time.
-func Renderer(browser, dir string) func(ctx context.Context, addr string) (string, error) {
+func Renderer(browser, dir string, country func() string) func(ctx context.Context, addr string) (string, error) {
 	var mu sync.Mutex
 	return func(ctx context.Context, addr string) (string, error) {
 		u, ok := publicURL(addr)
@@ -76,7 +76,7 @@ func Renderer(browser, dir string) func(ctx context.Context, addr string) (strin
 			"--proxy-server=http://" + proxy, "--proxy-bypass-list=<-loopback>",
 			"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
 			"--mute-audio", "--hide-scrollbars", "--window-size=1366,2400", "--user-data-dir=" + dir,
-			"--user-agent=" + defaultUA, "--lang=en-CA",
+			"--user-agent=" + defaultUA, "--lang=en-" + firstNonEmpty(country(), "CA"),
 			// Edge lists its tabs with Windows for Alt+Tab, even out of sight. When
 			// it is stopped before it finishes, Windows Explorer keeps the entry
 			// until it restarts, so these tabs are never listed at all.

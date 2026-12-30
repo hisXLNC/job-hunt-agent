@@ -17,6 +17,7 @@ import (
 	"jobhunt/internal/cv"
 	"jobhunt/internal/llm"
 	"jobhunt/internal/office"
+	"jobhunt/internal/place"
 	"jobhunt/internal/sources"
 	"jobhunt/internal/store"
 )
@@ -250,11 +251,13 @@ func (e *Engine) AfterUpdate() {
 	var done bool
 	e.keepMutedAside()
 	e.doubtOld()
-	if e.S.Get("fixed_72", &done); !done {
+	// 74: names in other alphabets, with accents or with a country at the end
+	// are compared in a new way, so those saved are gone through again.
+	if e.S.Get("fixed_74", &done); !done {
 		if n := e.S.MergeSameEmployers(); n > 0 {
-			e.S.Log(store.Activity{Kind: "company", Text: fmt.Sprintf("Put together %s saved under two names, like BMO and Bank of Montreal", countWord(n, "employer"))})
+			e.S.Log(store.Activity{Kind: "company", Text: fmt.Sprintf("Put together %s saved under two names, like PwC and PwC Canada", countWord(n, "employer"))})
 		}
-		e.S.Set("fixed_72", true)
+		e.S.Set("fixed_74", true)
 	}
 	if e.S.Get("fixed_65", &done); !done {
 		e.asideElsewhere()
@@ -458,6 +461,10 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 
 	// LinkedIn is asked about every title in every place the person named,
 	// up to its share of one search.
+	if kind == "full" {
+		e.learnArea(ctx)
+		p = e.S.Profile()
+	}
 	places := searchedPlaces(p)
 	liAll := titlesAt(p.Titles.All(), places)
 	liAsk := turnOf(liAll, st.LinkedInTurn, min(linkedInShare(linkedInMost(kind, len(p.Titles.All()), len(places)), st.LinkedInStrikes), e.linkedInLeft(&st, now.Unix())))
@@ -569,7 +576,7 @@ func (e *Engine) Search(ctx context.Context, kind string) error {
 			stats.Looked++
 			asked++
 			stats.reading("linkedin", bt.label(places[0]))
-			liq := sources.Query{Keywords: bt.Title, Location: bt.At.Loc, Miles: metros[strings.ToLower(bt.At.Town)].Miles, Within: within, FewApplicants: few}
+			liq := sources.Query{Keywords: bt.Title, Location: bt.At.Loc, Miles: bt.At.Miles, Within: within, FewApplicants: few}
 			posts, err := e.Src.Search(ctx, liq)
 			if slowDown(err) && e.offVPNByItself("linkedin") {
 				// It was the VPN server LinkedIn throttled: asked again directly.
@@ -868,44 +875,45 @@ var juniorRe = regexp.MustCompile(`(?i)\b(intern|internship|co-?op|student|summe
 // metro is a city together with the towns around it that are the same job
 // market, so that "Toronto" means the Greater Toronto Area.
 type metro struct {
+	In     string   // its country, two letters: the London here is not Ontario's
 	Towns  []string // a town marked ~ shares its name with places elsewhere and needs the region or country beside it
 	Region []string // the province or state, as written in postings
 	Miles  int      // how far LinkedIn's search should reach from the centre
 }
 
 var metros = map[string]metro{
-	"toronto": {Miles: 35, Region: []string{"ontario", "on", "ont"}, Towns: []string{"toronto", "gta", "greater toronto", "greater toronto area", "north york", "etobicoke", "scarborough", "east york",
+	"toronto": {In: "CA", Miles: 35, Region: []string{"ontario", "on", "ont"}, Towns: []string{"toronto", "gta", "greater toronto", "greater toronto area", "north york", "etobicoke", "scarborough", "east york",
 		"mississauga", "brampton", "caledon", "vaughan", "woodbridge", "thornhill", "markham", "unionville", "richmond hill", "~aurora", "~newmarket", "king city", "stouffville",
 		"oakville", "~burlington", "~milton", "halton hills", "~georgetown", "pickering", "ajax", "whitby", "oshawa", "~concord", "york region", "peel region", "halton region", "durham region"}},
-	"vancouver":     {Miles: 30, Region: []string{"british columbia", "bc"}, Towns: []string{"vancouver", "burnaby", "~richmond", "~surrey", "north vancouver", "west vancouver", "new westminster", "coquitlam", "port coquitlam", "port moody", "~delta", "~langley", "metro vancouver", "lower mainland"}},
-	"montreal":      {Miles: 30, Region: []string{"quebec", "québec", "qc"}, Towns: []string{"montreal", "montréal", "laval", "longueuil", "brossard", "dorval", "pointe claire", "saint laurent", "greater montreal"}},
-	"ottawa":        {Miles: 25, Region: []string{"ontario", "on"}, Towns: []string{"ottawa", "gatineau", "kanata", "nepean", "orleans"}},
-	"calgary":       {Miles: 25, Region: []string{"alberta", "ab"}, Towns: []string{"calgary", "airdrie", "cochrane", "okotoks"}},
-	"new york":      {Miles: 25, Region: []string{"new york", "ny"}, Towns: []string{"new york", "nyc", "manhattan", "brooklyn", "queens", "bronx", "jersey city", "hoboken"}},
-	"london":        {Miles: 25, Towns: []string{"london", "greater london", "city of london", "westminster", "canary wharf", "croydon", "stratford"}},
-	"edmonton":      {Miles: 25, Region: []string{"alberta", "ab"}, Towns: []string{"edmonton", "st albert", "sherwood park", "~leduc", "spruce grove", "nisku"}},
-	"winnipeg":      {Miles: 20, Region: []string{"manitoba", "mb"}, Towns: []string{"winnipeg", "~selkirk", "~steinbach"}},
-	"halifax":       {Miles: 20, Region: []string{"nova scotia", "ns"}, Towns: []string{"halifax", "dartmouth", "bedford", "sackville"}},
-	"hamilton":      {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"hamilton", "~burlington", "stoney creek", "ancaster", "dundas", "grimsby"}},
-	"kitchener":     {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"kitchener", "waterloo", "cambridge", "guelph", "region of waterloo", "waterloo region"}},
-	"waterloo":      {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"waterloo", "kitchener", "cambridge", "guelph", "region of waterloo", "waterloo region"}},
-	"victoria":      {Miles: 20, Region: []string{"british columbia", "bc"}, Towns: []string{"victoria", "saanich", "esquimalt", "langford", "oak bay"}},
-	"quebec":        {Miles: 20, Region: []string{"quebec", "québec", "qc"}, Towns: []string{"quebec city", "québec city", "ville de québec", "lévis", "levis", "sainte foy"}},
-	"san francisco": {Miles: 35, Region: []string{"california", "ca"}, Towns: []string{"san francisco", "bay area", "sf", "oakland", "berkeley", "san mateo", "redwood city", "palo alto", "mountain view", "menlo park", "south san francisco", "emeryville"}},
-	"los angeles":   {Miles: 35, Region: []string{"california", "ca"}, Towns: []string{"los angeles", "la", "santa monica", "pasadena", "burbank", "glendale", "culver city", "long beach", "irvine", "el segundo"}},
-	"chicago":       {Miles: 30, Region: []string{"illinois", "il"}, Towns: []string{"chicago", "evanston", "oak brook", "schaumburg", "naperville", "deerfield"}},
-	"boston":        {Miles: 25, Region: []string{"massachusetts", "ma"}, Towns: []string{"boston", "cambridge", "somerville", "waltham", "quincy", "newton", "burlington"}},
-	"seattle":       {Miles: 25, Region: []string{"washington", "wa"}, Towns: []string{"seattle", "bellevue", "redmond", "kirkland", "tacoma", "everett"}},
-	"dubai":         {Miles: 30, Region: []string{"united arab emirates", "uae"}, Towns: []string{"dubai", "sharjah", "jebel ali", "difc"}},
-	"sydney":        {Miles: 30, Region: []string{"new south wales", "nsw"}, Towns: []string{"sydney", "north sydney", "parramatta", "macquarie park", "chatswood"}},
-	"melbourne":     {Miles: 30, Region: []string{"victoria", "vic"}, Towns: []string{"melbourne", "southbank", "docklands", "richmond", "st kilda"}},
-	"singapore":     {Miles: 20, Towns: []string{"singapore"}},
-	"dublin":        {Miles: 20, Region: []string{"ireland", "county dublin"}, Towns: []string{"dublin", "dún laoghaire", "dun laoghaire", "sandyford", "swords", "blanchardstown"}},
-	"st catharines": {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"st catharines", "niagara falls", "welland", "thorold", "grimsby", "niagara on the lake", "niagara region"}},
-	"windsor":       {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"windsor", "lasalle", "tecumseh"}},
-	"kingston":      {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"kingston"}},
-	"barrie":        {Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"barrie", "innisfil", "orillia"}},
-	"manchester":    {Miles: 20, Region: []string{"greater manchester"}, Towns: []string{"manchester", "salford", "stockport", "trafford", "oldham"}},
+	"vancouver":     {In: "CA", Miles: 30, Region: []string{"british columbia", "bc"}, Towns: []string{"vancouver", "burnaby", "~richmond", "~surrey", "north vancouver", "west vancouver", "new westminster", "coquitlam", "port coquitlam", "port moody", "~delta", "~langley", "metro vancouver", "lower mainland"}},
+	"montreal":      {In: "CA", Miles: 30, Region: []string{"quebec", "québec", "qc"}, Towns: []string{"montreal", "montréal", "laval", "longueuil", "brossard", "dorval", "pointe claire", "saint laurent", "greater montreal"}},
+	"ottawa":        {In: "CA", Miles: 25, Region: []string{"ontario", "on"}, Towns: []string{"ottawa", "gatineau", "kanata", "nepean", "orleans"}},
+	"calgary":       {In: "CA", Miles: 25, Region: []string{"alberta", "ab"}, Towns: []string{"calgary", "airdrie", "cochrane", "okotoks"}},
+	"new york":      {In: "US", Miles: 25, Region: []string{"new york", "ny"}, Towns: []string{"new york", "nyc", "manhattan", "brooklyn", "queens", "bronx", "jersey city", "hoboken"}},
+	"london":        {In: "GB", Miles: 25, Towns: []string{"london", "greater london", "city of london", "westminster", "canary wharf", "croydon", "stratford"}},
+	"edmonton":      {In: "CA", Miles: 25, Region: []string{"alberta", "ab"}, Towns: []string{"edmonton", "st albert", "sherwood park", "~leduc", "spruce grove", "nisku"}},
+	"winnipeg":      {In: "CA", Miles: 20, Region: []string{"manitoba", "mb"}, Towns: []string{"winnipeg", "~selkirk", "~steinbach"}},
+	"halifax":       {In: "CA", Miles: 20, Region: []string{"nova scotia", "ns"}, Towns: []string{"halifax", "dartmouth", "bedford", "sackville"}},
+	"hamilton":      {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"hamilton", "~burlington", "stoney creek", "ancaster", "dundas", "grimsby"}},
+	"kitchener":     {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"kitchener", "waterloo", "cambridge", "guelph", "region of waterloo", "waterloo region"}},
+	"waterloo":      {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"waterloo", "kitchener", "cambridge", "guelph", "region of waterloo", "waterloo region"}},
+	"victoria":      {In: "CA", Miles: 20, Region: []string{"british columbia", "bc"}, Towns: []string{"victoria", "saanich", "esquimalt", "langford", "oak bay"}},
+	"quebec":        {In: "CA", Miles: 20, Region: []string{"quebec", "québec", "qc"}, Towns: []string{"quebec city", "québec city", "ville de québec", "lévis", "levis", "sainte foy"}},
+	"san francisco": {In: "US", Miles: 35, Region: []string{"california", "ca"}, Towns: []string{"san francisco", "bay area", "sf", "oakland", "berkeley", "san mateo", "redwood city", "palo alto", "mountain view", "menlo park", "south san francisco", "emeryville"}},
+	"los angeles":   {In: "US", Miles: 35, Region: []string{"california", "ca"}, Towns: []string{"los angeles", "la", "santa monica", "pasadena", "burbank", "glendale", "culver city", "long beach", "irvine", "el segundo"}},
+	"chicago":       {In: "US", Miles: 30, Region: []string{"illinois", "il"}, Towns: []string{"chicago", "evanston", "oak brook", "schaumburg", "naperville", "deerfield"}},
+	"boston":        {In: "US", Miles: 25, Region: []string{"massachusetts", "ma"}, Towns: []string{"boston", "cambridge", "somerville", "waltham", "quincy", "newton", "burlington"}},
+	"seattle":       {In: "US", Miles: 25, Region: []string{"washington", "wa"}, Towns: []string{"seattle", "bellevue", "redmond", "kirkland", "tacoma", "everett"}},
+	"dubai":         {In: "AE", Miles: 30, Region: []string{"united arab emirates", "uae"}, Towns: []string{"dubai", "sharjah", "jebel ali", "difc"}},
+	"sydney":        {In: "AU", Miles: 30, Region: []string{"new south wales", "nsw"}, Towns: []string{"sydney", "north sydney", "parramatta", "macquarie park", "chatswood"}},
+	"melbourne":     {In: "AU", Miles: 30, Region: []string{"victoria", "vic"}, Towns: []string{"melbourne", "southbank", "docklands", "richmond", "st kilda"}},
+	"singapore":     {In: "SG", Miles: 20, Towns: []string{"singapore"}},
+	"dublin":        {In: "IE", Miles: 20, Region: []string{"ireland", "county dublin"}, Towns: []string{"dublin", "dún laoghaire", "dun laoghaire", "sandyford", "swords", "blanchardstown"}},
+	"st catharines": {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"st catharines", "niagara falls", "welland", "thorold", "grimsby", "niagara on the lake", "niagara region"}},
+	"windsor":       {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"windsor", "lasalle", "tecumseh"}},
+	"kingston":      {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"kingston"}},
+	"barrie":        {In: "CA", Miles: 20, Region: []string{"ontario", "on"}, Towns: []string{"barrie", "innisfil", "orillia"}},
+	"manchester":    {In: "GB", Miles: 20, Region: []string{"greater manchester"}, Towns: []string{"manchester", "salford", "stockport", "trafford", "oldham"}},
 }
 
 var placeSplit = strings.NewReplacer(",", " ", "(", " ", ")", " ", "-", " ", "/", " ", ".", " ", ";", " ", "|", " ", "·", " ")
@@ -922,7 +930,8 @@ func cityOf(p store.Profile) string {
 // Area lists the places that count as the person's city, for showing them.
 func Area(p store.Profile) []string {
 	var out []string
-	for _, t := range metros[cityOf(p)].Towns {
+	m, _ := metroOf(p)
+	for _, t := range m.Towns {
 		t = strings.TrimPrefix(t, "~")
 		if t == cityOf(p) || strings.Contains(t, "region") || strings.Contains(t, "greater") || len(t) <= 3 {
 			continue
@@ -949,7 +958,7 @@ func placeOK(p store.Profile, location, workplace string) bool {
 	padded := placeWords(loc)
 	has := func(name string) bool { return strings.Contains(padded, placeWords(name)) }
 	country := strings.ToLower(strings.TrimSpace(p.Country))
-	m, known := metros[city]
+	m, known := metroOf(p)
 	if !known {
 		m.Towns = []string{city}
 	}
@@ -957,15 +966,19 @@ func placeOK(p store.Profile, location, workplace string) bool {
 	for _, r := range m.Region {
 		inRegion = inRegion || has(r)
 	}
-	for _, t := range m.Towns {
-		if name := strings.TrimPrefix(t, "~"); has(name) && (name == t || inRegion) {
-			return true
-		}
-	}
 	// Places the person added themselves.
 	for _, t := range p.Places {
 		if t = strings.TrimSpace(t); t != "" && has(t) {
 			return true
+		}
+	}
+	for _, t := range m.Towns {
+		if name := strings.TrimPrefix(t, "~"); has(name) && (name == t || inRegion) {
+			for _, one := range manyPlaces.Split(location, -1) {
+				if strings.Contains(placeWords(one), placeWords(name)) && !abroad(p, one) {
+					return true
+				}
+			}
 		}
 	}
 	// What is left once the province, the country and the words about
@@ -987,6 +1000,16 @@ func placeOK(p store.Profile, location, workplace string) bool {
 	return bare && inRegion
 }
 
+// manyPlaces is what stands between the places of a posting that names several.
+var manyPlaces = regexp.MustCompile(`\s*(?:·|;|\||\n| or | / )\s*`)
+
+// abroad reports whether one place says it is in another country than the
+// person's: "Dublin, Ohio, United States" is no job in Ireland.
+func abroad(p store.Profile, one string) bool {
+	c, home := place.CodeAt(one), searchCountry(p)
+	return c != "" && home != "" && c != home
+}
+
 // otherMarket reports whether a location names a city that is another job
 // market than the person's (Ottawa, for someone in Toronto). A town Job Hunt
 // doesn't know is not counted: it may be next door. A remote role is never
@@ -1001,11 +1024,19 @@ func otherMarket(p store.Profile, location, workplace string) bool {
 		return false
 	}
 	mine := map[string]bool{city: true}
-	for _, t := range metros[city].Towns {
+	away := true
+	for _, one := range manyPlaces.Split(location, -1) {
+		away = away && abroad(p, one)
+	}
+	if away {
+		return true
+	}
+	own, _ := metroOf(p)
+	for _, t := range own.Towns {
 		mine[strings.TrimPrefix(t, "~")] = true
 	}
 	for key, m := range metros {
-		if key == city {
+		if key == city && own.In == m.In {
 			continue
 		}
 		for _, t := range append([]string{key}, m.Towns...) {
@@ -1889,7 +1920,7 @@ func (e *Engine) CVFile(roleID int64) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	data, err := office.RenderCV(out)
+	data, err := office.RenderCV(out, place.English(e.Country()))
 	return File{Name: fileName(e.sender(out), r.Company, "CV"), Data: data}, err
 }
 
@@ -1902,7 +1933,7 @@ func (e *Engine) LetterFile(roleID int64) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	data, err := office.RenderLetter(l)
+	data, err := office.RenderLetter(l, place.English(e.Country()))
 	return File{Name: fileName(firstOf(l.Name, "Letter"), r.Company, "Letter"), Data: data}, err
 }
 
@@ -1912,7 +1943,7 @@ func (e *Engine) BaseCVFile(cvID int64) (File, error) {
 	if err != nil {
 		return File{}, err
 	}
-	data, err := office.RenderCV(m)
+	data, err := office.RenderCV(m, place.English(e.Country()))
 	return File{Name: fileName(firstOf(m.Name, "CV")), Data: data}, err
 }
 

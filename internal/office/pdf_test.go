@@ -165,7 +165,7 @@ func TestRenderLetterPDFAndPack(t *testing.T) {
 	if text := pdfPages(t, data)[0]; strings.Contains(text, "Sincerely") || !strings.Contains(text, "Kind regards,\nSam Rivera, CPA") {
 		t.Fatalf("signature:\n%s", text)
 	}
-	docx, _ := RenderLetter(l)
+	docx, _ := RenderLetter(l, "en-CA")
 	if text, _ := ExtractText("l.docx", docx); strings.Contains(text, "Sincerely") || !strings.Contains(text, "Kind regards,\nSam Rivera, CPA") {
 		t.Fatalf("signature in the Word file:\n%s", text)
 	}

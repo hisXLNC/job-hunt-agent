@@ -62,11 +62,11 @@ func wellFormed(t *testing.T, data []byte) map[string]string {
 
 func TestRenderCVRoundTrip(t *testing.T) {
 	c := sample()
-	data, err := RenderCV(c)
+	data, err := RenderCV(c, "en-CA")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := RenderCV(c)
+	again, _ := RenderCV(c, "en-CA")
 	if !bytes.Equal(data, again) {
 		t.Fatal("the same CV rendered to different bytes")
 	}
@@ -94,13 +94,13 @@ func TestRenderCVRoundTrip(t *testing.T) {
 }
 
 func TestRenderEmptyAndOddText(t *testing.T) {
-	if data, err := RenderCV(cv.CV{}); err != nil {
+	if data, err := RenderCV(cv.CV{}, "en-CA"); err != nil {
 		t.Fatal(err)
 	} else {
 		wellFormed(t, data)
 	}
 	c := cv.CV{Name: "A\x00B\x01 & <C>", Sections: []cv.Section{{Title: "X", Items: []cv.Item{{Text: "line\none\ttab ￾ end"}}}}}
-	data, err := RenderCV(c)
+	data, err := RenderCV(c, "en-CA")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestRenderLetter(t *testing.T) {
 		Name: "Sam Rivera", Contact: []string{"Toronto", "sam@example.com"}, Date: "23 November 2026",
 		To: []string{"Hiring team", "Example Corp"}, Subject: "Senior Manager, Tax",
 		Body: "First paragraph\nstill first.\n\nSecond:\n- one\n- two\n\nThird.", Sign: "Sincerely,",
-	})
+	}, "en-CA")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"jobhunt/internal/place"
 )
 
 // Three more places that can be searched by job title with no key:
@@ -308,7 +310,7 @@ func (c *Client) findWWR(ctx context.Context, q Query) ([]Posting, error) {
 		if !ok || strings.TrimSpace(title) == "" || link == "" || err != nil {
 			continue
 		}
-		if !titleHolds(title, q.Keywords) || !regionOpenTo(firstNonEmpty(it.Region, it.Country), q.Country) {
+		if !titleHolds(title, q.Keywords) || !place.OpenTo(firstNonEmpty(it.Region, it.Country), q.Country) {
 			continue
 		}
 		p := Posting{
@@ -355,54 +357,4 @@ func titleHolds(title, want string) bool {
 		}
 	}
 	return len(asked) > 0
-}
-
-// regionNames are the words a remote board uses for the regions a country
-// belongs to, by the country's two letters.
-var regionNames = map[string][]string{
-	"CA": {"canada", "north america", "americas"},
-	"US": {"usa", "united states", "u.s.", "north america", "americas"},
-	"MX": {"mexico", "north america", "latin america", "latam", "americas"},
-	"BR": {"brazil", "latin america", "latam", "south america", "americas"},
-	"GB": {"uk", "united kingdom", "europe", "emea"},
-	"DE": {"germany", "europe", "emea", "eu"},
-	"FR": {"france", "europe", "emea", "eu"},
-	"NL": {"netherlands", "europe", "emea", "eu"},
-	"AT": {"austria", "europe", "emea", "eu"},
-	"BE": {"belgium", "europe", "emea", "eu"},
-	"CH": {"switzerland", "europe", "emea"},
-	"ES": {"spain", "europe", "emea", "eu"},
-	"IT": {"italy", "europe", "emea", "eu"},
-	"PL": {"poland", "europe", "emea", "eu"},
-	"AU": {"australia", "oceania", "apac", "asia pacific"},
-	"NZ": {"new zealand", "oceania", "apac", "asia pacific"},
-	"IN": {"india", "asia", "apac", "asia pacific"},
-	"SG": {"singapore", "asia", "apac", "asia pacific"},
-	"ZA": {"south africa", "africa", "emea"},
-}
-
-// regionOpenTo reports whether a role limited to region ("USA Only",
-// "Anywhere in the World", "") may be taken from the country. A region or
-// country Job Hunt cannot place is let through for the person to judge.
-func regionOpenTo(region, country string) bool {
-	r := strings.ToLower(strings.TrimSpace(region))
-	names, known := regionNames[strings.ToUpper(strings.TrimSpace(country))]
-	if r == "" || !known || strings.Contains(r, "anywhere") || strings.Contains(r, "world") || strings.Contains(r, "global") {
-		return true
-	}
-	for _, n := range names {
-		if strings.Contains(r, n) {
-			return true
-		}
-	}
-	// Named somewhere else: every list of regions above, taken together,
-	// says whether this is a region Job Hunt knows.
-	for _, other := range regionNames {
-		for _, n := range other {
-			if strings.Contains(r, n) {
-				return false
-			}
-		}
-	}
-	return true
 }

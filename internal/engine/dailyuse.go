@@ -151,7 +151,7 @@ func (e *Engine) mostlyFor(since time.Time, all int) string {
 		return ""
 	}
 	words := map[string]string{"read_role": "reading roles", "read_roles": "reading roles", "mail": "reading your mail", "tailor": "tailoring your CV",
-		"letter": "writing letters", "employer_sites": "employers' websites", "about_employers": "describing employers"}[most]
+		"letter": "writing letters", "employer_sites": "employers' websites", "area": "the towns around your city", "about_employers": "describing employers"}[most]
 	if words == "" {
 		words = strings.ReplaceAll(most, "_", " ")
 	}

@@ -112,3 +112,27 @@ func TestSamePlace(t *testing.T) {
 		}
 	}
 }
+
+func TestNamesInAnyAlphabetAreTheirOwn(t *testing.T) {
+	for a, b := range map[string]string{"Société Générale S.A.": "Societe Generale", "L'Oréal": "Loreal", "Nestlé UK Ltd": "Nestle", "Deloitte Ireland": "Deloitte", "PwC Canada": "PwC", "Philips N.V.": "Philips", "National Bank K.S.C.P.": "National Bank", "Bosch GmbH & Co. KG": "Bosch", "Atlassian Pty Ltd": "Atlassian", "Eni S.p.A": "Eni SPA", "J.P. Morgan": "J P Morgan", "KPMG New Zealand": "KPMG", "Ørsted": "Orsted", "Müller GmbH": "Muller", "بنك الكويت": "بنك الكويت"} {
+		if NormName(a) != NormName(b) || NormName(a) == "" {
+			t.Errorf("%q is %q, %q is %q", a, NormName(a), b, NormName(b))
+		}
+	}
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	seen := map[int64]string{}
+	for _, n := range []string{"بنك الكويت الوطني", "بيت التمويل", "楽天", "トヨタ", "Газпром", "Air France", "Air India", "Bank of Ireland", "Bank of England"} {
+		c, _, err := s.UpsertCompany(Company{Name: n})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if other := seen[c.ID]; other != "" {
+			t.Errorf("%q was taken for %q", n, other)
+		}
+		seen[c.ID] = n
+	}
+}

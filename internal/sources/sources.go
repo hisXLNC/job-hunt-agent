@@ -60,7 +60,6 @@ const (
 	defaultTimeout   = 20 * time.Second
 	defaultPageDelay = 300 * time.Millisecond
 	maxBody          = 20 << 20 // largest response body read, in bytes
-	acceptLanguage   = "en-CA,en;q=0.9"
 	defaultUA        = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 	acceptJSON = "application/json"
@@ -125,6 +124,11 @@ type Client struct {
 	// shows. It is used for pages that turn a plain request away or build
 	// their list with scripts.
 	Render func(ctx context.Context, url string) (string, error)
+
+	// Country, when set, gives the two letters of the country the person
+	// works in: it decides which web addresses are an employer's own, and
+	// the language pages are asked for in.
+	Country func() string
 
 	// Via, when set, gives a way to connect that one kind of source's
 	// requests go through instead of the computer's own network (a VPN
@@ -350,7 +354,7 @@ func (c *Client) do(ctx context.Context, method, rawURL, accept string, body []b
 	}
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", accept)
-	req.Header.Set("Accept-Language", acceptLanguage)
+	req.Header.Set("Accept-Language", "en-"+firstNonEmpty(c.home(), "CA")+",en;q=0.9")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -695,4 +699,11 @@ func retryAfter(v string, now time.Time) time.Duration {
 		return 0
 	}
 	return d
+}
+
+func (c *Client) home() string {
+	if c.Country == nil {
+		return ""
+	}
+	return c.Country()
 }

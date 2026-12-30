@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"jobhunt/internal/brain"
+	"jobhunt/internal/place"
 	"jobhunt/internal/store"
 )
 
@@ -109,15 +110,16 @@ func PayPerYear(pay string) int {
 			top = n
 		}
 	}
+	w, month := place.Worth(payCurrency(pay)), strings.Contains(low, "month")
 	switch {
 	case top == 0:
 		return 0
-	case (strings.Contains(low, "hour") || strings.Contains(low, "/hr") || strings.Contains(low, "/h")) && top < 1500 || top < 400:
+	case (strings.Contains(low, "hour") || strings.Contains(low, "/hr") || strings.Contains(low, "/h")) && top < 1500*w || top < 400*w && !month:
 		// "$95,000 annually, 40 hours per week" is not pay by the hour.
 		return int(top * 2080)
-	case strings.Contains(low, "day") && top < 5000:
+	case strings.Contains(low, "day") && top < 5000*w:
 		return int(top * 230)
-	case strings.Contains(low, "month") && top < 40000:
+	case month && top < 40000*w:
 		return int(top * 12)
 	}
 	return int(top)
@@ -231,17 +233,19 @@ func times(n int) string {
 
 // ---- pay named in the posting's own words ---------------------------------------------
 
-const payCur = `(?:CAD|USD|AUD|NZD|GBP|EUR|CHF|SGD|C\$|CA\$|US\$|AU\$|A\$|\$|£|€)`
+var payCodes = strings.Join(place.Currencies(), "|")
+var payCur = `(?:` + payCodes + `|C\$|CA\$|US\$|AU\$|A\$|NZ\$|S\$|HK\$|R\$|\$|£|€|₹|¥)`
+
 const payNum = `\d{1,3}(?:[,.\s]\d{3})+(?:\.\d{2})?|\d{2,3}(?:\.\d{1,2})?\s?[kK]|\d{2,6}(?:\.\d{1,2})?`
 const payPer = `(?:\s?(?:per|a|an|each|/)\s?(?:hour|hr|h|year|yr|annum|month|week|day)\b|\s?(?:annually|hourly|yearly|p\.?a\.?)(?:\b|$))`
 
 var (
 	// "$85,000 - $105,000 a year", "CAD 40.50/hour", "£45k–£55k"
-	payMarkedRe = regexp.MustCompile(`(?i)` + payCur + `\s?(?:` + payNum + `)` + payPer + `?(?:\s?(?:-|–|—|to|and)\s?` + payCur + `?\s?(?:` + payNum + `))?(?:\s?(?:CAD|USD|AUD|GBP|EUR))?` + payPer + `?`)
+	payMarkedRe = regexp.MustCompile(`(?i)` + payCur + `\s?(?:` + payNum + `)` + payPer + `?(?:\s?(?:-|–|—|to|and)\s?` + payCur + `?\s?(?:` + payNum + `))?(?:\s?(?:` + payCodes + `))?` + payPer + `?`)
 	// "110 000 $ – 130 000 $", the sign after the number as in French
 	payTrailRe = regexp.MustCompile(`(?i)(?:` + payNum + `)\s?\$(?:\s?(?:-|–|—|to|à)\s?(?:` + payNum + `)\s?\$)?` + payPer + `?`)
 	// "90,000 to 110,000 CAD per year", where no sign comes first
-	payBareRe   = regexp.MustCompile(`(?i)(?:` + payNum + `)\s?(?:-|–|—|to)\s?(?:` + payNum + `)(?:\s?(?:CAD|USD|AUD|GBP|EUR|dollars))?` + payPer + `?`)
+	payBareRe   = regexp.MustCompile(`(?i)(?:` + payNum + `)\s?(?:-|–|—|to)\s?(?:` + payNum + `)(?:\s?(?:` + payCodes + `|dollars))?` + payPer + `?`)
 	payPerEndRe = regexp.MustCompile(`(?i)` + payPer + `$`)
 	payWordRe   = regexp.MustCompile(`(?i)\b(salary|salaries|salaire|compensation|pay range|base pay|pay rate|pay:|wage|hourly rate|remuneration|pay band|pay scale|rate of pay|earn|OTE|on-target earnings|per hour|per year|annually|/hr|/hour|/yr|/year)\b`)
 	// payLooseRe counts only next to a currency sign: "a range of 25,000 to
@@ -275,7 +279,8 @@ func PayFromText(desc string) string {
 			return
 		}
 		y := PayPerYear(got)
-		if y < 20000 || y > 1500000 {
+		// What a year's pay can be, in the money it names.
+		if w := int(1000 * place.Worth(payCurrency(got))); y < 20*w || y > 1500*w {
 			return
 		}
 		score := 1
@@ -328,8 +333,10 @@ var currencyWords = []struct{ code, re string }{
 	{"USD", `\bUSD\b|US\$|\bU\.S\. dollars?`}, {"CAD", `\bCAD\b|C\$|CA\$|\bCanadian dollars?`},
 	{"GBP", `£|\bGBP\b`}, {"EUR", `€|\bEUR\b|\beuros?\b`}, {"AUD", `\bAUD\b|A\$|AU\$`},
 	{"AED", `\bAED\b|\bdirhams?\b`}, {"INR", `₹|\bINR\b|\blakhs?\b`}, {"SGD", `\bSGD\b|S\$`}, {"NZD", `\bNZD\b|NZ\$`},
-	{"CHF", `\bCHF\b`}, {"SAR", `\bSAR\b|\briyals?\b`},
+	{"SAR", `\bSAR\b`}, {"HKD", `\bHKD\b|HK\$`}, {"BRL", `\bBRL\b|R\$`}, {"KWD", `\bKWD\b|\bKD\b`},
 }
+
+var moneyCodeRe = regexp.MustCompile(`(?i)\b(?:` + payCodes + `)\b`)
 
 var currencyRes = func() []*regexp.Regexp {
 	var out []*regexp.Regexp
@@ -347,34 +354,11 @@ func payCurrency(pay string) string {
 			return currencyWords[i].code
 		}
 	}
+	if m := moneyCodeRe.FindString(pay); m != "" {
+		return strings.ToUpper(m)
+	}
 	return ""
 }
 
 // homeCurrency is the currency of the country the person will work in.
-func homeCurrency(country string) string {
-	switch strings.ToLower(strings.TrimSpace(country)) {
-	case "canada", "ca":
-		return "CAD"
-	case "united states", "usa", "us", "united states of america":
-		return "USD"
-	case "united kingdom", "uk", "england", "scotland", "wales", "northern ireland", "great britain":
-		return "GBP"
-	case "ireland", "germany", "france", "netherlands", "spain", "italy", "belgium", "portugal", "austria", "finland", "luxembourg", "greece":
-		return "EUR"
-	case "australia":
-		return "AUD"
-	case "united arab emirates", "uae":
-		return "AED"
-	case "india":
-		return "INR"
-	case "singapore":
-		return "SGD"
-	case "new zealand":
-		return "NZD"
-	case "switzerland":
-		return "CHF"
-	case "saudi arabia":
-		return "SAR"
-	}
-	return ""
-}
+func homeCurrency(country string) string { return place.Currency(place.Code(country)) }

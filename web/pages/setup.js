@@ -27,7 +27,7 @@ export default {
         <div class="row"><button class="btn ${has1 ? '' : 'p'}" data-busy="Checking…">${has1 ? 'Change' : 'Connect'}</button>${has1 ? html`<span class="chip ${cl.engine === 'demo' ? '' : 'good'}">${cl.engine === 'demo' ? 'Sample answers' : 'Connected'}</span>` : ''}</div></form>
 
       <form data-act="where" class="card col" style="gap:10px;${has1 ? '' : 'opacity:.5'}">${head(2, 'Where do you want to work?', has2)}
-        <div class="grid3"><label class="field">City<input type="text" name="city" value="${p.city}" placeholder="Toronto" required></label><label class="field">Country<input type="text" name="country" value="${p.country}" placeholder="Canada"></label>
+        <div class="grid3"><label class="field">City<input type="text" name="city" value="${p.city}" placeholder="Such as Dublin" required></label><label class="field">Country<input type="text" name="country" value="${p.country}" placeholder="Such as Ireland"></label>
           <label class="field">You arrive on <span class="h">Empty if you live there.</span><input type="date" name="arrive_on" value="${p.arrive_on}"></label></div>
         <label class="row s w5"><input type="checkbox" name="remote" ${!p.workplaces?.length || p.workplaces.includes('remote') ? 'checked' : ''}> Remote roles in that country are fine too</label>
         <div class="row"><button class="btn ${has2 ? '' : 'p'}" ${has1 ? '' : 'disabled'}>${has2 ? 'Change' : 'Save'}</button></div></form>

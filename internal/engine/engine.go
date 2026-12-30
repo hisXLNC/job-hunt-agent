@@ -124,7 +124,7 @@ type LLMSettings struct {
 func New(s *store.Store, dir string) *Engine {
 	e := &Engine{S: s, Dir: dir, Now: time.Now, Src: &sources.Client{}, busy: map[string]bool{}, jobs: map[string]*task{}, held: map[string]time.Time{}, preps: map[int64]bool{}}
 	e.ctx, e.stopAll = context.WithCancel(context.Background())
-	e.Src.Via = e.via
+	e.Src.Via, e.Src.Country = e.via, e.Country
 	e.meter = &llm.Metered{
 		Pick:  e.pickEngine,
 		Other: e.otherFor,

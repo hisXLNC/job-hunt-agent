@@ -114,17 +114,19 @@ func init() {
 }
 
 // HomeOf is the website of a large employer Job Hunt knows by name, or "".
-func HomeOf(name string) string {
+// country is where the person works, two letters: "Bell" is bell.ca in Canada
+// only, while RBC is rbc.com anywhere.
+func HomeOf(name, country string) string {
 	forms, short := nameForms(name)
-	for _, f := range forms {
-		if d := homes[f]; d != "" {
+	for _, f := range append(forms, short) {
+		if d := homes[f]; d != "" && (country == "" || country == "CA" || !strings.HasSuffix(d, ".ca") || strings.Contains(" "+f+" ", " canada ")) {
 			return d
 		}
 	}
-	return homes[short] // homes[""] is ""
+	return ""
 }
 
 // TheirSite says whether a website kept for an employer may stand as its own.
-func TheirSite(name, domain string) bool {
-	return domain != "" && HomeOf(name) == domain || Plausible(name, domain)
+func TheirSite(name, domain, country string) bool {
+	return domain != "" && HomeOf(name, country) == domain || Plausible(name, domain, country)
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"jobhunt/internal/place"
 	"jobhunt/internal/sources"
 	"jobhunt/internal/store"
 )
@@ -94,51 +95,6 @@ var finderNames = map[string][2]string{
 	"wwr":       {"We Work Remotely", "Remote roles, from its public list of everything it has. Roles limited to another part of the world are left out."},
 }
 
-// countryCode gives the two letters for the countries Job Hunt knows sources for.
-func countryCode(country string) string {
-	switch strings.ToLower(strings.TrimSpace(country)) {
-	case "canada", "ca":
-		return "CA"
-	case "united states", "usa", "us", "united states of america":
-		return "US"
-	case "united kingdom", "uk", "great britain", "england", "scotland", "wales", "gb":
-		return "GB"
-	case "australia", "au":
-		return "AU"
-	case "new zealand", "nz":
-		return "NZ"
-	case "germany", "deutschland", "de":
-		return "DE"
-	case "france", "fr":
-		return "FR"
-	case "netherlands", "the netherlands", "nl":
-		return "NL"
-	case "india", "in":
-		return "IN"
-	case "singapore", "sg":
-		return "SG"
-	case "south africa", "za":
-		return "ZA"
-	case "austria", "at":
-		return "AT"
-	case "belgium", "be":
-		return "BE"
-	case "brazil", "brasil", "br":
-		return "BR"
-	case "switzerland", "ch":
-		return "CH"
-	case "spain", "es":
-		return "ES"
-	case "italy", "italia", "it":
-		return "IT"
-	case "mexico", "mx":
-		return "MX"
-	case "poland", "polska", "pl":
-		return "PL"
-	}
-	return ""
-}
-
 var (
 	caProvinces = map[string]bool{"on": true, "bc": true, "qc": true, "ab": true, "mb": true, "sk": true, "ns": true, "nb": true, "nl": true, "pe": true, "nt": true, "yt": true, "nu": true,
 		"ontario": true, "british columbia": true, "quebec": true, "québec": true, "alberta": true, "manitoba": true, "saskatchewan": true, "nova scotia": true, "new brunswick": true, "newfoundland": true, "newfoundland and labrador": true, "prince edward island": true}
@@ -152,21 +108,19 @@ func searchCountry(p store.Profile) string {
 	clean := func(s string) string {
 		return strings.ToLower(strings.Trim(strings.TrimSpace(strings.ReplaceAll(s, ".", "")), "()"))
 	}
-	if c := countryCode(clean(p.Country)); c != "" {
+	if c := place.Code(p.Country); c != "" {
 		return c
 	}
-	switch c := clean(p.Country); {
-	case c == "can" || strings.Contains(c, "canada"):
+	if clean(p.Country) == "can" {
 		return "CA"
-	case c == "u s" || c == "u s a" || strings.Contains(c, "united states") || strings.Contains(c, "america"):
-		return "US"
-	case strings.Contains(c, "united kingdom") || strings.Contains(c, "britain"):
-		return "GB"
+	}
+	if c := place.CodeIn(p.Country); c != "" {
+		return c
 	}
 	parts := strings.Split(p.City, ",")
 	for i := len(parts) - 1; i >= 1; i-- {
 		part := clean(parts[i])
-		if c := countryCode(part); c != "" && len(part) > 2 {
+		if c := place.Code(part); c != "" && len(part) > 2 {
 			return c
 		}
 		if caProvinces[part] {
@@ -174,18 +128,8 @@ func searchCountry(p store.Profile) string {
 		}
 	}
 	city := cityOf(p)
-	for _, r := range metros[city].Region {
-		if caProvinces[r] {
-			return "CA"
-		}
-	}
-	for _, r := range metros[city].Region {
-		if usStates[r] {
-			return "US"
-		}
-	}
-	if city == "london" {
-		return "GB"
+	if m, ok := metros[city]; ok {
+		return m.In
 	}
 	for i := len(parts) - 1; i >= 1; i-- {
 		if usStates[clean(parts[i])] {
@@ -197,7 +141,8 @@ func searchCountry(p store.Profile) string {
 
 // provinceOf gives the two-letter province of the person's city, if known.
 func provinceOf(p store.Profile) string {
-	for _, r := range metros[cityOf(p)].Region {
+	m, _ := metroOf(p)
+	for _, r := range m.Region {
 		if len(r) == 2 {
 			return strings.ToUpper(r)
 		}
@@ -208,7 +153,7 @@ func provinceOf(p store.Profile) string {
 // finders lists the title searches that make sense for this person.
 func finders(p store.Profile) []string {
 	out := []string{"linkedin"}
-	if countryCode(p.Country) == "CA" || p.Country == "" {
+	if c := searchCountry(p); c == "CA" || c == "" {
 		out = append(out, "jobbank", "eluta")
 	}
 	return append(out, "freehire", "himalayas", "wwr")
@@ -282,7 +227,7 @@ func (e *Engine) Places() PlacesView {
 		rest(&pl)
 		view.Places = append(view.Places, pl)
 	}
-	cc := countryCode(p.Country)
+	cc := searchCountry(p)
 	for _, k := range sources.Known {
 		if have[k.ID] || (cc != "" && k.Country != "" && k.Country != cc) {
 			continue

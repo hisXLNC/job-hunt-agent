@@ -117,7 +117,7 @@ func (e *Engine) theirSites(id int64) []string {
 	if k := e.keptSite(id); k.Domain != "-" {
 		add(k.Domain)
 	}
-	add(sources.HomeOf(c.Name))
+	add(sources.HomeOf(c.Name, e.Country()))
 	return out
 }
 

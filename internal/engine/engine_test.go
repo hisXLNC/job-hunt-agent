@@ -357,7 +357,7 @@ func TestPlaceAndTitleRules(t *testing.T) {
 		"Oshawa, ON": true, "Greater Toronto Area, Canada": true, "North York, Ontario": true, "Burlington, ON, Canada": true, "Aurora, Ontario": true, "GTA": true,
 		"Ontario, Canada": true, "ON": true, "Remote, Ontario": true, "Vancouver, BC, Canada (Remote)": true,
 		"Ottawa, ON": false, "Hamilton, ON": false, "Waterloo, Ontario, Canada": false, "London, ON, Canada": false,
-		"Aurora, CO": false, "Burlington, Vermont": false, "Concord, CA": false, "Toronto, OH, United States": true,
+		"Aurora, CO": false, "Burlington, Vermont": false, "Concord, CA": false, "Toronto, OH, United States": false, "Toronto, OH, US": false, "Toronto, ON · New York, United States": true,
 	} {
 		if got := placeOK(p, loc, ""); got != want {
 			t.Errorf("placeOK(%q) = %v, want %v", loc, got, want)

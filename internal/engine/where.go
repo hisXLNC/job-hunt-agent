@@ -17,6 +17,7 @@ type where struct {
 	Town     string // as the person wrote it, without the region: "Hamilton"
 	Loc      string // what LinkedIn and the searches that take a key are given: "Hamilton, Canada"
 	Province string // two letters, where known (Job Bank)
+	Miles    int    // how far around it LinkedIn looks; 0 = its own reach
 }
 
 // mostPlaces is how many places besides the person's city are searched.
@@ -33,7 +34,9 @@ func searchedPlaces(p store.Profile) []where {
 		return out
 	}
 	near := map[string]bool{city: true}
-	for _, t := range metros[city].Towns {
+	home, _ := metroOf(p)
+	out[0].Miles = home.Miles
+	for _, t := range home.Towns {
 		near[strings.TrimPrefix(t, "~")] = true
 	}
 	for _, raw := range p.Places {
@@ -49,7 +52,9 @@ func searchedPlaces(p store.Profile) []where {
 		if rest != "" && country != "" && !strings.Contains(strings.ToLower(rest), strings.ToLower(country)) {
 			w.Loc += ", " + country
 		}
-		for _, r := range metros[key].Region {
+		m := metroIn(key, searchCountry(p))
+		w.Miles = m.Miles
+		for _, r := range m.Region {
 			if len(r) == 2 {
 				w.Province = strings.ToUpper(r)
 				break

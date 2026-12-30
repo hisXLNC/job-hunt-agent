@@ -122,7 +122,7 @@ func joinNonEmpty(sep string, parts ...string) string {
 }
 
 // RenderCV writes a CV as a .docx.
-func RenderCV(c cv.CV) ([]byte, error) { return cvDoc(c).docx() }
+func RenderCV(c cv.CV, lang string) ([]byte, error) { return cvDoc(c).docx(lang) }
 
 // cvDoc lays a CV out as paragraphs.
 func cvDoc(c cv.CV) *doc {
@@ -214,7 +214,7 @@ type Letter struct {
 }
 
 // RenderLetter writes a letter as a .docx.
-func RenderLetter(l Letter) ([]byte, error) { return letterDoc(l).docx() }
+func RenderLetter(l Letter, lang string) ([]byte, error) { return letterDoc(l).docx(lang) }
 
 // letterDoc lays a letter out as paragraphs.
 func letterDoc(l Letter) *doc {
@@ -371,12 +371,14 @@ func style(id, name, basedOn, ppr, rpr string) string {
 	return s + `</w:style>`
 }
 
-func styles(textWidth int) string {
+// styles: lang is the English Word checks the spelling in, such as "en-US", so
+// that "color" isn't underlined for an American reader.
+func styles(textWidth int, lang string) string {
 	sp := func(before, after int) string {
 		return fmt.Sprintf(`<w:spacing w:before="%d" w:after="%d"/>`, before, after)
 	}
 	return xmlHead + `<w:styles ` + wNS + `>` +
-		`<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Arial"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault>` +
+		`<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Arial"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="` + lang + `"/></w:rPr></w:rPrDefault>` +
 		`<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
 		`<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:widowControl/></w:pPr></w:style>` +
 		style("Title", "Title", "Normal", sp(0, 20), `<w:b/><w:sz w:val="40"/><w:szCs w:val="40"/>`) +
@@ -398,7 +400,7 @@ func styles(textWidth int) string {
 // A fixed moment, so the same input always gives the same bytes.
 var epoch = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 
-func (d *doc) docx() ([]byte, error) {
+func (d *doc) docx(lang string) ([]byte, error) {
 	margin := d.margin
 	document := xmlHead + `<w:document ` + wNS + ` ` + drawNS + `><w:body>` + d.xml() +
 		fmt.Sprintf(`<w:sectPr><w:pgSz w:w="%d" w:h="%d"/><w:pgMar w:top="%d" w:right="%d" w:bottom="%d" w:left="%d" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`, pageW, pageH, margin, margin, margin, margin) +
@@ -417,7 +419,7 @@ func (d *doc) docx() ([]byte, error) {
 		{"_rels/.rels", rootRels},
 		{"word/document.xml", document},
 		{"word/_rels/document.xml.rels", rels},
-		{"word/styles.xml", styles(pageW - 2*margin)},
+		{"word/styles.xml", styles(pageW-2*margin, lang)},
 		{"word/numbering.xml", numbering},
 		{"word/settings.xml", settings},
 		{"docProps/core.xml", core},

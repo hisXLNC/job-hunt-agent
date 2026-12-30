@@ -25,7 +25,7 @@ func TestHiddenPagesAreNotListedForAltTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(fakeBrowserEnv, "1")
-	out, err := Renderer(self, t.TempDir())(context.Background(), "https://example.com/jobs")
+	out, err := Renderer(self, t.TempDir(), func() string { return "GB" })(context.Background(), "https://example.com/jobs")
 	if err != nil {
 		t.Fatal(err)
 	}
