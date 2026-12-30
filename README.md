@@ -14,8 +14,9 @@ The person in the pictures is made up.
 
 - Windows 10 or 11.
 - Your own Claude plan: Pro or higher. The free plan isn't enough. Job Hunt reaches it through
-  [Claude Code](https://claude.com/claude-code), Anthropic's own program, on the same computer. You sign in to Claude Code
-  yourself; Job Hunt never sees your Claude password. What Job Hunt asks counts towards your plan's limits.
+  [Claude Code](https://claude.com/claude-code), Anthropic's own program, on the same computer. If you don't have it, the
+  first step has a button that installs it. You sign in to Claude Code yourself; Job Hunt never sees your Claude
+  password. What Job Hunt asks counts towards your plan's limits.
 - No plan? An API key from [console.anthropic.com](https://console.anthropic.com) works too. You pay Anthropic for what is
   used.
 - Your CV as a Word file, a PDF or plain text.
@@ -46,15 +47,20 @@ read from your CV are right. Searching starts after that. New versions install t
 ## Your data
 
 Everything Job Hunt knows is kept in a folder on your computer. There is no Job Hunt account and no Job Hunt server.
-Some of it does go out, to Claude above all. [PRIVACY.md](PRIVACY.md) lists what goes where.
+Some of it does go out, to Claude above all. [PRIVACY.md](PRIVACY.md) lists what goes where. You can put a password on the
+copies it saves, and delete everything with one button.
 
 Before you connect a job site, know that some of them, LinkedIn and Indeed among them, have terms against automated
 searching. You can turn any source off under Roles, Sources.
 
 ## Where it works best
 
-Canada, for now. It knows the towns around Canadian cities, Job Bank, Eluta and many Canadian employers and recruiters.
-It works elsewhere with LinkedIn, employers' own boards, Adzuna, Jooble and the remote job sites, but finds less.
+Canada. It knows Job Bank, Eluta and many Canadian employers and recruiters.
+
+It works in other countries too, with LinkedIn, employers' own boards, Adzuna (19 countries), Jooble and the remote job
+sites. It suggests local job sites for the United Kingdom, Ireland, the United States, Australia, Germany, India,
+Singapore, Kuwait, Saudi Arabia and the United Arab Emirates, and you can add any other by its address. It learns the
+towns around your city by asking Claude once. The pages are in English everywhere.
 
 ## Problems
 

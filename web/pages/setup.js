@@ -1,5 +1,6 @@
 import { html, api, post, put, toast, app } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
+import { claudeCode, claudeActs } from '../claudecode.js';
 
 const lines = s => (s || '').split(/\n|,/).map(x => x.trim()).filter(Boolean);
 const titleLines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -20,7 +21,8 @@ export default {
       ${o?.old?.found || o?.old?.last || o?.old?.busy ? oldCard(o, true) : ''}
 
       <form data-act="llm" class="card col g4">${head(1, 'Connect Claude', has1, 'Claude does the reading and the writing. Job Hunt doesn\'t come with it: you need your own paid Claude plan (Pro or higher) or an API key.')}
-        <label class="row top-al s g3"><input type="radio" name="engine" value="claude-code" ${cl.engine === 'claude-code' || (!cl.engine && c.cli_found) ? 'checked' : ''} ${c.cli_found ? '' : 'disabled'}> <span><b>Use my own Claude plan</b><br><span class="m">${c.cli_found ? 'Claude Code is on this computer. Uses the plan you already pay for.' : 'Needs Claude Code installed and signed in on this computer (claude.com/claude-code). Not found.'}</span></span></label>
+        <label class="row top-al s g3"><input type="radio" name="engine" value="claude-code" ${cl.engine === 'claude-code' || (!cl.engine && c.cli_found) ? 'checked' : ''} ${c.cli_found ? '' : 'disabled'}> <span><b>Use my own Claude plan</b><br><span class="m">${c.cli_found ? 'Claude Code is on this computer. Uses the plan you already pay for.' : c.pc?.claude_install ? 'Not on this computer yet. Press Install Claude Code, then Sign in to Claude.' : 'Needs Claude Code installed and signed in on this computer (claude.com/claude-code). Not found.'}</span></span></label>
+        ${claudeCode(c, 'choose this option here and press Connect.')}
         <label class="row top-al s g3"><input type="radio" name="engine" value="api" ${cl.engine === 'api' || (!cl.engine && !c.cli_found) ? 'checked' : ''}> <span class="grow"><b>Use an API key</b><br><span class="m">From console.anthropic.com. You pay for what is used; a few dollars on a busy day.</span>
           <input type="password" name="key" style="margin-top:6px;max-width:420px" placeholder="${cl.has_key ? 'Saved. Paste to replace.' : 'sk-ant-…'}" autocomplete="off" aria-label="API key"></span></label>
         <label class="row top-al s g3"><input type="radio" name="engine" value="demo" ${cl.engine === 'demo' ? 'checked' : ''}> <span><b>Just look around</b><br><span class="m">Sample answers instead of Claude. The writing is crude; switch later under Settings, Connections.</span></span></label>
@@ -48,6 +50,7 @@ export default {
     </div>`;
   },
   actions: {
+    ...claudeActs,
     ...oldActions,
     async llm({ f }) {
       if (!f.engine) throw new Error('Choose one of the three.');

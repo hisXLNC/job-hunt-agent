@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # the signing service checks which run a file came from
 
 concurrency:
   group: release
@@ -21,7 +22,8 @@ jobs:
     # Only ever from the rewrite's branch, also when run by hand.
     if: github.ref == 'refs/heads/redesign'
     runs-on: windows-latest
-    timeout-minutes: 40
+    # Signing waits for the owner's yes, so it may take hours.
+    timeout-minutes: ${{ vars.SIGNPATH_ORGANIZATION != '' && 300 || 40 }}
     # The key that can publish is handed only to the two steps that need it, never to the tests
     # or the build, and what this uses from others is named by its exact contents, not by a
     # version tag that somebody could move.
@@ -102,6 +104,35 @@ jobs:
           echo "google=$google" >> "$GITHUB_OUTPUT"
           go build -trimpath -ldflags "$flags" -o dist/JobHunt3.exe ./cmd/jobhunt
           go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=${{ steps.v.outputs.version }}" -o dist/JobHuntConnector.exe ./cmd/connector
+          installer/versions.sh "${{ steps.v.outputs.version }}" dist
+
+      # Signing puts a publisher's name on the download, so Windows can tell people who made it.
+      # These steps do nothing until the repository has the variable SIGNPATH_ORGANIZATION and the
+      # secret SIGNPATH_TOKEN: installer/SIGNING.md says how to get them.
+      - name: Hand over the programs for signing
+        id: programs
+        if: steps.v.outputs.publish == 'true' && vars.SIGNPATH_ORGANIZATION != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: programs
+          path: |
+            dist/JobHunt3.exe
+            dist/JobHuntConnector.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the programs
+        if: steps.v.outputs.publish == 'true' && vars.SIGNPATH_ORGANIZATION != ''
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: job-hunt
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: "7200"
+          output-artifact-directory: dist
 
       - name: Build the installer
         if: steps.v.outputs.publish == 'true'
@@ -118,6 +149,48 @@ jobs:
           & $nsis /V2 "/DVERSION=${{ steps.v.outputs.version }}" "/DEXE=..\dist\JobHunt3.exe" "/DCONNECTOR=..\dist\JobHuntConnector.exe" "/DOUT=..\dist\JobHunt3-Setup.exe" "/DEXT=..\extension" installer\jobhunt.nsi
           if ($LASTEXITCODE -ne 0) { throw "the installer did not build" }
           Write-Host "Installer: $([math]::Round((Get-Item dist\JobHunt3-Setup.exe).Length / 1MB, 1)) MB"
+
+      - name: Hand over the installer for signing
+        id: installer
+        if: steps.v.outputs.publish == 'true' && vars.SIGNPATH_ORGANIZATION != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: installer
+          path: dist/JobHunt3-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the installer
+        if: steps.v.outputs.publish == 'true' && vars.SIGNPATH_ORGANIZATION != ''
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project-slug: job-hunt
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: "7200"
+          output-artifact-directory: dist
+
+      # Either all three are signed, or the release says it isn't: never something in between.
+      - name: Who the files say made them
+        id: signed
+        if: steps.v.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          WANTED: ${{ vars.SIGNPATH_ORGANIZATION != '' }}
+        run: |
+          $all = $true
+          foreach ($f in "JobHunt3.exe", "JobHuntConnector.exe", "JobHunt3-Setup.exe") {
+            $s = Get-AuthenticodeSignature "dist\$f"
+            $n = (Get-Item "dist\$f").VersionInfo
+            Write-Host "$f : $($n.ProductName) $($n.ProductVersion), signature $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($n.ProductName -ne "Job Hunt" -or "$($n.ProductVersion)".Trim() -ne "${{ steps.v.outputs.version }}") { throw "$f doesn't say it is Job Hunt ${{ steps.v.outputs.version }}" }
+            if ($s.Status -ne "Valid") { $all = $false }
+          }
+          if ($env:WANTED -eq "true" -and -not $all) { throw "a file that should be signed is not" }
+          "yes=$($all.ToString().ToLower())" >> $env:GITHUB_OUTPUT
 
       - name: Install it, start it, update over it, remove it
         if: steps.v.outputs.publish == 'true'
@@ -371,7 +444,11 @@ jobs:
           if ! grep -q '[^[:space:]]' dist/notes.md; then echo "CHANGELOG.md has no section for $v"; exit 1; fi
           {
             echo
-            echo "**To install:** download \`JobHunt3-Setup.exe\` below and run it. Windows may say the publisher is unknown, because the installer is not signed: choose **More info**, then **Run anyway**."
+            if [ "${{ steps.signed.outputs.yes }}" = "true" ]; then
+              echo "**To install:** download \`JobHunt3-Setup.exe\` below and run it. It is signed: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)."
+            else
+              echo "**To install:** download \`JobHunt3-Setup.exe\` below and run it. Windows may say the publisher is unknown, because the installer is not signed: choose **More info**, then **Run anyway**."
+            fi
             echo
             echo "Built from ${GITHUB_SHA::7}. Tested on Windows (installed, started, updated, removed) and scanned with Windows Defender."
             echo

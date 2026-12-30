@@ -14,16 +14,20 @@ Claude account. The rest of the folder is not encrypted. Anyone who can use your
 out or lock the screen on a computer you share.
 
 A copy of your data is saved every day in the folder you choose. If that is a Google Drive, OneDrive or Dropbox folder,
-that company stores your CV and your roles too. Copies never hold keys or passwords.
+that company stores your CV and your roles too, and can read them unless you put a password on the copies (Settings, This
+computer, Saved copies). With a password they are encrypted. Nobody can open them without it, and nobody can get it back
+for you. Copies never hold keys or passwords.
 
-Removing Job Hunt leaves this folder alone, so nothing is lost if you install it again. To remove your data as well,
-delete the folder and the saved copies.
+Removing Job Hunt asks whether to delete your data too, and leaves it alone unless you say yes. **Delete all my data**, at
+the bottom of Settings, This computer, does the same without removing the program. Both leave alone the CVs and letters it
+saved as files for you, and what other services already have.
 
 ## Sent out
 
 | Where | What | When |
 | --- | --- | --- |
 | Claude (Anthropic) | Your CV with your name and contact details, your profile and answers, the postings it reads, notes about people when it writes to them, and messages about your search | Whenever it reads or writes for you. It goes through your own Claude account or key, under Anthropic's terms for it |
+| Claude (Anthropic) | Your city and country | Once, to learn which towns around it count, if Job Hunt has no list of its own for that city |
 | Claude's web search | What you do and where you want to work. Your name, e-mail address, phone number and links are taken out first | Looking for people, news and employers |
 | Another AI service, if you add one | Your CV, your profile and the postings, and what it writes if you let it do everything. Never your mail | Off until you turn it on |
 | Job sites and employers' pages | The titles and city you search for. They also see your internet address, as they would if you opened the page | At each search |
@@ -39,12 +43,16 @@ Things that are not sent:
 - What is in your own calendar never goes to Claude.
 - Messages in your inbox that have nothing to do with your search are not opened. Job-alert e-mails are read on your
   computer and not passed to Claude.
+- The checks for messages that may be fake are made on your computer. The sender's address is compared there, and no
+  service is asked about it.
 - Keys and passwords go only to the service they belong to.
 
 ## Your phone and your browser
 
-If you let your phone open Job Hunt, the phone talks straight to your computer over your Wi-Fi or through Tailscale. The
-Wi-Fi connection is not encrypted, so don't use it on a network you share with strangers.
+If you let your phone open Job Hunt, the phone talks straight to your computer over your Wi-Fi or through Tailscale.
+Tailscale is always encrypted. On your Wi-Fi it is encrypted if you press **Encrypt it** under Settings, Connections, Job
+Hunt on your phone; until then somebody on the same network could read the pages. An iPhone shortcut that fills in forms
+stays unencrypted on Wi-Fi either way.
 
 The browser side panel reads a page when you use it there, and talks only to the Job Hunt on your computer.
 

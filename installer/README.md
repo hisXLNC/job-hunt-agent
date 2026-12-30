@@ -13,6 +13,9 @@ A version that is already published is never built again.
 Running copies look for a newer release through the day. They install it by themselves once Job Hunt isn't
 busy, or offer it, as the person chose under Settings.
 
+`installer/versions.sh` writes the name and version into the programs during the release. Signing them is prepared but not
+switched on: [SIGNING.md](SIGNING.md).
+
 ## Sign in with Google
 
 "Sign in with Google" (Settings, Connections) needs a sign-in key: a "Desktop app" client made in

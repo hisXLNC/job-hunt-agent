@@ -13,3 +13,4 @@ debug.log*
 client_secret*.json
 *.pem
 *.key
+.versions/

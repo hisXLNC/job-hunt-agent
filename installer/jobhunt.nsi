@@ -56,8 +56,11 @@ VIAddVersionKey "LegalCopyright" ""
 !define MUI_UNICON "jobhunt.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
+!define MUI_COMPONENTSPAGE_TEXT_TOP "You need your own paid Claude plan to use Job Hunt. Your data is kept on this computer, but Claude is sent your CV and the postings, because it does the reading and writing."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PROGRAM}"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Job Hunt"
+!define MUI_FINISHPAGE_LINK "What Job Hunt sends, and where"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/hisXLNC/job-hunt-agent/blob/redesign/PRIVACY.md"
 
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES

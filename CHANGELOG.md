@@ -2,6 +2,30 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.67
+
+Seven improvements for safety and for people other than its first user.
+
+- **Only you can open Job Hunt's pages.** Another Windows account on the same computer is turned away. Your own browser is
+  asked about once: open Job Hunt there, press **Ask to be let in**, and say yes in Job Hunt's window. If you use Job Hunt
+  from the Claude app, close and open that app once after this update.
+- **Warnings about messages that may be fake.** A sender whose address only looks like the employer's, a "recruiter" on
+  a free mail address, a request for money or bank details: the message is marked and says why. The worst ones don't move a
+  role along by themselves.
+- **A password on your saved copies.** Settings, This computer, Saved copies. The copies are then encrypted. Nobody can
+  open them without the password, and nobody can get it back for you.
+- **Delete all my data**, at the bottom of Settings, This computer. Removing Job Hunt from Windows asks about it too.
+- **The connection to your phone can be encrypted** on your own Wi-Fi: Settings, Connections, Job Hunt on your phone,
+  **Encrypt it**. Phones added over Wi-Fi before have to be added again. Through Tailscale it always was.
+- **Works better outside Canada.** Employers get their site and logo on their own country's addresses, pay is read in 57
+  currencies, and files are in your country's English. Job sites are suggested for ten more countries. If Job
+  Hunt has no list of the towns around your city, it asks Claude once. A city of the same name in another country is no
+  longer taken for yours, and employers whose names aren't in Latin letters are no longer left out.
+- **Getting started is easier.** The first step can install Claude Code and open its sign-in. The installer says before it
+  starts that you need your own paid Claude plan, and what goes to Claude.
+- Windows shows Job Hunt's name and version for the program itself. Signing the installer is prepared, and needs its owner
+  to apply for it.
+
 ## 26.12.66
 
 A security check of the whole program. What it found is fixed here.

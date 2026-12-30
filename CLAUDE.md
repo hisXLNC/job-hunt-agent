@@ -25,6 +25,8 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
 - `internal/llm`     the ways of reaching Claude (API key, the Claude Code sign-in, a stand-in for tests)
 - `internal/brain`   each piece of thinking: read a CV, read a role, tailor, write a note
 - `internal/sources` public job sources (company boards, LinkedIn's public search)
+- `internal/place`   what is known about countries: names, money, web addresses, which remote roles they may take
+- `internal/door`    the key that lets this Windows account's own windows and browsers in
 - `internal/office`  reading CV files, writing .docx
 - `internal/old`     reading the previous app's data folder or backup, for the bring-over at setup (read-only)
 - `internal/engine`  what runs when: searches, preparing, the daily brief
@@ -65,6 +67,15 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   Windows account before it is written and left out of every saved copy. It is never sent back to a page.
 - A request that lets Claude use the web and also tells it about the person sets `Own` and passes `Person.forWeb()`: no
   name or contact details, and searching only, never opening an address (a page could ask for the details in one).
+- A country is known in one place, `internal/place`. Nothing else lists currencies, country names or web endings, and
+  nothing assumes Canada: ask `e.Country()`. A job site is suggested only after its address and links were opened and
+  checked (`internal/sources/known.go`), with one of its real links in `country_test.go`.
+- A message is judged on this computer, by rule (`internal/engine/doubt.go`), before Claude reads it. One with a
+  stop-level doubt never moves a role along.
+- A saved copy is written through `Store.Backup`, which seals it when the person set a password (`internal/store/seal.go`).
+  Nothing else writes the person's data outside the data folder unsealed while one is set.
+- "Delete all my data" (`internal/engine/forget.go`) removes only the names in `dataThings`. A new file or folder in the
+  data folder goes on that list in the same change.
 - What leaves the computer is listed in `PRIVACY.md`. A new service, or something new sent to an old one, goes there in
   the same change.
 - Go and the libraries are kept current: a release stops when `govulncheck` finds a known hole the program reaches. Raise
@@ -94,8 +105,10 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   small program only passes calls to the Job Hunt that is running; it never opens the data and never starts Job Hunt
   (a program started by a Store app can be given a private copy of the data folder). Job Hunt changes its own entry in
   the Claude app's settings only when the person presses the switch.
-- The local interface answers only this computer's own pages and the one approved side panel
-  (`internal/api`, `guard`). The side panel proves itself with a key it made up; only the key's
+- The local interface answers only this Windows account: what asks shows the key in the data folder or a cookie got with a
+  one-time link (`internal/door`, `internal/api/door.go`). Whoever has neither sees the "let me in" page and nothing
+  about the person. A new way in for a program of ours shows the key; a new page needs nothing. Beyond that it answers
+  only this computer's own pages and the one approved side panel (`internal/api`, `guard`). The side panel proves itself with a key it made up; only the key's
   hash is stored. Keep the tests in `internal/api/api_test.go` passing.
 - Phone access is a second door on its own port (`internal/api/reach.go`), shut unless the person
   turns it on. A phone is paired by a one-time code shown on this computer and can make only the
@@ -111,6 +124,8 @@ interface on 127.0.0.1 and talks to Claude. No build step for the interface.
   On Android a userscript add-on is being tried (`internal/api/fill.go`): a key of its own again, only the
   calls in `fillCalls`, which so far say nothing about the person.
   No answer to either carries a header that lets a page's own script read it.
+  The phone's port speaks both plainly and encrypted (`internal/api/phonetls.go`). With encryption on, nothing but the
+  Shortcut and the add-on is answered plainly over the home network, and a phone whose key once went plainly is removed.
   Keep `internal/api/shortcut_test.go` and `internal/api/fill_test.go` passing, and `node extension/testpages/phone.js`.
 - The person's own calendar is read-only through its private address, which is never sent back to
   the pages and never given to Claude; its entries are not on the assistant's list.

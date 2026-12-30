@@ -1,5 +1,6 @@
 import { html, api, post, put, del, when, toast, copy, app, rel, exact, ago, with_, applyTheme, listSize, endless, carryOn, changeItems, redraw } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
+import { claudeCode, claudeActs } from '../claudecode.js';
 
 // Two pages share this file. You (#/you) is everything about the person: their
 // details, CVs, what Job Hunt knows, answers for forms, and what they look for
@@ -382,8 +383,7 @@ function connRows(d) {
   const claude = html`<form data-act="savellm" class="card col g4" data-set="claude"><div class="row"><h3 class="grow">Claude</h3><span class="chip ${cl.engine && cl.ok && !cl.done ? 'good' : 'warn'}">${cl.engine ? (!cl.ok ? 'Resting' : cl.done ? 'Limit reached' : 'Connected') : 'Not connected'}</span></div>
       <p class="s m">Claude does the reading and writing. ${cl.note && !cl.ok ? html`<b class="c-warn">${cl.note}</b>` : cl.done ? html`<b class="c-warn">Today's ${cl.daily_calls} requests are used up. Job Hunt reads new roles again after midnight.</b> What you press yourself still works.` : ''}</p>
       <label class="row top-al s g3"><input type="radio" name="engine" value="claude-code" ${cl.engine === 'claude-code' ? 'checked' : ''} ${d.cli_found ? '' : 'disabled'}> <span><b>Your Claude subscription</b> through Claude Code<br><span class="m">${d.cli_found ? 'Found on this computer. Uses the plan you already pay for.' : d.pc?.claude_install ? 'Not on this computer yet. Press Install Claude Code, then Sign in to Claude.' : 'Claude Code isn\'t installed on this computer. Install it from claude.com/claude-code and sign in.'}</span></span></label>
-      ${d.pc?.claude_install ? html`<div class="col g2" style="padding-left:24px"><div class="row wrap g3">${d.cli_found ? '' : html`<button type="button" class="btn sm" data-act="installclaude" data-busy="Starting…" title="Runs Claude Code's own installer from claude.ai. About a minute; a notice says when it is done.">Install Claude Code</button>`}<button type="button" class="btn sm" data-act="signinclaude" ${d.cli_found ? '' : 'disabled'} title="Opens a window that runs Claude Code's sign-in; your browser opens on your Claude account. The window stays open and says whether it worked.">Sign in to Claude</button><button type="button" class="btn sm" data-act="checkclaude" data-busy="Asking Claude Code…" ${d.cli_found ? '' : 'disabled'} title="Asks Claude Code on this computer whether it is signed in. Nothing is sent to Claude.">Check sign-in</button></div>
-        <p class="xs m">Sign in opens a black window. Pick a look, then your Claude account; your browser opens to sign in. When it says you are signed in, close that window, choose this option here, Save and press Test it. You need your own paid Claude plan (Pro or higher).</p></div>` : ''}
+      ${claudeCode(d, 'choose this option here, Save and press Test it.')}
       <label class="row top-al s g3"><input type="radio" name="engine" value="api" ${cl.engine === 'api' ? 'checked' : ''}> <span><b>An API key</b><br><span class="m">Pay for what you use. A day of searching costs a few dollars.</span></span></label>
       <div class="grid2" style="padding-left:24px"><label class="field">API key<input type="password" name="key" placeholder="${cl.has_key ? 'Saved. Paste to replace.' : 'sk-ant-…'}" autocomplete="off"></label><label class="field">Stop at this much a day (USD)<input type="number" name="daily_limit" value="${cl.limit || ''}" placeholder="No limit" step="0.5" min="0"></label></div>
       <label class="row top-al s g3"><input type="radio" name="engine" value="demo" ${cl.engine === 'demo' ? 'checked' : ''}> <span><b>Sample answers</b><br><span class="m">No Claude. For looking around; the writing is crude.</span></span></label>
@@ -1037,6 +1037,7 @@ export default {
     async savecal({ f }) { await put('owncal', { url: f.url }); toast('Connected. Your entries are on the month under Interviews.'); },
     forgetcal: () => del('owncal').then(() => toast('Disconnected')),
     savegoogle: ({ f }) => put('google', { client_id: (f.client_id || '').trim(), client_secret: (f.client_secret || '').trim() }).then(() => toast('Saved. Now press Sign in with Google.')),
+    ...claudeActs,
     async signingoogle() {
       const r = await post('google/signin');
       // Google's page opens in the browser; it sends the browser back to Job Hunt by itself.
@@ -1091,12 +1092,9 @@ export default {
     showfiles: ({ d }) => post('files/show', { folder: d.folder }).then(() => false),
     saveclip: ({ value }) => put('desk', { clip: value }).then(() => toast(value ? 'On. Copy a link to a posting and Job Hunt offers to add it.' : 'Off. Copied links are left alone.')),
     allowwake: () => post('desk/allow-wake').then(() => toast('Wake timers are allowed while this computer is plugged in')),
-    installclaude: () => post('claude-code/install').then(() => toast('Installing Claude Code. A notice says when it is done, in about a minute.')),
     // The browser finds the page that lets it ask; the question then comes up here.
     tobrowser: () => { const at = location.origin + '/'; window.jhOpen ? window.jhOpen(at) : window.open(at, '_blank', 'noopener'); return false; },
     shutout: () => post('door/renew').then(() => { toast('Every other browser has to ask again'); return false; }),
-    signinclaude: () => post('claude-code/signin').then(() => { toast('A sign-in window opened and your browser follows. Sign in there, then come back and press Check sign-in.'); return false; }),
-    checkclaude: () => post('claude-code/status').then(r => { toast(r.message); return false; }),
     bookmarkhelp: () => { toast('Drag this button to your bookmarks bar, then press it there on a posting.'); return false; },
     claudeapp: ({ d }) => put('claudeapp', { on: !!d.on }).then(() => toast((d.on ? 'Added.' : 'Taken out.') + ' Close the Claude app fully and open it again.')),
     pair: () => post('ext/pair').then(() => toast('The side panel is connected')),
