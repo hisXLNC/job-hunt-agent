@@ -1,0 +1,124 @@
+/* Job Hunt on the phone. The look is the computer's: every colour, text size, corner and shadow here is a
+   name from tokens.css, and the typeface is the one that travels with the program. Light or dark follows
+   the phone. Reading text and anything typed in is 16px, so the phone never zooms a field; anything
+   pressed is at least a thumb high. */
+:root{--work:var(--h-touch);--bar:calc(var(--h-touch) + var(--sp-3));--tabs:calc(var(--h-touch) + var(--sp-4));
+  /* The page is one column. On a wide screen (a phone unfolded, a tablet) what runs along the top and the
+     bottom keeps to that column too, so the name stands over the cards and the tabs under them. */
+  --page:640px;--beside:max(0px, calc((100% - var(--page)) / 2))}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:var(--t-l);line-height:1.4;-webkit-font-smoothing:antialiased;
+  padding:calc(var(--bar) + env(safe-area-inset-top)) env(safe-area-inset-right) calc(var(--tabs) + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+button,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Along the top: where you are, the way back on a page about one thing, and loading again. */
+header{position:fixed;top:0;left:0;right:0;z-index:5;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) calc(var(--beside) + var(--sp-2)) 0 calc(var(--beside) + var(--sp-6));
+  display:flex;align-items:center;gap:var(--sp-1);background:var(--surface);border-bottom:1px solid var(--line2)}
+header h1{flex:1;min-width:0;font-size:var(--t-xl);font-weight:650;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.one{padding-left:calc(var(--beside) + var(--sp-2))}
+header.one h1{font-size:var(--t-l);font-weight:600;letter-spacing:-.01em}
+.back{flex:none;display:flex;align-items:center;height:var(--h-touch);padding:0 var(--sp-4) 0 var(--sp-1);border-radius:var(--r-l);color:var(--accent);font-weight:500;text-decoration:none}
+.back:active,header button:active{background:var(--s2)}
+header button{flex:none;margin-left:auto;width:var(--h-touch);height:var(--h-touch);display:grid;place-items:center;border:0;border-radius:var(--r-l);background:none;color:var(--ink2)}
+header button.busy svg{animation:turn .7s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){header button.busy svg{animation:none}}
+
+/* Along the bottom: the six places. */
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line2);padding:0 calc(var(--beside) + var(--sp-1)) env(safe-area-inset-bottom)}
+nav a{flex:1 1 auto;min-width:0;white-space:nowrap;height:var(--tabs);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-0);position:relative;
+  color:var(--muted);text-decoration:none;font-size:var(--t-xs);font-weight:500}
+nav a.on{color:var(--accent);font-weight:600}
+nav a b{position:absolute;top:var(--sp-2);left:calc(50% + var(--sp-1));min-width:var(--sp-6);height:var(--sp-6);padding:0 var(--sp-1);border-radius:var(--r-pill);
+  background:var(--hot-solid);color:var(--on-solid);font-size:var(--t-2xs);font-weight:600;line-height:var(--sp-6);text-align:center}
+
+main{max-width:var(--page);margin:0 auto;padding:var(--sp-5) var(--sp-5) var(--sp-7);display:flex;flex-direction:column;gap:var(--sp-5)}
+
+/* A block, and a block that is a list of things to open. */
+.card{display:block;background:var(--surface);border:1px solid var(--edge);border-radius:var(--r-l);box-shadow:var(--sh-1);padding:var(--sp-5);color:inherit;text-decoration:none}
+.list{padding:0;overflow:hidden}
+.list>*{display:block;padding:var(--sp-5);color:inherit;text-decoration:none}
+.list>*+*{border-top:1px solid var(--line2)}
+.list>a:active{background:var(--row-hover)}
+.col{display:flex;flex-direction:column;gap:var(--sp-4)}
+.steps{display:flex;flex-direction:column;gap:var(--sp-3);padding-left:var(--sp-6)}
+.steps a{color:var(--accent)}
+.steps b,.card p b{font-weight:600;color:var(--ink)}
+.row{display:flex;align-items:center;gap:var(--sp-4)}.row.top{align-items:flex-start}.grow{flex:1;min-width:0}
+.line{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-1) var(--sp-3);margin-top:var(--sp-2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-3)}
+
+/* Words: a thing's name, the line under it, small print; the line over a group. */
+h2{font-size:var(--t-xl);font-weight:650;letter-spacing:-.02em;line-height:1.25}
+.t{font-weight:600;line-height:1.3}
+.s{font-size:var(--t-m);color:var(--ink2)}
+.m{font-size:var(--t-s);color:var(--muted)}
+.t+.s,h2+.s,.s+.s,.s+.m{margin-top:var(--sp-0)}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.two-lines{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sec{font-size:var(--t-m);font-weight:600;color:var(--ink2);margin:var(--sp-3) var(--sp-0) calc(-1*var(--sp-3))}
+.gap{margin-top:var(--sp-3)}
+.mid{text-align:center}
+.tag{display:inline-flex;align-items:center;font-size:var(--t-xs);font-weight:500;line-height:1.5;border-radius:var(--r-s);padding:0 var(--sp-2);background:var(--line2);color:var(--ink2);white-space:nowrap}
+.tag.hot{background:var(--hot-soft);color:var(--hot)}.tag.good{background:var(--good-soft);color:var(--good)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.blue{background:var(--accent-soft);color:var(--accent)}
+
+/* How well a role fits: the number, in the colour the computer gives it. */
+.fit{flex:none;text-align:right;font-size:var(--t-xl);font-weight:650;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.fit small{display:block;font-size:var(--t-xs);font-weight:500;letter-spacing:0;color:var(--muted)}
+.fit.good{color:var(--fit-good)}.fit.ok{color:var(--fit-ok)}.fit.low{color:var(--fit-low)}
+
+/* Today's four numbers. */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3);padding:var(--sp-5) var(--sp-4);background:var(--wash),var(--surface);overflow-wrap:normal}
+.stats b{display:block;font-size:var(--t-xl);font-weight:650;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.stats b small{font-size:var(--t-s);font-weight:500;letter-spacing:0;color:var(--muted)}
+.stats b.hot{color:var(--hot)}.stats b.good{color:var(--good)}
+.stats span{display:block;margin-top:var(--sp-0);font-size:var(--t-xs);line-height:1.25;color:var(--muted)}
+@media(max-width:359px){.stats{grid-template-columns:1fr 1fr;gap:var(--sp-5) var(--sp-3)}}
+
+/* Things to press. */
+.btn{display:flex;align-items:center;justify-content:center;gap:var(--sp-2);width:100%;min-height:var(--h-touch);padding:var(--sp-2) var(--sp-5);border-radius:var(--r-l);
+  border:1px solid var(--edge);background:var(--raised);box-shadow:var(--sh-1);color:var(--ink);font-family:var(--font);font-size:var(--t-l);font-weight:600;line-height:1.2;text-align:center;text-decoration:none;cursor:pointer}
+.btn:active{background:var(--s2)}
+.btn.p{background:var(--btn-p);border-color:var(--btn-p-edge);box-shadow:var(--btn-p-sh);color:var(--on-solid)}
+.btn.p:active{background:var(--btn-p-h)}
+.btn.q{color:var(--crit)}
+.btn.plain{border-color:transparent;background:none;box-shadow:none;color:var(--accent)}
+.btn[disabled]{opacity:.55}
+.btn{overflow-wrap:break-word}.three .btn{padding-left:var(--sp-1);padding-right:var(--sp-1)}
+
+/* Things to type in. */
+textarea,input[type=text]{display:block;width:100%;min-height:var(--h-touch);border:1px solid var(--edge);border-radius:var(--r-l);background:var(--field);color:var(--ink);
+  font-family:var(--font);font-size:var(--t-l);font-weight:400;line-height:1.45;padding:var(--sp-4) var(--sp-5);-webkit-appearance:none;appearance:none}
+textarea{resize:vertical}
+/* What a list is filtered by stays in view under the name along the top. */
+.filters{position:sticky;top:calc(var(--bar) + env(safe-area-inset-top));z-index:3;display:flex;flex-direction:column;gap:var(--sp-3);padding:var(--sp-3) 0;background:var(--bg)}
+select{display:block;width:100%;min-width:0;min-height:var(--h-touch);border:1px solid var(--edge);border-radius:var(--r-l);background:var(--field);color:var(--ink);
+  font:inherit;font-size:var(--t-m);padding:0 var(--sp-4);text-overflow:ellipsis}
+select:focus{outline:0;border-color:var(--accent);box-shadow:var(--focus)}
+textarea:focus,input:focus{outline:0;border-color:var(--accent);box-shadow:var(--focus)}
+::placeholder{color:var(--muted);opacity:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* The letter as it prints. */
+.letter{white-space:pre-wrap;line-height:1.5}
+.letter b{font-weight:650}
+
+.empty{text-align:center;color:var(--muted);padding:var(--sp-7) var(--sp-6)}
+/* What Job Hunt is doing now and how far along, just above the tabs on every page. */
+#work{position:fixed;left:0;right:0;bottom:calc(var(--tabs) + env(safe-area-inset-bottom));z-index:4;height:var(--work);display:flex;flex-direction:column;justify-content:center;gap:var(--sp-2);
+  background:var(--surface);border-top:1px solid var(--line2);padding:0 calc(var(--beside) + var(--sp-5))}
+#work[hidden]{display:none}
+#work .row{gap:var(--sp-3);font-size:var(--t-s)}
+#work b{font-weight:600;white-space:nowrap}
+#work .step{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#work .n{color:var(--ink2);font-variant-numeric:tabular-nums}
+#work progress{display:block;width:100%;height:var(--sp-2);accent-color:var(--accent)}
+body.working main{padding-bottom:calc(var(--sp-7) + var(--work))}
+body.working #toast{bottom:calc(var(--tabs) + var(--sp-5) + var(--work) + env(safe-area-inset-bottom))}
+#toast{position:fixed;left:var(--sp-5);right:var(--sp-5);bottom:calc(var(--tabs) + var(--sp-5) + env(safe-area-inset-bottom));z-index:9;max-width:600px;margin:0 auto;
+  background:var(--ink);color:var(--on-ink);border-radius:var(--r-l);box-shadow:var(--sh-2);padding:var(--sp-4) var(--sp-5);font-size:var(--t-m);font-weight:500;text-align:center}

@@ -1,0 +1,175 @@
+import { html, Safe, api, post, put, del, when, clock, toast, copy, safeUrl, employer, rel, soon, with_ } from '../app.js';
+import { toField, outButtons, outActions } from '../outbox.js';
+
+const KINDS = { chat: 'Informal conversation', screen: 'Recruiter call', interview: 'Interview', offer: 'Offer call' };
+const pad = n => String(n).padStart(2, '0');
+const local = ts => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+function tileDay(ts, past) {
+  const d = new Date(ts * 1000);
+  return html`<div class="tile" style="${past ? 'background:var(--s2);color:var(--muted)' : ''}"><div class="xs" style="font-weight:700">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</div><div class="d">${d.getDate()}</div></div>`;
+}
+
+function row(t, past) {
+  const who = t.person || t.company ? html`${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}` : '';
+  return html`<div class="row wrap">${tileDay(t.at, past)}<div class="grow" style="min-width:220px"><a href="#/interviews/${t.id}"><b>${t.title}</b></a>${who ? html` <span class="m">· ${who}</span>` : ''}
+    <div class="s m">${when(t.at)} · ${t.minutes} min · ${KINDS[t.kind] || t.kind}${t.role ? html` · ${t.role}` : ''}</div></div>
+    ${past ? '' : html`<span class="chip ${t.prep && Object.keys(t.prep).length ? 'good' : ''}">${t.prep && Object.keys(t.prep).length ? 'Prep ready' : 'Preparing'}</span><a class="btn sm" href="/api/talks/${t.id}/invite.ics" title="${ICS_TIP}">Add to my calendar</a>`}<a class="btn sm ${past ? '' : 'p'}" href="#/interviews/${t.id}">${past ? 'Notes' : 'Open prep'}</a></div>`;
+}
+
+const ICS_TIP = 'Downloads a calendar file for this one. Open it and your calendar program adds it, with a reminder half an hour before.';
+let adding = false; // the Add a conversation form is open; kept so a redraw doesn't shut it
+// The button that opens the Add a conversation form. It lives on the Coming up card, which is always there.
+const addButton = open => html`<button class="btn sm" data-act="showadd" aria-expanded="${open ? 'true' : 'false'}" title="An interview, or a coffee with someone in your field. Job Hunt prepares you for it.">Add a conversation</button>`;
+
+// ---- the month ---------------------------------------------------------------------
+export const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const ym = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+export function monthOf(q) {
+  const m = /^(\d{4})-(\d{2})$/.exec(q.m || ''), now = new Date();
+  return m && +m[2] >= 1 && +m[2] <= 12 ? new Date(+m[1], +m[2] - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
+}
+// The weeks a month's page shows, Monday first: from the Monday on or before the 1st to the Sunday on or after the last day.
+export function gridOf(first) {
+  const start = new Date(first.getFullYear(), first.getMonth(), 1 - ((first.getDay() + 6) % 7));
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 7 - ((last.getDay() + 6) % 7));
+  return [start, end];
+}
+export const WHAT = { interview: 'Interview', chat: 'Conversation', follow: 'Follow-up due', closes: 'Posting closes' };
+export function monthCard(d, route) {
+  const first = monthOf(route.q), [start, end] = gridOf(first), today = ymd(new Date()), nowTs = Date.now() / 1000;
+  const by = {};
+  for (const it of d.items || []) (by[it.day] ||= []).push(it);
+  const days = [];
+  for (let x = new Date(start); x < end; x = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1)) days.push(x);
+  const go = n => with_(route, { m: ym(new Date(first.getFullYear(), first.getMonth() + n, 1)) });
+  const ev = (it, key) => it.kind === 'own' ? html`<span class="ev k-own ${(it.at ? it.at < nowTs - 3600 : key < today) ? 'past' : ''}" title="In your own calendar${it.at ? ' · ' + when(it.at) : ''}\n${it.title}\n${it.sub}">${it.at ? clock(it.at) + ' ' : ''}${it.title}</span>` : html`<a class="ev k-${it.kind} ${(it.at ? it.at < nowTs - 3600 : key < today) ? 'past' : ''}" href="${/^#\//.test(it.go || '') ? it.go : '#/interviews'}" title="${WHAT[it.kind] || ''}${it.at ? ' · ' + when(it.at) : ''}\n${it.title}${it.sub ? '\n' + it.sub : ''}">${it.at ? clock(it.at) + ' ' : ''}${it.title}</a>`;
+  return html`<div class="card p0"><div class="row wrap g4" style="padding:12px 16px"><h3 style="min-width:150px">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3>
+      <span class="row wrap g4">${Object.entries(WHAT).map(([k, v]) => html`<span class="key"><i class="k-${k}"></i>${v}</span>`)}${d.own ? html`<span class="key"><i class="k-own"></i>Your own calendar</span>` : html`<a class="xs" href="#/settings/connections?open=owncal">Show my Google Calendar here</a>`}</span><span class="grow"></span>
+      <a class="btn sm" href="${go(-1)}" aria-label="Previous month">Previous</a>${ym(first) === ym(new Date()) ? '' : html`<a class="btn sm" href="${with_(route, { m: '' })}">This month</a>`}<a class="btn sm" href="${go(1)}" aria-label="Next month">Next</a></div>
+      <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(w => html`<div class="wd">${w}</div>`)}
+        ${days.map(x => { const key = ymd(x), items = by[key] || []; return html`<div class="day ${x.getMonth() === first.getMonth() ? '' : 'out'} ${key === today ? 'today' : ''}"><span class="dn" ${key === today ? html`title="Today"` : ''}>${x.getDate()}</span>${items.slice(0, 5).map(it => ev(it, key))}${items.length > 5 ? html`<span class="xs m" title="${items.slice(5).map(it => it.title).join('\n')}">and ${items.length - 5} more</span>` : ''}</div>`; })}</div></div>`;
+}
+
+// Entries in the person's Google Calendar that name an employer they applied
+// to. Their words are outside text: shown, never acted on. Linking is the
+// person's button.
+function lookalikes(looks) {
+  if (!looks?.length) return '';
+  return html`<div class="card"><h3>In your Google Calendar</h3><p class="xs m mt1">These entries name an employer you applied to. Link one and it becomes an interview here: Job Hunt prepares you for it and follows it if it moves.</p>
+    <div class="col g5 mt4">${looks.map(x => html`<form class="row wrap" data-act="linkgoogle" data-id="${x.id}">${tileDay(x.start)}<div class="grow" style="min-width:200px"><b>${x.title || 'An entry with no title'}</b><div class="s m">${when(x.start)} · ${Math.round((x.end - x.start) / 60)} min · ${employer(x.company, x.company_id)}</div></div>
+      ${x.roles.length > 1 ? html`<select name="role_id" aria-label="Which role it is for">${x.roles.map(r => html`<option value="${r.id}">${r.title}</option>`)}</select>` : html`<input type="hidden" name="role_id" value="${x.roles[0]?.id || ''}">`}
+      <button class="btn sm p" title="Makes this an interview for ${x.roles.length > 1 ? 'the role you choose' : x.roles[0]?.title}, and moves the role to Interview.">Link to application</button><button type="button" class="btn sm ghost" data-act="dismissgoogle" data-id="${x.id}">Not an interview</button></form>`)}</div></div>`;
+}
+
+function addForm(q, soon, open) {
+  return html`<div class="card" id="addtalk" ${open ? '' : new Safe('hidden')}><h4>Add a conversation</h4><form data-act="add" class="col mt3 g3" style="max-width:760px">
+    <label class="field">What is it<select name="kind">${Object.entries(KINDS).map(([k, v]) => html`<option value="${k}" ${(q.role && k === 'interview') || (!q.role && q.person && k === 'chat') ? 'selected' : ''}>${v}</option>`)}</select></label>
+    <label class="field">Title<input type="text" name="title" placeholder="Coffee with Leila"></label>
+    <div class="grid2"><label class="field">When<input type="datetime-local" name="at" value="${local(soon / 1000)}" required></label><label class="field">Minutes<input type="number" name="minutes" value="30" min="10" max="480"></label></div>
+    <label class="field">Link or place<input type="url" name="link" placeholder="https://"></label>
+    <input type="hidden" name="role_id" value="${q.role || ''}"><input type="hidden" name="person_id" value="${q.person || ''}">
+    ${q.role || q.person ? html`<p class="xs m">This will be tied to the ${q.role ? 'role' : 'person'} you came from.</p>` : ''}
+    <div class="row g2"><button class="btn sm p">Add and prepare me</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>`;
+}
+
+function list(d, route) {
+  const q = route.q;
+  const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
+  // Coming from a role, a person or a reply, the form is already open and tied to it.
+  const open = adding || !!(q.role || q.person || q.mail);
+  return html`<div class="body"><div class="col g5">
+    ${addForm(q, soon, open)}
+    ${lookalikes(d.looks)}
+    <div class="card"><div class="row"><h3 class="grow">Coming up</h3>${addButton(open)}</div>${d.upcoming?.length ? html`<div class="col g5 mt4">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m mt3">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
+    ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col g5 mt4">${d.past.map(t => row(t, true))}</div></div>` : ''}
+  </div></div>`;
+}
+
+function one(d) {
+  const t = d.talk, p = t.prep && Object.keys(t.prep).length ? t.prep : null, link = safeUrl(t.link), past = t.at < Date.now() / 1000 - 3600;
+  return html`<div class="body cols wide"><div class="col g5">
+    <div class="card row g5">${tileDay(t.at, past)}<div class="grow"><div class="row wrap g3"><span class="chip blue">${KINDS[t.kind] || t.kind}</span><span class="s m">${when(t.at)} · ${past ? rel(t.at) : soon(t.at)} · ${t.minutes} min</span></div>
+      <h2 class="mt1" data-title>${t.title}</h2><div class="s m">${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}${t.role ? html` · ${t.role_id ? html`<a class="emp" href="#/roles/${t.role_id}">${t.role}</a>` : t.role}` : ''}</div></div>
+      <div class="col g2">${link ? html`<a class="btn p" href="${link}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}${d.in_google ? html`<span class="chip good" title="Job Hunt keeps this in your Google Calendar, with a prep block before it. Move or delete it there and it changes here too.">In Google Calendar</span>` : d.google && !past ? html`<a class="btn sm" href="${d.google}" target="_blank" rel="noopener noreferrer" title="Opens Google Calendar with this conversation filled in. Press Save there.">Add to Google Calendar</a>` : ''}<a class="btn sm" href="/api/talks/${t.id}/invite.ics" title="${ICS_TIP}">Calendar file</a></div></div>
+    ${d.clash && !past ? html`<div class="card row" style="border-color:var(--warn);background:var(--warn-soft)"><div class="grow"><h4>This lands on something in your calendar</h4><p class="s">${d.clash.title || 'An entry'} · ${d.clash.all_day ? 'all day' : html`${when(d.clash.start)} until ${clock(d.clash.end)}`}. Move one of them, or ask for another time.</p></div></div>` : ''}
+    ${past ? after(d) : ''}
+    ${d.preparing ? html`<div class="card row"><span class="spin"></span><div><h4>Writing your prep pack</h4><p class="s m">About a minute. The page updates by itself.</p></div></div>` : ''}
+    ${p ? html`<div class="card col g5">
+      <div><div class="eb">Your opening · 45 seconds</div><p class="mt2">${p.opening}</p></div>
+      ${p.likely?.length ? html`<div><div class="eb">What they will probably ask</div><div class="col mt3 g4">${p.likely.map((x, i) => html`<div class="row top-al"><div class="num xs" style="width:22px;height:22px">${i + 1}</div><div class="grow s"><b>${x.q}</b><div class="ink2">${x.a}</div></div></div>`)}</div></div>` : ''}
+      ${p.stories?.length ? html`<div><div class="eb">Stories to have ready</div><ul class="s ink2" style="margin:6px 0 0 18px">${p.stories.map(x => html`<li class="mb1">${x}</li>`)}</ul></div>` : ''}
+      ${p.ask_them?.length ? html`<div><div class="eb">Ask them</div><ul class="s ink2" style="margin:6px 0 0 18px">${p.ask_them.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}
+      ${p.company?.length ? html`<div><div class="eb">About ${t.company || 'them'}, read on the web</div><ul class="s ink2" style="margin:6px 0 0 18px">${p.company.map(x => html`<li class="mb1">${x.what}${safeUrl(x.url) ? html` <a href="${safeUrl(x.url)}" target="_blank" rel="noopener noreferrer" title="${x.url}">source ↗</a>` : ''}</li>`)}</ul></div>` : ''}
+      ${p.watch_outs?.length ? html`<div><div class="eb">Be careful with</div><ul class="s ink2" style="margin:6px 0 0 18px">${p.watch_outs.map(x => html`<li>${x}</li>`)}</ul></div>` : ''}
+    </div>` : d.preparing ? '' : html`<div class="card row"><div class="grow"><h4>No prep pack yet</h4><p class="s m">Likely questions with your answers, stories to have ready, and what to ask them.</p></div><button class="btn p" data-act="prep">Prepare me</button></div>`}
+  </div>
+  <div class="col g5">
+    <div class="card"><h4>Your notes</h4><p class="xs m mt1">What was said, what you promised, who else to talk to.</p>
+      <form data-act="notes" class="col mt3 g3"><textarea name="notes" rows="8" aria-label="Your notes">${t.notes}</textarea><button class="btn sm" style="align-self:flex-end">Save notes</button></form></div>
+    <div class="card"><h4>Change it</h4><form data-act="edit" class="col mt3 g3"><label class="field">Title<input type="text" name="title" value="${t.title}"></label>
+      <div class="grid2"><label class="field">When<input type="datetime-local" name="at" value="${local(t.at)}"></label><label class="field">Minutes<input type="number" name="minutes" value="${t.minutes}" min="10" max="480"></label></div>
+      <label class="field">Link<input type="url" name="link" value="${t.link}"></label>
+      <div class="row"><button class="btn sm">Save</button>${p ? html`<button type="button" class="btn sm" data-act="prep">Prepare again</button>` : ''}<span class="grow"></span><button type="button" class="btn sm danger" data-act="remove" data-confirm="Remove this conversation?">Remove</button></div></form></div>
+    ${t.person_id ? html`<a class="btn" href="#/people/${t.person_id}">Open ${t.person}</a>` : ''}${t.role_id ? html`<a class="btn" href="#/roles/${t.role_id}">Open the role</a>` : ''}
+  </div></div>`;
+}
+
+const WENT = { next: 'It went well: another round is coming.', offer: 'They are making an offer.', no: 'They said no.', fine: 'It happened; you are waiting to hear.' };
+// After a conversation: how it went, and a thank-you to send while it is fresh.
+function after(d) {
+  const t = d.talk, th = d.thanks || {}, mail = `mailto:?subject=${encodeURIComponent(th.subject || 'Thank you')}&body=${encodeURIComponent(th.body || '')}`;
+  return html`<div class="card col g4"><div class="row wrap"><h4 class="grow">How did it go?</h4>${d.went ? html`<span class="chip ${d.went === 'no' ? '' : 'good'}">${WENT[d.went]}</span>` : ''}</div>
+    ${d.went ? '' : html`<p class="s m">Say how it went and ${t.role_id ? 'the role moves with it' : 'it is kept with this conversation'}.</p>`}
+    <div class="row wrap"><button class="btn sm ${d.went === 'next' ? 'p' : ''}" data-act="went" data-how="next">Another round</button><button class="btn sm ${d.went === 'offer' ? 'p' : ''}" data-act="went" data-how="offer">They made an offer</button><button class="btn sm ${d.went === 'fine' ? 'p' : ''}" data-act="went" data-how="fine">Waiting to hear</button><button class="btn sm" data-act="went" data-how="no" ${t.role_id ? html`data-confirm="Mark this as a no? The role is closed as rejected; its documents and history stay."` : ''}>They said no</button>
+      ${d.went === 'next' ? html`<a class="btn sm" href="#/interviews?${t.role_id ? 'role=' + t.role_id : t.person_id ? 'person=' + t.person_id : ''}">Add the next conversation</a>` : ''}</div>
+    <div class="eb mt2">A thank-you</div>
+    ${d.thanking ? html`<div class="row"><span class="spin"></span><span class="s m">Writing it. About half a minute.</span></div>` : th.body ? html`<form data-act="savethanks" class="col g3">${toField(d.person?.email)}<label class="field">Subject<input type="text" name="subject" value="${th.subject}"></label><textarea name="body" rows="7" aria-label="The thank-you">${th.body}</textarea>
+      <div class="row wrap"><button type="button" class="btn sm p" data-act="copythanks">Copy</button><a class="btn sm" href="${mail}" title="Opens a new message in your mail program with this in it. You add who it goes to and send it.">Open in my mail</a>${outButtons('thanks', t.id)}<button class="btn sm">Save my wording</button><button type="button" class="btn sm" data-act="thanks">Write it again</button></div><p class="xs m">Job Hunt writes; you send. Best within a day.</p></form>` : html`<div class="row wrap"><p class="s m grow" style="min-width:220px">Three or four sentences, specific to what was said. Your notes on the right are used if you wrote any.</p><button class="btn sm p" data-act="thanks">Write a thank-you</button></div>`}
+  </div>`;
+}
+
+const ts = v => Math.floor(new Date(v).getTime() / 1000);
+
+export default {
+  back: route => route.parts[1] && ['#/interviews', 'Interviews'],
+  title: (d, route) => route.parts[1] ? d.talk.title : 'Interviews',
+  sub: (d, route) => route.parts[1] ? when(d.talk.at) : 'Conversations and interviews, with you prepared for each',
+  topics: ['talks', 'people', 'roles'],
+  load(route) {
+    if (route.parts[1]) return api('talks/' + route.parts[1]);
+    if (route.q.view === 'month') { location.replace('#/calendar' + (route.q.m ? '?m=' + route.q.m : '')); return new Promise(() => {}); }
+    return Promise.all([api('talks'), api('google/lookalikes').catch(() => null)]).then(([t, g]) => ({ ...t, looks: g?.lookalikes || [] }));
+  },
+  view: (d, route) => route.parts[1] ? one(d) : list(d, route),
+  actions: {
+    ...outActions,
+    copyfeed: ({ d }) => copy(d.text).then(() => false),
+    async linkgoogle({ f, d }) {
+      if (!+f.role_id) throw new Error('Choose the role it is for.');
+      const r = await post(`google/lookalikes/${encodeURIComponent(d.id)}/link`, { role_id: +f.role_id });
+      toast('Linked. Job Hunt is preparing you for it.');
+      location.hash = `#/interviews/${r.id}`;
+      return false;
+    },
+    dismissgoogle: ({ d }) => post(`google/lookalikes/${encodeURIComponent(d.id)}/dismiss`),
+    showadd() { const f = document.getElementById('addtalk'); adding = f ? f.hidden : !adding; if (f) { f.hidden = !adding; if (adding) f.querySelector('select').focus(); } document.querySelectorAll('[data-act=showadd][aria-expanded]').forEach(b => b.setAttribute('aria-expanded', adding)); return false; },
+    async add({ f }) {
+      const at = ts(f.at);
+      if (!at) throw new Error('Choose when it is.');
+      adding = false;
+      const r = await post('talks', { kind: f.kind, title: f.title.trim(), at, minutes: +f.minutes || 30, link: f.link, role_id: +f.role_id || 0, person_id: +f.person_id || 0 });
+      location.hash = `#/interviews/${r.id}`;
+      return false;
+    },
+    prep: ({ route }) => post(`talks/${route.parts[1]}/prep`),
+    went: ({ route, d }) => post(`talks/${route.parts[1]}/went`, { how: d.how }),
+    thanks: ({ route }) => post(`talks/${route.parts[1]}/thanks`),
+    savethanks: ({ route, f }) => put(`talks/${route.parts[1]}/thanks`, { subject: f.subject, body: f.body }).then(() => toast('Saved')),
+    copythanks: ({ el }) => copy(el.closest('form').querySelector('textarea').value).then(() => false),
+    notes: ({ route, f }) => put(`talks/${route.parts[1]}`, { notes: f.notes }).then(() => toast('Saved')),
+    edit: ({ route, f }) => put(`talks/${route.parts[1]}`, { title: f.title, at: ts(f.at), minutes: +f.minutes, link: f.link }).then(() => toast('Saved')),
+    async remove({ route }) { await del(`talks/${route.parts[1]}`); location.hash = '#/interviews'; return false; },
+  },
+};

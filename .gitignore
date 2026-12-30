@@ -1,0 +1,15 @@
+/dist/
+/tmp/
+*.exe
+*.test
+.DS_Store
+node_modules/
+# Never somebody's own data: the data file, saved copies, the record, keys
+*.db
+*.db-*
+debug.log*
+.env
+.env.*
+client_secret*.json
+*.pem
+*.key
