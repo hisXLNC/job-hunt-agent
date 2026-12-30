@@ -195,6 +195,11 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM JobHuntConnector.exe'
   Pop $0
   Sleep 300
+  ; The person's data stays unless they say so. A quiet removal never asks and never deletes it.
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Delete your Job Hunt data as well?$\r$\n$\r$\nYes removes your CVs, roles, messages and the saved copies for good. The CVs and letters in Documents stay.$\r$\n$\r$\nNo keeps everything, in case you install Job Hunt again." /SD IDNO IDNO keepdata
+  nsExec::Exec '"$INSTDIR\${PROGRAM}" -forget'
+  Pop $0
+  keepdata:
   Delete "$INSTDIR\JobHuntConnector.exe"
   Delete "$INSTDIR\JobHuntConnector.old"
   Delete "$INSTDIR\${PROGRAM}"
@@ -208,5 +213,5 @@ Section "Uninstall"
   DeleteRegValue HKCU "${RUNKEY}" "JobHunt3"
   DeleteRegKey HKCU "${UNKEY}"
   DeleteRegKey HKCU "Software\Classes\jobhunt3"
-  ; The person's roles, CVs and settings (in %APPDATA%\Job Hunt 3) are left alone.
+  ; The person's roles, CVs and settings are in %APPDATA%\Job Hunt 3 (see the question above).
 SectionEnd

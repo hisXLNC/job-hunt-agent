@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"jobhunt/internal/engine"
@@ -187,6 +188,33 @@ func (s *Server) moreRoutes(mux *http.ServeMux, h func(string, handler)) {
 			return nil, bad("Couldn't take that back: " + err.Error())
 		}
 		return backups(), nil
+	})
+	// Deletes everything, at the restart that follows. The word is typed by the person.
+	h("POST /api/forget", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Word   string `json:"word"`
+			Copies bool   `json:"copies"`
+			Files  bool   `json:"files"`
+		}
+		if err := read(r, &in); err != nil {
+			return nil, err
+		}
+		if strings.ToUpper(strings.TrimSpace(in.Word)) != "DELETE" {
+			return nil, bad("Type the word DELETE to go on.")
+		}
+		if e.Busy("update") {
+			return nil, bad("An update is being installed. Try again when Job Hunt is back.")
+		}
+		if s.Restart == nil {
+			return nil, bad("Job Hunt can't start itself again here, so it can't delete its data either. Stop it and delete the folder " + e.Dir + ".")
+		}
+		if err := e.ForgetNext(r.Context(), in.Copies, in.Files); err != nil {
+			return nil, bad("Nothing was deleted: " + err.Error())
+		}
+		if err := s.Restart(); err != nil {
+			return nil, bad("Job Hunt couldn't start itself again: " + err.Error() + ". Stop it: your data is deleted when it next starts.")
+		}
+		return nil, nil
 	})
 	// Stops this program and starts it again, which is when a waiting copy is put back.
 	h("POST /api/restart", func(w http.ResponseWriter, r *http.Request) (any, error) {

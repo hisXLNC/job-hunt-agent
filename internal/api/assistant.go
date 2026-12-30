@@ -313,7 +313,7 @@ var notForAssistant = map[string]string{
 	"POST /api/quit": "stopping the program", "POST /api/setup/finish": "first-run setup", "POST /api/pick-folder": "a dialog only the person can answer",
 	"POST /api/backups/cloud": "moving the data to another folder", "POST /api/backups/handover": "handing the data to another computer",
 	"POST /api/backups/continue": "handing the data to another computer", "POST /api/backups/stay": "handing the data to another computer",
-	"DELETE /api/backups/restore": "undoing a restore, offered on its own screen", "PUT /api/backups/password": "a password",
+	"DELETE /api/backups/restore": "undoing a restore, offered on its own screen", "PUT /api/backups/password": "a password", "POST /api/forget": "deleting everything",
 	// Files and streams: linked for the person instead of read by Claude.
 	"GET /api/events": "the pages' live stream", "GET /api/roles.csv": "a file", "GET /api/recruiters.csv": "a file", "GET /api/debug/report": "a file",
 	"GET /api/cvs/{id}/file": "a file; linked in replies", "GET /api/roles/{id}/cv.docx": "a file; linked in replies", "GET /api/roles/{id}/cv.pdf": "a file; linked in replies",

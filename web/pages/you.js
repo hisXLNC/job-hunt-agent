@@ -76,6 +76,7 @@ const SETTINGS = [
   ['connections', 'bookmark', '', 'Bookmark button and copied job links', 'bookmarklet bookmark clipboard copy link firefox safari without extension'],
   ['computer', 'files', 'dir', 'Folder for your CVs and letters as files', 'files folder documents word pdf tailored show files cv letter'],
   ['computer', 'version', '', 'Version and updates', 'version update upgrade new install automatic auto-update check'],
+  ['computer', 'forget', '', 'Delete all my data', 'delete erase remove wipe clear everything data privacy reset start over uninstall'],
   ['computer', 'data', '', 'Your data folder', 'data folder files where stored directory'],
   ['computer', 'stop', '', 'Stop Job Hunt', 'stop quit exit close shut down'],
   ['debug', 'debug', '', 'Debugging record', 'debug log report problem error bug support'],
@@ -484,7 +485,7 @@ function openOf(route) {
   const hit = route.q.hl && SETTINGS.find(x => x.id === route.q.hl);
   if (!hit) return '';
   if (hit.set === 'profile') return GROUP_OF[hit.field] || '';
-  return { talkset: 'owncal', bookmark: 'panel', cloud: 'copies', copypass: 'copies' }[hit.set] || hit.set;
+  return { talkset: 'owncal', bookmark: 'panel', cloud: 'copies', copypass: 'copies', forget: 'data' }[hit.set] || hit.set;
 }
 // The You page: one page, no menu.
 function youPage(d, route) {
@@ -724,6 +725,23 @@ function looks() {
       <div class="seg" role="group" aria-label="${name}">${opts.map(([k, v, tip]) => { const on = (app.state.look?.[key] || opts[0][0]) === k; return html`<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-act="look" data-key="${key}" data-to="${k}" title="${tip}">${v}</button>`; })}</div></div>`)}</div>`;
 }
 
+// Job Hunt has gone and is on its way back: wait for that, then open a page.
+function comeBack(head, to) {
+  document.body.innerHTML = html`<div class="setup"><div class="card empty"><span class="spin" style="display:inline-block"></span><h3 class="mt4">${head}</h3><p>A few seconds. This page comes back by itself.</p></div></div>`.s;
+  const began = Date.now();
+  let gone = false;
+  const look = async () => {
+    let up = false;
+    // Refused is an answer too: with new data there is a new key, and the page then says how to come in.
+    try { const r = await fetch('/api/state', { cache: 'no-store' }); up = r.ok || r.status === 403; } catch { up = false; }
+    if (!up) gone = true;
+    if (up && (gone || Date.now() - began > 6000)) { location.hash = to; location.reload(); return; }
+    if (Date.now() - began > 60000) { document.body.innerHTML = '<div class="setup"><div class="card empty"><h3>Job Hunt did not come back</h3><p>Start it again from the Start menu. What it was asked to do is done then.</p></div></div>'; return; }
+    setTimeout(look, 700);
+  };
+  setTimeout(look, 900);
+  return false;
+}
 let asking = ''; // the copy whose password is being typed
 let handed = null; // the hand-over just made, said until the page is left
 const bytes = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -791,7 +809,13 @@ function computerRows(d, route) {
       ${mine ? html`<details open><summary class="s">What changed in ${d.version}, the one you have</summary><div class="news mt2"><ul>${notes(mine)}</ul></div></details>` : ''}
       ${d.history?.length > 1 ? html`<a class="s" href="${with_(route, { open: 'history', hl: '' })}">What changed in earlier versions</a>` : ''}</div>`;
   const data = html`<div class="col g4" data-set="data"><p class="s m">Everything Job Hunt knows is kept in one folder on this computer. Claude, job sites and the services you connect are sent only what their part needs: <a href="https://github.com/hisXLNC/job-hunt-agent/blob/redesign/PRIVACY.md" target="_blank" rel="noopener noreferrer">what is sent where</a>.</p><code class="s" style="background:var(--s2);padding:6px 9px;border-radius:var(--r-s);word-break:break-all">${d.dir}</code>
-      <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div></div>`;
+      <div class="row"><button class="btn sm" data-act="openfolder" data-what="data">Open the folder</button></div>
+      <details data-set="forget"><summary class="s">Delete all my data</summary><form data-act="forget" data-busy="Deleting…" class="col g3 mt3">
+        <p class="s">This removes everything Job Hunt knows from this computer for good: your CVs, the roles, the messages, what you connected and the copies in the data folder. Nothing can be put back. Job Hunt then starts again as new.</p>
+        <label class="row s w5"><input type="checkbox" name="copies" ${b?.custom ? 'checked' : 'disabled checked'}> <span>${b?.custom ? html`The saved copies in ${b.dir} too, from every computer that keeps them there` : 'The saved copies too'}</span></label>
+        <label class="row s w5"><input type="checkbox" name="files"> <span>The CVs and letters in ${fl?.dir || fl?.default || 'Documents'} too. Files of your own beside them stay.</span></label>
+        <p class="xs m">What was already sent stays where it went: with the employers, with Claude and in a cloud drive's older versions. To remove the program as well, uninstall Job Hunt in Windows' settings.</p>
+        <div class="row wrap g3 passrow left"><input type="text" name="word" placeholder="Type DELETE" aria-label="Type DELETE to go on" autocomplete="off" required><button class="btn sm danger">Delete everything</button></div></form></details></div>`;
   const stop = html`<div class="col g4" data-set="stop"><p class="s m">Job Hunt keeps searching while its window is closed. Stopping it stops the searching too, until you start it again from the Start menu.</p>
       <div class="row"><button class="btn sm danger" data-act="quit" data-confirm="Stop Job Hunt? Searching stops until you start it again.">Stop Job Hunt</button></div></div>`;
   const history = d.history?.length ? html`<div class="col g2">${d.history.slice(0, 3).map(h => html`<details ${h.version === d.version ? 'open' : ''}><summary class="s">${h.version}${h.version === d.version ? ' · this one' : ''}</summary><div class="news mt2"><ul>${notes(h)}</ul></div></details>`)}
@@ -890,23 +914,12 @@ export default {
     copypassoff: () => put('backups/password', { password: '' }).then(() => toast('The copies have no password any more')),
     restore: ({ d, f }) => post('backups/restore', { name: f?.name || d.name, password: f?.password || '' }).then(b => (asking = '', b)).then(b => toast(b.can_restart ? 'Ready. It is put back when Job Hunt restarts: press Restart Job Hunt now.' : 'Ready. Stop Job Hunt and start it again to put it back.')),
     cancelrestore: () => del('backups/restore').then(() => toast('Nothing will be put back. Your data stays as it is.')),
-    async restart() {
-      await post('restart');
-      document.body.innerHTML = '<div class="setup"><div class="card empty"><span class="spin" style="display:inline-block"></span><h3 class="mt4">Job Hunt is restarting</h3><p>A few seconds. This page comes back by itself.</p></div></div>';
-      // Wait for it to go, then for it to answer again.
-      const began = Date.now();
-      let gone = false;
-      const look = async () => {
-        let up = false;
-        try { up = (await fetch('/api/state', { cache: 'no-store' })).ok; } catch { up = false; }
-        if (!up) gone = true;
-        if (up && (gone || Date.now() - began > 6000)) { location.hash = '#/settings/computer'; location.reload(); return; }
-        if (Date.now() - began > 60000) { document.body.innerHTML = '<div class="setup"><div class="card empty"><h3>Job Hunt did not come back</h3><p>Start it again from the Start menu. A copy that was waiting is put back then.</p></div></div>'; return; }
-        setTimeout(look, 700);
-      };
-      setTimeout(look, 900);
-      return false;
+    async forget({ f, el }) {
+      const copies = (el.closest('form') || el).querySelector('[name=copies]');
+      await post('forget', { word: f.word, copies: copies.checked, files: !!f.files });
+      return comeBack('Deleting your data', '#/setup');
     },
+    async restart() { await post('restart'); return comeBack('Job Hunt is restarting', '#/settings/computer'); },
     async checkupdate() { const r = await post('update/check'); toast(r.update ? `Version ${r.update.version} is ready` : 'This is the newest version'); },
     autoupdate: ({ d }) => { const on = d.to === '1'; return put('update', { auto: on }).then(() => toast(on ? 'New versions install by themselves' : 'Job Hunt will only tell you about new versions')); },
     // One choice on This computer, saved the moment it is changed.

@@ -93,6 +93,7 @@ func main() {
 	noWindow := flag.Bool("no-window", false, "don't open a window")
 	demo := flag.Bool("demo", false, "fill an empty data folder with sample data and use the stand-in instead of Claude")
 	quit := flag.Bool("quit", false, "stop the Job Hunt that is running, then leave")
+	forget := flag.Bool("forget", false, "delete everything Job Hunt keeps on this computer, then leave (the uninstaller, when the person asked for it)")
 	version := flag.Bool("version", false, "print the version and leave")
 	restarted := flag.Bool("restarted", false, "started by Job Hunt itself, to take over from the copy that is stopping")
 	flag.Parse()
@@ -107,6 +108,14 @@ func main() {
 	}
 	if *quit {
 		askToStop(*port)
+		return
+	}
+	if *forget {
+		askToStop(*port)
+		if d := door.Dir(); d != "" && exists(d) {
+			engine.Forget(d)
+			os.Remove(d) // only when it is empty
+		}
 		return
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
@@ -157,6 +166,9 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
+	wasOpen := windowWasOpen(dir)
+	// The person asked for everything to be deleted: it goes now, before anything has it open.
+	forgotten := engine.ApplyForget(dir)
 	// Everything the program does is written to debug.log in the data folder.
 	if err := trace.Open(dir); err == nil {
 		log.SetFlags(0)
@@ -185,6 +197,7 @@ func main() {
 		go e.WarmLogos()
 	}
 	e.Restored(restored)
+	e.Forgotten(forgotten)
 	if !*demo {
 		go e.CleanOldCopies()
 	}
@@ -239,7 +252,7 @@ func main() {
 	}
 	go e.Run()
 	log.Printf("Job Hunt %s listening on %s, data in %s", api.Version, url, dir)
-	if reopen := windowWasOpen(dir); (!*noWindow && !*restarted) || reopen {
+	if (!*noWindow && !*restarted) || wasOpen {
 		showWindow(page)
 	}
 	<-ctx.Done()

@@ -339,6 +339,13 @@ jobs:
           if (-not (Test-Path "$env:JOBHUNT_HOME\jobhunt.db")) { throw "removing Job Hunt deleted the data" }
           Write-Host "Removed cleanly; data left alone"
 
+          # 6. When the person says so, the data goes too: what the uninstaller runs after a yes.
+          $exe2 = (Resolve-Path dist\JobHunt3.exe).Path
+          Start-Process $exe2 -ArgumentList "-forget" -Wait
+          if (Test-Path "$env:JOBHUNT_HOME\jobhunt.db") { throw "the data was not deleted when asked for" }
+          if (Test-Path $env:JOBHUNT_HOME) { throw "deleting the data left this: $((Get-ChildItem $env:JOBHUNT_HOME -Force).Name -join ', ')" }
+          Write-Host "Data deleted when asked for"
+
       - name: Scan with Windows Defender
         if: steps.v.outputs.publish == 'true'
         shell: pwsh
