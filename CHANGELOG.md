@@ -2,6 +2,15 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 26.12.68
+
+- **Your Apify limit now lasts the month.** Job Hunt spreads the amount you allow over Apify's month. When spending runs
+  ahead, a search asks for fewer titles, and the rest are searched first next time. Before, only the quick checks slowed
+  down, so the full searches could use everything up in the first days.
+- **A search no longer runs past the limit.** Each one is given only what is left of the month's amount. Before, a search
+  that began just under the limit could end above it.
+- **When a source waits for this**, the search says so, with the date Apify's next month starts.
+
 ## 26.12.67
 
 Seven improvements for safety and for people other than its first user.
