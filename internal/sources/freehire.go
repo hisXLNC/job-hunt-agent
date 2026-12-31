@@ -94,7 +94,13 @@ func dropParam(raw, name string) string {
 
 // payText writes a salary range the way a person would.
 func payText(lo, hi *float64, currency, period string) string {
-	money := func(x float64) string { return thousands(int64(x + 0.5)) }
+	period = strings.ToLower(strings.TrimSpace(period))
+	money := func(x float64) string {
+		if cents := int64(x*100+0.5) % 100; cents != 0 && x < 1000 {
+			return fmt.Sprintf("%.2f", x) // "22.50 an hour" is not 23
+		}
+		return thousands(int64(x + 0.5))
+	}
 	amount := ""
 	switch {
 	case lo != nil && hi != nil && *lo > 0 && *hi > *lo:
@@ -110,12 +116,16 @@ func payText(lo, hi *float64, currency, period string) string {
 		return ""
 	}
 	out := strings.TrimSpace(strings.ToUpper(strings.TrimSpace(currency)) + " " + amount)
-	switch p := strings.ToLower(strings.TrimSpace(period)); p {
+	switch p := period; p {
 	case "":
 	case "year", "yearly", "annual", "annually":
 		out += " a year"
 	case "hour", "hourly":
 		out += " an hour"
+	case "daily":
+		out += " a day"
+	case "biweekly", "bi-weekly", "bi_weekly":
+		out += " every two weeks"
 	default:
 		out += " a " + strings.TrimSuffix(p, "ly")
 	}

@@ -585,7 +585,7 @@ func (s *Server) Handler() http.Handler {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]int{"redoing": n}, nil
+		return map[string]int64{"redoing": int64(n), "id": e.CVInUse(idOf(r))}, nil
 	})
 	h("GET /api/cvs/{id}", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		m, err := e.CVModel(idOf(r))
@@ -2062,8 +2062,19 @@ func (s *Server) Handler() http.Handler {
 		return nil, e.SetMail(ctx, in)
 	})
 	h("POST /api/ext/pair", func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in struct {
+			Code string `json:"code"`
+		}
+		if err := read(r, &in); err != nil {
+			return nil, err
+		}
 		s.mu.Lock()
 		x := s.pending
+		if x.KeyHash != "" && in.Code != x.Code() {
+			// Another one asked after this page was drawn: its code was never looked at.
+			s.mu.Unlock()
+			return nil, bad("Another side panel asked meanwhile. Compare the code shown now with the one in your browser.")
+		}
 		s.pending = ExtSet{}
 		s.mu.Unlock()
 		if x.KeyHash == "" {

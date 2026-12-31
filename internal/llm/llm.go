@@ -112,7 +112,13 @@ type LimitError struct {
 func (e *LimitError) Error() string { return e.Msg }
 
 // AuthError means the key or sign-in was not accepted.
-type AuthError struct{ Msg string }
+//
+// SignedOut: the sign-in or the key itself is at fault, so every other request
+// would be refused too, until the person signs in again.
+type AuthError struct {
+	Msg       string
+	SignedOut bool
+}
 
 func (e *AuthError) Error() string { return e.Msg }
 
@@ -259,11 +265,27 @@ type Metered struct {
 	// and effort the person chose for that kind of task.
 	Shape func(*Request)
 
+	// Own says whether a request is the program's own work, which nobody asked
+	// for. Once the sign-in has run out, only those are held back: what the
+	// person presses is always tried, since they may just have signed in.
+	Own func(context.Context) bool
+	// SignedOut is told that the sign-in has run out; Back, that Claude
+	// answers again after that.
+	SignedOut func(msg string)
+	Back      func()
+
 	mu      sync.Mutex
 	sem     chan struct{}
 	resting time.Time
 	restMsg string
+	out     *AuthError // the sign-in has run out; nil when it hasn't
+	outs    int        // how often in a row that was found, a wait apart
+	outAt   time.Time
 }
+
+// outWaits is how long the program's own requests wait after the sign-in was
+// refused, and after each time that happens again.
+var outWaits = []time.Duration{5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour}
 
 func (m *Metered) Name() string {
 	e, err := m.Pick()
@@ -283,11 +305,79 @@ func (m *Metered) Resting() (bool, string, time.Time) {
 	return false, "", time.Time{}
 }
 
+// SignInNeeded reports whether the sign-in was refused and nothing has worked
+// since, and what was said.
+func (m *Metered) SignInNeeded() (bool, string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.out == nil {
+		return false, ""
+	}
+	return true, m.out.Msg
+}
+
 // Wake clears a pause, for when the person changes how Claude is connected.
 func (m *Metered) Wake() {
 	m.mu.Lock()
-	m.resting = time.Time{}
+	m.resting, m.outs = time.Time{}, 0
 	m.mu.Unlock()
+}
+
+// WakeSoon ends a pause for a missing sign-in shortly, for when the person is
+// signing in.
+func (m *Metered) WakeSoon(in time.Duration) {
+	m.mu.Lock()
+	if m.out != nil {
+		m.resting, m.outs = time.Now().Add(in), 0
+	}
+	m.mu.Unlock()
+}
+
+// held is the reason not to send a request now; nil to send it.
+func (m *Metered) held(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !time.Now().Before(m.resting) {
+		return nil
+	}
+	if m.out != nil {
+		if m.Own == nil || !m.Own(ctx) {
+			return nil
+		}
+		return m.out
+	}
+	return &LimitError{Msg: m.restMsg, Until: m.resting}
+}
+
+// signedOut starts or lengthens the pause after the sign-in was refused.
+func (m *Metered) signedOut(auth *AuthError, asked time.Time) {
+	m.mu.Lock()
+	if m.out == nil {
+		m.outs = 0
+	}
+	if m.out == nil || asked.After(m.outAt) { // several at once are one refusal
+		now := time.Now()
+		m.resting, m.restMsg, m.outAt = now.Add(outWaits[min(m.outs, len(outWaits)-1)]), auth.Msg, now
+		m.outs++
+	}
+	m.out = auth
+	m.mu.Unlock()
+	if m.SignedOut != nil {
+		m.SignedOut(auth.Msg)
+	}
+}
+
+// answered ends the pause for a missing sign-in: Claude answered.
+func (m *Metered) answered() {
+	m.mu.Lock()
+	was := m.out != nil
+	if was {
+		m.out, m.outs, m.resting = nil, 0, time.Time{}
+	}
+	m.mu.Unlock()
+	if was && m.Back != nil {
+		m.Back()
+	}
 }
 
 func (m *Metered) Do(ctx context.Context, req Request) (Response, error) {
@@ -307,8 +397,8 @@ func (m *Metered) Do(ctx context.Context, req Request) (Response, error) {
 			}
 		}
 	}
-	if rest, msg, until := m.Resting(); rest {
-		return Response{}, &LimitError{Msg: msg, Until: until}
+	if err := m.held(ctx); err != nil {
+		return Response{}, err
 	}
 	if m.Budget != nil {
 		if left := m.Budget(); left == 0 {
@@ -345,8 +435,8 @@ func (m *Metered) Do(ctx context.Context, req Request) (Response, error) {
 	}
 	// While this one waited its turn, another may have been told the plan is
 	// used up: asking again would only be told the same.
-	if rest, msg, until := m.Resting(); rest {
-		return Response{}, &LimitError{Msg: msg, Until: until}
+	if err := m.held(ctx); err != nil {
+		return Response{}, err
 	}
 
 	start := time.Now()
@@ -368,9 +458,15 @@ func (m *Metered) Do(ctx context.Context, req Request) (Response, error) {
 				until = time.Now().Add(15 * time.Minute)
 			}
 			m.mu.Lock()
-			m.resting, m.restMsg = until, lim.Msg
+			m.resting, m.restMsg, m.out = until, lim.Msg, nil
 			m.mu.Unlock()
 		}
+		var auth *AuthError
+		if errors.As(err, &auth) && auth.SignedOut {
+			m.signedOut(auth, start)
+		}
+	} else {
+		m.answered()
 	}
 	if m.Record != nil && !errors.Is(err, context.Canceled) {
 		m.Record(req.Task, e.Name(), resp.Model, resp.TokensIn, resp.TokensOut, resp.TokensCached, resp.Cost, time.Since(start).Milliseconds(), errText)

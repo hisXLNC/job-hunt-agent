@@ -411,9 +411,9 @@ func (e *Engine) PrepTalk(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	// Only the pack: the time or the notes may have been changed meanwhile.
 	b, _ := json.Marshal(prep)
-	t.Prep = b
-	if err := e.S.SaveTalk(t); err != nil {
+	if err := e.S.SaveTalkPrep(id, b); err != nil {
 		return err
 	}
 	e.S.Changed("talks", "today")

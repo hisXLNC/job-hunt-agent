@@ -94,7 +94,7 @@ func (c *Client) ReadSite(ctx context.Context, s Site, title, place string) ([]P
 		return nil, err
 	}
 	out := parsePage(body, final, s, link, place)
-	if len(out) == 0 && !rendered && c.Render != nil {
+	if len(out) == 0 && !rendered && c.mayRender(u) {
 		// Nothing in the page as sent: the list is probably built by scripts.
 		if shown, rerr := c.Render(ctx, u.String()); rerr == nil {
 			out = parsePage(shown, final, s, link, place)
@@ -103,10 +103,17 @@ func (c *Client) ReadSite(ctx context.Context, s Site, title, place string) ([]P
 	return out, nil
 }
 
+// mayRender says whether a page may be opened in the hidden browser. LinkedIn
+// never is: its requests are counted and spaced out in one place (do), and a
+// browser would go round that.
+func (c *Client) mayRender(u *url.URL) bool {
+	return c.Render != nil && u != nil && !isLinkedIn(u.Hostname())
+}
+
 // open fetches a page, turning to the browser when the page asks for one.
 func (c *Client) open(ctx context.Context, addr string, browserFirst bool) (body string, final *url.URL, rendered bool, err error) {
 	final, _ = url.Parse(addr)
-	if browserFirst && c.Render != nil {
+	if browserFirst && c.mayRender(final) {
 		if body, err = c.Render(ctx, addr); err == nil && !challenged(body) {
 			return body, final, true, nil
 		}
@@ -127,10 +134,10 @@ func (c *Client) open(ctx context.Context, addr string, browserFirst bool) (body
 	if !blocked {
 		return "", nil, false, err
 	}
-	if c.Render == nil {
-		if he != nil && he.Status == 429 {
-			return "", nil, false, err // asked to slow down: a browser would not change that
-		}
+	if he != nil && (he.Status == 429 || final != nil && isLinkedIn(final.Hostname())) {
+		return "", nil, false, err // asked to slow down: a browser is the same visitor again
+	}
+	if !c.mayRender(final) {
 		return "", nil, false, ErrNeedsBrowser
 	}
 	if body, err = c.Render(ctx, addr); err != nil {

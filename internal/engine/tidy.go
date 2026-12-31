@@ -183,6 +183,9 @@ func (e *Engine) lookUpRatings(now time.Time) {
 		if err := e.lookUpReviews(ctx, id); err != nil {
 			trace.Log("search", "rating for %s not found: %v", c.Name, err)
 			if stopsWork(err) {
+				// Claude was never asked: this employer's turn is still to come.
+				e.S.Drop(fmt.Sprintf("ratingtried:%d", id))
+				e.S.Set(day, max(e.S.GetInt(day)-1, 0))
 				return err
 			}
 		}

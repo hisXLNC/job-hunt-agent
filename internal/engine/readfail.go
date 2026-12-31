@@ -48,11 +48,47 @@ type readFail struct {
 	N     int   `json:"n"`
 	Until int64 `json:"until"`
 	At    int64 `json:"at"` // when it last counted
+	// How often its posting gave no text to read, and since when.
+	NoText  int   `json:"no_text,omitempty"`
+	NoTextS int64 `json:"no_text_since,omitempty"`
 }
 
 type readRest struct {
 	N     int   `json:"n"`
 	Until int64 `json:"until"`
+}
+
+// noTextWaits is how long a role is left alone each time its posting's text
+// could not be fetched.
+var noTextWaits = []time.Duration{10 * time.Minute, 2 * time.Hour, 8 * time.Hour, 12 * time.Hour}
+
+// noTextMost is how long a role waits for its text when nobody answers at
+// all: the computer may be offline, which says nothing about the posting.
+const noTextMost = 3 * 24 * time.Hour
+
+// noText notes that a role's posting gave no text, and says whether to give
+// up on it. heard is whether its site answered.
+func (e *Engine) noText(id int64, heard bool) (giveUp bool) {
+	e.failMu.Lock()
+	defer e.failMu.Unlock()
+	m, now := e.readFails(), e.Now()
+	f := m[id]
+	if f.NoTextS == 0 {
+		f.NoTextS = now.Unix()
+	}
+	f.NoText++
+	if f.NoText >= 3 && (heard || now.Unix()-f.NoTextS >= int64(noTextMost/time.Second)) {
+		delete(m, id)
+		e.S.Set(readFailKey, m)
+		return true
+	}
+	if f.At == 0 {
+		f.At = now.Unix()
+	}
+	f.Until = now.Add(noTextWaits[min(f.NoText, len(noTextWaits))-1]).Unix()
+	m[id] = f
+	e.S.Set(readFailKey, m)
+	return false
 }
 
 func (e *Engine) readFails() map[int64]readFail {

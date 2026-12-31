@@ -88,6 +88,7 @@ func PayPerYear(pay string) int {
 	if strings.TrimSpace(pay) == "" {
 		return 0
 	}
+	pay = plainSpaces.Replace(pay)
 	low := strings.ToLower(pay)
 	top := 0.0
 	for _, m := range moneyRe.FindAllStringSubmatch(pay, -1) {
@@ -110,20 +111,40 @@ func PayPerYear(pay string) int {
 			top = n
 		}
 	}
-	w, month := place.Worth(payCurrency(pay)), strings.Contains(low, "month")
+	w := place.Worth(payCurrency(pay))
 	switch {
 	case top == 0:
 		return 0
-	case (strings.Contains(low, "hour") || strings.Contains(low, "/hr") || strings.Contains(low, "/h")) && top < 1500*w || top < 400*w && !month:
+	case (strings.Contains(low, "hour") || strings.Contains(low, "/h")) && top < 1500*w:
 		// "$95,000 annually, 40 hours per week" is not pay by the hour.
 		return int(top * 2080)
-	case strings.Contains(low, "day") && top < 5000*w:
+	case perTwoWeeksRe.MatchString(low) && top >= 200*w && top < 20000*w:
+		return int(top * 26)
+	case perWeekRe.MatchString(low) && top >= 200*w && top < 10000*w:
+		return int(top * 52)
+	case perDayRe.MatchString(low) && top >= 60*w && top < 5000*w:
 		return int(top * 230)
-	case month && top < 40000*w:
+	case perHalfMonthRe.MatchString(low) && top < 20000*w:
+		return int(top * 24)
+	case strings.Contains(low, "month") && top < 40000*w:
 		return int(top * 12)
+	case top < 400*w && !strings.Contains(low, "month") && !perYearRe.MatchString(low):
+		return int(top * 2080)
 	}
 	return int(top)
 }
+
+var (
+	perTwoWeeksRe  = regexp.MustCompile(`\bbi-?\s?weekly\b|\b(?:every|per) (?:two|2) weeks\b|\bfortnight`)
+	perWeekRe      = regexp.MustCompile(`(?:/|\b(?:per|an?|each)\s)\s?(?:week|wk)\b|\bweekly\b`)
+	perDayRe       = regexp.MustCompile(`(?:/|\b(?:per|an?|each)\s)\s?day\b|\bdaily\b|\bday rate\b`)
+	perHalfMonthRe = regexp.MustCompile(`\bsemi-?\s?monthly\b|\btwice a month\b`)
+	perYearRe      = regexp.MustCompile(`(?:/|\b(?:per|an?|each)\s)\s?(?:year|yr|annum)\b|\bannual|\byearly\b`)
+)
+
+// plainSpaces turns the narrow and the unbreakable spaces that stand between
+// thousands ("90 000 $") into ordinary ones.
+var plainSpaces = strings.NewReplacer("\u00a0", " ", "\u202f", " ", "\u2009", " ")
 
 var closesRe = regexp.MustCompile(`(?i)(?:closing date|closes(?: on)?|apply by|applications? (?:close|due|deadline)(?: on)?|deadline(?: to apply)?(?: is)?|posting end date)\s*[:\-]?\s*(?:is\s+)?((?:\d{4}-\d{2}-\d{2})|(?:[A-Za-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4})|(?:\d{1,2}(?:st|nd|rd|th)? [A-Za-z]{3,9}\.?,? \d{4}))`)
 
@@ -263,6 +284,7 @@ func PayFromText(desc string) string {
 	if len(desc) > 60000 {
 		desc = desc[:60000]
 	}
+	desc = plainSpaces.Replace(desc)
 	best, bestScore := "", 0
 	try := func(loc []int, marked bool) {
 		got := strings.Join(strings.Fields(desc[loc[0]:loc[1]]), " ")
@@ -307,12 +329,26 @@ func PayFromText(desc string) string {
 		try(loc, true)
 	}
 	for _, loc := range payBareRe.FindAllStringIndex(desc, 40) {
+		if inDate(desc, loc) {
+			continue
+		}
 		try(loc, false)
 	}
 	if bestScore < 3 {
 		return ""
 	}
 	return strings.TrimRight(best, " .,;")
+}
+
+// inDate says whether two numbers with a dash between them are part of a
+// date, a telephone number or the like ("2026-06-12", "06-12") rather than a range.
+func inDate(s string, loc []int) bool {
+	if s[loc[0]] == '0' {
+		return true
+	}
+	joins := func(c byte) bool { return c == '-' || c == '/' || c == '.' }
+	digit := func(i int) bool { return i >= 0 && i < len(s) && s[i] >= '0' && s[i] <= '9' }
+	return loc[0] > 0 && joins(s[loc[0]-1]) && digit(loc[0]-2) || loc[1] < len(s) && joins(s[loc[1]]) && digit(loc[1]+1)
 }
 
 // payBelow reports whether a posting's pay is under the person's floor. Pay in
@@ -325,6 +361,9 @@ func payBelow(p store.Profile, pay string) bool {
 	}
 	if c, home := payCurrency(pay), homeCurrency(p.Country); c != "" && home != "" && c != home {
 		return false
+	}
+	if y < int(10000*place.Worth(firstOf(payCurrency(pay), homeCurrency(p.Country)))) {
+		return false // "CAD 600 to 900 a year" is a slip in the posting, not its pay
 	}
 	return y < floor
 }

@@ -125,7 +125,7 @@ func (e *Engine) checkUpdate(ctx context.Context, install bool) error {
 		e.S.Changed("status")
 	}
 	e.S.Set("update:checked", e.Now().Unix())
-	if install && best.Version != "" && e.AutoUpdate() && (e.CanInstall() || e.RunInstaller != nil) {
+	if install && best.Version != "" && e.AutoUpdate() && !e.updateHeld(best.Version) && (e.CanInstall() || e.RunInstaller != nil) {
 		e.InstallUpdate() // waits by itself while Job Hunt is busy
 	}
 	return nil
@@ -152,6 +152,34 @@ func (e *Engine) UpdateChecked() int64 { return e.S.GetInt("update:checked") }
 
 // CanInstall says whether this program can install an update by itself (Windows, installed copy).
 func (e *Engine) CanInstall() bool { return canRunInstaller() }
+
+type updateTry struct {
+	Version string `json:"version"`
+	N       int    `json:"n"`
+	At      int64  `json:"at"`
+}
+
+// updateWaits is how long a version that didn't go in is left before it is
+// tried again by itself. The person's own press on Update is never held.
+var updateWaits = []time.Duration{time.Hour, 6 * time.Hour, 24 * time.Hour, 72 * time.Hour}
+
+// updateHeld says whether a version was tried and has to wait: an installer
+// that can't do its work would otherwise be fetched and run every half hour.
+func (e *Engine) updateHeld(version string) bool {
+	var t updateTry
+	e.S.Get("update:tried", &t)
+	return t.Version == version && t.N > 0 && e.Now().Unix()-t.At < int64(updateWaits[min(t.N, len(updateWaits))-1]/time.Second)
+}
+
+func (e *Engine) countUpdate(version string) {
+	var t updateTry
+	e.S.Get("update:tried", &t)
+	if t.Version != version {
+		t = updateTry{Version: version}
+	}
+	t.N, t.At = t.N+1, e.Now().Unix()
+	e.S.Set("update:tried", t)
+}
 
 // InstallUpdate downloads the waiting version, checks it and runs its
 // installer, which stops this program, replaces it and starts it again.
@@ -194,6 +222,7 @@ func (e *Engine) InstallUpdate() error {
 			}
 		}
 		e.Report(ctx, 2, 3, "Starting the installer")
+		e.countUpdate(u.Version)
 		e.S.Set("update:from", e.Version)
 		e.Backup()
 		trace.Log("app", "installing version %s from %s", u.Version, filepath.Base(file))

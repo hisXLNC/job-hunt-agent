@@ -273,6 +273,7 @@ func (s *Server) deskRoutes(h func(string, handler)) {
 		if err := s.PC.SignInClaude(cli); err != nil {
 			return nil, bad(sentence(err.Error()))
 		}
+		e.SigningIn()
 		return nil, nil
 	})
 
@@ -291,6 +292,7 @@ func (s *Server) deskRoutes(h func(string, handler)) {
 		case how == "api_key" || how == "apiKey":
 			return map[string]any{"signed_in": true, "message": "Claude Code is using an API key, not your Claude subscription. To use the subscription, press Sign in to Claude."}, nil
 		}
+		e.SignedIn()
 		return map[string]any{"signed_in": true, "message": "Signed in. Choose Your Claude subscription above, Save, then Test it."}, nil
 	})
 

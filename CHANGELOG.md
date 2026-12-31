@@ -2,6 +2,52 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 27.1.0
+
+A review of the whole program. What it found is fixed here.
+
+**Claude and your inbox**
+
+- **An expired sign-in to Claude is noticed.** Job Hunt says so, stops asking until you have signed in again, and then
+  reads what waited. Before, it kept asking, hundreds of thousands of times in a few days.
+- **Messages from employers show up while Claude is away.** They wait under Replies, marked as not read yet, and are read
+  once Claude is back. After this update your inbox is gone through once more, two weeks back, for messages that were
+  passed over.
+- **Interview times use the time zone in the message.** 2 pm Pacific goes in your calendar at your own time. If the message
+  names no zone, the notice says so.
+- An answer to an old application finds its role, and "applied" gets the day the confirmation came.
+- Changing an interview's time or notes while its prep pack is being written no longer loses the change.
+- Meetings in your own calendar that were moved or cancelled, or that fall on "the second Tuesday", are on the right day.
+
+**The browser side panel**
+
+- **It no longer takes one job for another.** On Indeed and LinkedIn, and when you go on to another employer's site, it
+  shows a role only when the page is that role's.
+- Forms: a referee's or a manager's name, e-mail and phone are left for you, and so is the question about your current pay.
+
+**CVs, pay and lists**
+
+- **The CV you applied with is kept as it was** when you replace or remove it. Your roles waiting to be sent use the new one.
+- Pay by the week, every two weeks or by the day is worked out properly, and cents in hourly pay stay.
+- The spreadsheet of roles has all of them. It stopped at 20,000, and the oldest applications were left out.
+- A role waits for its posting's text while your computer is offline. Before, it was given up on after three quick tries.
+
+**Fewer requests, less disk**
+
+- Employers' job boards are downloaded only when something on them changed, and only in the hours you chose for the quick
+  check. A board that asks for a rest gets one.
+- LinkedIn is never opened in the hidden browser, and a site that asks to slow down isn't asked again that way.
+- The hidden browser's stored pages are cleared every day, and old lines in the record of calls to Claude are dropped.
+
+**Safety**
+
+- A daily copy of your data that fails is reported and tried again within the hour.
+- A saved copy can be put back when the data itself is damaged. The damaged file is kept.
+- Ask Claude: a web address nobody gave waits for your OK however it is written, and the button says when it would mute an
+  employer.
+- Job Hunt shows its key only to a program running in your own Windows account.
+- Approving a side panel lets in the one whose code you saw.
+
 ## 26.12.68
 
 - **Your Apify limit now lasts the month.** Job Hunt spreads the amount you allow over Apify's month. When spending runs

@@ -134,6 +134,7 @@ func (c *Client) runApify(ctx context.Context, token, most, actor string, in map
 		}
 		return nil, err
 	}
+	missed := 0
 	for run.Data.Status == "READY" || run.Data.Status == "RUNNING" || run.Data.Status == "" {
 		if run.Data.ID == "" {
 			return nil, fmt.Errorf("sources: apify started nothing")
@@ -143,7 +144,14 @@ func (c *Client) runApify(ctx context.Context, token, most, actor string, in map
 		}
 		path := "/v2/actor-runs/" + url.PathEscape(run.Data.ID) + "?waitForFinish=15"
 		if err := c.keyedJSON(ctx, "GET", base+path, "api.apify.com/v2/actor-runs/…", headers, nil, &run); err != nil {
-			return nil, err
+			// The search is under way and paid for: one answer missed is asked for again.
+			var he *HTTPError
+			if missed++; missed > 4 || errors.As(err, &he) && he.Status < 500 && he.Status != 429 {
+				return nil, err
+			}
+			if err := c.pause(ctx, kindApify); err != nil {
+				return nil, err
+			}
 		}
 	}
 	var stopped error

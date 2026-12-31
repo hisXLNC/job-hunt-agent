@@ -192,9 +192,7 @@ func Ask(port int) func(ctx context.Context, name string, args json.RawMessage) 
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-JobHunt", "1")
 		// Read each time: Job Hunt may have been started, and made its key, since.
-		if key := door.Key(door.Dir()); key != "" {
-			door.With(key).Show(req)
-		}
+		door.ShowOwn(req)
 		resp, err := c.Do(req)
 		if err != nil {
 			var late interface{ Timeout() bool }

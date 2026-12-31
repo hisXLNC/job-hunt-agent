@@ -322,6 +322,13 @@ func (e *Engine) AddSite(ctx context.Context, id, name, raw string) (Place, int,
 			note += " for " + title
 		}
 	}
+	// Read again: trying the page took a while, and the list may have changed.
+	ps = e.placeSet()
+	for _, x := range ps.Sites {
+		if x.ID == s.ID {
+			return Place{}, 0, "", errors.New("that site is already on the list")
+		}
+	}
 	ps.Sites = append(ps.Sites, s)
 	if note != "" {
 		ps.Rest[s.ID] = PlaceRest{Note: capFirst(note), Until: e.Now().Add(time.Hour).Unix()}

@@ -264,7 +264,7 @@ func (o *OpenAI) failure(res *http.Response, data []byte, schema bool) error {
 	msg = short(msg)
 	switch code := res.StatusCode; {
 	case code == 401 || code == 403:
-		return &AuthError{"The other AI did not accept the key"}
+		return &AuthError{Msg: "The other AI did not accept the key"}
 	case code == 404:
 		return fmt.Errorf("the other AI doesn't know the model %q, or the address is wrong", o.Model)
 	case code == 429 || code == 402:

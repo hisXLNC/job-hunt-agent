@@ -153,9 +153,8 @@ const KNOWN_DONE = /greenhouse\.io\/.+\/confirmation|lever\.co\/.+\/thanks|mywor
 const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return ''; } };
 // A hiring system's own page of the person: work history, schools, skills.
 const PROFILE = /\/(userhome|candidatehome|myprofile|my-profile|profile|candidateprofile|candidate\/profile|account\/profile)(\/|$|\?)|career_ns=profile|\/jobs\/candidate\b|^https:\/\/my\.greenhouse\.io\//i;
-const sameTrip = (now, then) => hostOf(now) === hostOf(then) || ATS.test(hostOf(now));
-function remember(tabId, id, url, at) {
-  tabRoles[tabId] = { id, url, at: at || Date.now() };
+function remember(tabId, id, url, at, form) {
+  tabRoles[tabId] = { id, url, at: at || Date.now(), form: form || '' };
   for (const k of Object.keys(tabRoles)) if (Date.now() - tabRoles[k].at > 4 * 3600 * 1000) delete tabRoles[k];
   chrome.storage.session.set({ tabRoles }).catch(() => {});
 }
@@ -272,11 +271,13 @@ async function refresh(force) {
       if (r.known) remember(t.id, r.role.id, url);
       else {
         // The later pages of an application have their own addresses: the role
-        // this tab (or the tab it was opened from) was showing still stands.
+        // this tab (or the tab it was opened from) was showing still stands, when
+        // the page is plainly that job's (trip.js).
         const m = tabRoles[t.id] || (t.openerTabId && tabRoles[t.openerTabId]);
-        if (m && Date.now() - m.at < 2 * 3600 * 1000 && sameTrip(url, m.url)) {
+        if (m && Date.now() - m.at < 2 * 3600 * 1000) {
           const rr = await call('role/' + m.id).catch(() => null);
-          if (rr && rr.known) { p = { kind: 'role', role: rr.role, url, carried: true }; remember(t.id, m.id, m.url, m.at); }
+          const trip = rr && rr.known && sameTrip(url, t.title, m, rr.role.company);
+          if (trip) { p = { kind: 'role', role: rr.role, url, carried: true }; remember(t.id, m.id, m.url, m.at, trip.form); }
         }
       }
     }
@@ -285,7 +286,7 @@ async function refresh(force) {
     if (flash && flash.url !== url) flash = null;
     if (person && person.url !== url) person = null;
     tab = t; page = p; next = n;
-    if (p.kind === 'role' && /^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/jobs\//.test(url)) { readApplicants(p.role); readTeam(p.role); }
+    if (p.kind === 'role' && !p.carried && /^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/jobs\//.test(url)) { readApplicants(p.role); readTeam(p.role); }
     keepReady(t, p);
     if (p.kind === 'profile' && !person) grabProfile();
     if (p.kind === 'indeed') readIndeed(url);
@@ -732,7 +733,7 @@ function logLink() {
 }
 
 function fitBox(r) {
-  return h('div', { class: 'fit' }, h('div', {}, h('b', {}, r.fit || '–'), h('span', {}, 'Fit now')), h('div', {}, h('b', { style: 'color:var(--good)' }, r.fit_tailored || '–'), h('span', {}, 'Tailored')));
+  return h('div', { class: 'fit' }, h('div', {}, h('b', {}, r.fit > 0 ? r.fit : '–'), h('span', {}, 'Fit now')), h('div', {}, h('b', { style: 'color:var(--good)' }, r.fit_tailored > 0 ? r.fit_tailored : '–'), h('span', {}, 'Tailored')));
 }
 
 function roleCard(r) {
@@ -740,7 +741,7 @@ function roleCard(r) {
   const kids = [
     h('div', { class: 'row' }, h('span', { class: 'chip ' + (r.closed ? '' : r.stage === 'ready' ? 'hot' : r.stage === 'applied' ? 'blue' : '') }, r.closed ? CLOSED[r.closed] || 'Closed' : STAGE[r.stage] || r.stage),
       h('span', { class: 's m' }, `${r.posted_at ? 'Posted' : 'Seen'} ${ago(at)}`, r.applicants >= 0 ? [' · ', h('b', { style: early ? 'color:var(--hot)' : '' }, r.applicants === 24 ? 'under 25 applicants' : r.applicants === 200 || (r.applicants > 100 && r.applicants % 100 === 1) ? `${r.applicants - r.applicants % 100}+ applicants` : plural(r.applicants, 'applicant', 'applicants'))] : null)),
-    h('div', { class: 'row', style: 'align-items:flex-start' }, h('div', { class: 'grow' }, h('h2', {}, r.title), h('div', { class: 's m' }, [r.company, r.location].filter(Boolean).join(' · '))), r.fit ? fitBox(r) : null),
+    h('div', { class: 'row', style: 'align-items:flex-start' }, h('div', { class: 'grow' }, h('h2', {}, r.title), h('div', { class: 's m' }, [r.company, r.location].filter(Boolean).join(' · '))), r.fit > 0 ? fitBox(r) : null),
     r.summary ? h('p', { class: 's ink2' }, r.summary) : null,
   ];
   if (r.closed) kids.push(h('p', { class: 's m' }, r.closed === 'no' ? 'You said this one is not for you.' : r.closed_why || 'This role is closed.'));
@@ -821,7 +822,7 @@ function nextCard() {
   return h('section', { class: 'card next' }, h('div', { class: 'eb' }, 'Ready to send · freshest first'), h('ul', { class: 'plain' }, rest.map(r => {
     const link = safeUrl(r.apply_url) || safeUrl(r.url), early = r.applicants >= 0 && r.applicants < 10;
     return h('li', {}, link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, r.title) : h('b', {}, r.title),
-      h('div', { class: 's m' }, r.company, ' · fit ', r.fit_tailored || r.fit, ' · ', ago(r.posted_at || r.first_seen_at), early ? [' · ', h('b', { style: 'color:var(--hot)' }, plural(r.applicants, 'applicant', 'applicants'))] : null));
+      h('div', { class: 's m' }, r.company, r.fit > 0 ? ' · fit ' + (r.fit_tailored > 0 ? r.fit_tailored : r.fit) : '', ' · ', ago(r.posted_at || r.first_seen_at), early ? [' · ', h('b', { style: 'color:var(--hot)' }, plural(r.applicants, 'applicant', 'applicants'))] : null));
   })));
 }
 

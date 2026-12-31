@@ -123,35 +123,103 @@ func TestAMessageThatKeepsFailingIsHandedOver(t *testing.T) {
 	}
 }
 
-// Out of usage: everything waits where it is, however long that takes.
-func TestMailWaitsWhileClaudeIsAway(t *testing.T) {
+// Out of usage, or signed out: the message is there for the person to open, it
+// is asked about once, and it is read when Claude is back.
+func TestMailIsShownWhileClaudeIsAwayAndReadAfterwards(t *testing.T) {
+	for name, why := range map[string]error{
+		"usage":   &llm.LimitError{Msg: "out of usage"},
+		"sign-in": &llm.AuthError{Msg: "signed out", SignedOut: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, _, _, roleID := mailEngine(t, map[int]string{
+				1: mailWith("a@acme.example", `"Dana at Acme Corp" <dana@acme.example>`, interviewSubject, danaAsks),
+				2: mailWith("b@acme.example", `"Dana at Acme Corp" <dana@acme.example>`, "Acme Corp: one more thing", "Do you need parking?"),
+			})
+			away := true
+			asked := mailReader(e, func(string, int) error {
+				if away {
+					return why
+				}
+				return nil
+			})
+			e.S.Set("mail", gmailSet())
+			for range 5 {
+				if err := e.CheckMail(unasked(context.Background())); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mails, total, _ := e.S.Mails(store.MailFilter{State: "new"})
+			if total != 2 || mails[0].Summary != mailAwaySummary {
+				t.Fatalf("both wait under Replies: %+v", mails)
+			}
+			if m, _ := e.S.Mail(mails[1].ID); !strings.Contains(m.Body, "schedule a call") {
+				t.Error("the text is there to read")
+			}
+			if n := asked(interviewSubject) + asked("Acme Corp: one more thing"); n != 1 {
+				t.Errorf("Claude was asked %d times, want once", n)
+			}
+			if e.MailSet().LastUID != 2 {
+				t.Error("the checks go on after them")
+			}
+			if r, _ := e.S.Role(roleID); r.Stage == "interview" {
+				t.Fatal("nothing is known about it yet")
+			}
+			away = false
+			e.meter.Wake()
+			if err := e.CheckMail(unasked(context.Background())); err != nil {
+				t.Fatal(err)
+			}
+			mails, total, _ = e.S.Mails(store.MailFilter{})
+			if total != 2 || mails[1].Kind != "interview" || mails[1].Summary == mailAwaySummary {
+				t.Errorf("read once Claude is back: %+v", mails)
+			}
+			if r, _ := e.S.Role(roleID); r.Stage != "interview" {
+				t.Errorf("the role moves along: %s", r.Stage)
+			}
+			if later := e.mailLater(); len(later) != 0 {
+				t.Errorf("left behind: %v", later)
+			}
+		})
+	}
+}
+
+// Earlier versions passed over what Claude couldn't read. It is looked for
+// once more, and what is on file is not read twice.
+func TestMessagesPassedOverBeforeAreFound(t *testing.T) {
 	e, _, _, _ := mailEngine(t, map[int]string{
 		1: mailWith("a@acme.example", `"Dana at Acme Corp" <dana@acme.example>`, interviewSubject, danaAsks),
+		2: mailWith("b@acme.example", `"Dana at Acme Corp" <dana@acme.example>`, "Acme Corp: your application", "Thank you for applying to Acme Corp."),
 	})
-	away := true
-	mailReader(e, func(string, int) error {
-		if away {
-			return &llm.LimitError{Msg: "out of usage"}
-		}
-		return nil
-	})
-	e.S.Set("mail", gmailSet())
-	for range 5 {
-		e.meter.Wake()
-		if err := e.CheckMail(context.Background()); err == nil {
-			t.Fatal("it should say Claude is away")
+	asked := mailReader(e, func(string, int) error { return nil })
+	set := gmailSet()
+	set.LastUID, set.LastAt = 2, e.Now().Unix()
+	e.S.Set("mail", set)
+	id, _, _ := e.S.AddMail(store.Mail{MsgID: "b@acme.example", FromName: "Dana at Acme Corp", FromAddr: "dana@acme.example", Subject: "Acme Corp: your application",
+		Body: "Thank you for applying to Acme Corp.", Kind: "person", State: "new", Summary: mailUnreadSummary})
+	for range 3 {
+		if err := e.CheckMail(context.Background()); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if _, total, _ := e.S.Mails(store.MailFilter{}); total != 0 {
-		t.Fatal("nothing is filed unread because Claude is away")
+	if n := asked(interviewSubject); n != 1 {
+		t.Errorf("the one passed over was read %d times, want once", n)
 	}
-	away = false
-	e.meter.Wake()
+	if m, _ := e.S.Mail(id); m.Kind != "receipt" {
+		t.Errorf("the one filed unread is read after all: %s", m.Kind)
+	}
+	if _, total, _ := e.S.Mails(store.MailFilter{}); total != 2 {
+		t.Errorf("%d on file, want 2", total)
+	}
+	// One the person removed stays away when the inbox is looked through again.
+	e.S.DeleteMail(id)
+	set = e.MailSet()
+	set.LastUID, set.LastAt = 0, 0
+	e.S.Set("mail", set)
 	if err := e.CheckMail(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if mails, _, _ := e.S.Mails(store.MailFilter{}); len(mails) != 1 || mails[0].Kind != "interview" {
-		t.Errorf("read once Claude is back: %+v", mails)
+	if _, total, _ := e.S.Mails(store.MailFilter{}); total != 1 {
+		t.Errorf("%d on file after removing one, want 1", total)
 	}
 }
 

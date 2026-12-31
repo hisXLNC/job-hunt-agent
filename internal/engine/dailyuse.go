@@ -34,6 +34,43 @@ func (e *Engine) goItself(name, doing string, fn func(ctx context.Context) error
 
 func byItself(ctx context.Context) bool { b, _ := ctx.Value(byItselfKey{}).(bool); return b }
 
+type unaskedKey struct{}
+
+// unasked marks work that Job Hunt starts by itself and that the day's limit
+// doesn't stop, such as reading replies. Like all its own work it asks nothing
+// while the sign-in to Claude has run out.
+func unasked(ctx context.Context) context.Context { return context.WithValue(ctx, unaskedKey{}, true) }
+
+func ownWork(ctx context.Context) bool {
+	b, _ := ctx.Value(unaskedKey{}).(bool)
+	return b || byItself(ctx)
+}
+
+// signedOut tells the person, once a day, that Claude needs them.
+func (e *Engine) signedOut(string) {
+	e.S.Changed("connections", "today")
+	if day := dayStart(e.Now()).Unix(); e.S.GetInt("usetold:signin") != day {
+		e.S.Set("usetold:signin", day)
+		e.Say(false, "Job Hunt can't reach Claude", "Sign in to Claude again",
+			"Claude doesn't accept the sign-in on this computer any more, so new roles and messages wait unread. Press Sign in to Claude under Settings, Connections, Claude. What waited is read by itself afterwards.", "#/settings/connections?open=claude")
+	}
+}
+
+// claudeBack starts what waited for the person to sign in again.
+func (e *Engine) claudeBack() {
+	e.readFresh()
+	e.S.Set("usetold:signin", 0)
+	for _, chore := range []string{"mail", "leads-read"} {
+		e.S.Set("chore:"+chore, 0)
+	}
+	e.S.Changed("connections", "today")
+}
+
+// SigningIn is called when the person opens Claude's sign-in, SignedIn when
+// Claude Code says it is signed in.
+func (e *Engine) SigningIn() { e.meter.WakeSoon(90 * time.Second) }
+func (e *Engine) SignedIn()  { e.meter.WakeSoon(0) }
+
 // callsLimit is the most requests to Claude in a day; 0 for no limit.
 func (set LLMSettings) callsLimit() int {
 	if set.Engine == "demo" && set.DailyCalls == 0 {

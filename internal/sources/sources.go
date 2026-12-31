@@ -141,6 +141,8 @@ type Client struct {
 	paced    map[string]time.Time
 	liRest   time.Time // no LinkedIn requests before this
 	feeds    feedCache
+	markMu   sync.Mutex
+	marks    map[string]string // the ETag each board answered with last, by address
 
 	// pageDelay is the pause between the pages of one listing. Zero means
 	// defaultPageDelay against a real host and no pause against a Base
@@ -237,7 +239,20 @@ func (c *Client) Detail(ctx context.Context, p *Posting) error {
 	if strings.HasPrefix(p.Source, alertPrefix) {
 		return c.detailPage(ctx, p)
 	}
-	return fmt.Errorf("sources: no detail lookup for source %q", p.Source)
+	return fmt.Errorf("%w for source %q", ErrNoDetail, p.Source)
+}
+
+// ErrNoDetail says a source has no way of its own to fetch a posting's text.
+var ErrNoDetail = errors.New("sources: no detail lookup")
+
+// DetailIsPage says whether Detail reads the posting's own page for a source,
+// so that DetailFromPage would only open the same page again.
+func DetailIsPage(source string) bool {
+	switch source {
+	case kindPage, kindSite, kindAdzuna, kindJooble, kindJSearch, kindSerpApi, kindHimalayas, kindWWR, kindCareers:
+		return true
+	}
+	return strings.HasPrefix(source, alertPrefix) && source != alertPrefix+kindLinkedIn && source != alertPrefix+kindJobBank
 }
 
 // ---- shared HTTP ----
@@ -404,6 +419,9 @@ func (c *Client) do(ctx context.Context, method, rawURL, accept string, body []b
 		}
 		return nil, nil, &HTTPError{Status: resp.StatusCode, URL: rawURL, Body: string(head), Wait: retryAfter(resp.Header.Get("Retry-After"), c.clock()), NoResults: none}
 	}
+	if mark, _ := ctx.Value(markKey{}).(*string); mark != nil {
+		*mark = resp.Header.Get("ETag")
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
 		return nil, nil, fmt.Errorf("sources: reading %s: %w", rawURL, err)
@@ -499,6 +517,51 @@ func (c *Client) getJSON(ctx context.Context, rawURL string, v any) error {
 	}
 	return decodeJSON(rawURL, data, v)
 }
+
+// ErrUnchanged says a board is as it was the last time it was read whole.
+var ErrUnchanged = errors.New("sources: nothing changed on this board")
+
+type onlyChangedKey struct{}
+
+// OnlyChanged makes List answer ErrUnchanged for a board that says it has not
+// changed since it was last read, instead of downloading all of it again.
+func OnlyChanged(ctx context.Context) context.Context {
+	return context.WithValue(ctx, onlyChangedKey{}, true)
+}
+
+// getBoard is getJSON for a board that comes whole in one answer. It keeps
+// the mark (ETag) such an answer carries, to ask with the next time.
+func (c *Client) getBoard(ctx context.Context, rawURL string, v any) error {
+	c.markMu.Lock()
+	mark := c.marks[rawURL]
+	c.markMu.Unlock()
+	var ask map[string]string
+	if only, _ := ctx.Value(onlyChangedKey{}).(bool); only && mark != "" {
+		ask = map[string]string{"If-None-Match": mark}
+	}
+	got := ""
+	data, _, err := c.do(context.WithValue(ctx, markKey{}, &got), http.MethodGet, rawURL, acceptJSON, nil, ask, "")
+	var he *HTTPError
+	if ask != nil && errors.As(err, &he) && he.Status == http.StatusNotModified {
+		return ErrUnchanged
+	}
+	if err == nil {
+		err = decodeJSON(rawURL, data, v)
+	}
+	if err != nil {
+		return err
+	}
+	c.markMu.Lock()
+	if c.marks == nil {
+		c.marks = map[string]string{}
+	}
+	c.marks[rawURL] = got
+	c.markMu.Unlock()
+	return nil
+}
+
+// markKey carries, in a request's context, where its answer's ETag goes.
+type markKey struct{}
 
 func (c *Client) postJSON(ctx context.Context, rawURL string, in, v any) error {
 	body, err := json.Marshal(in)

@@ -596,7 +596,8 @@ func (e *Engine) readResults(ctx context.Context) error {
 		out.Rejections, out.Guidance = nil, ""
 	}
 	applied := e.S.Count(`SELECT COUNT(*) FROM roles WHERE applied_at > 0`)
-	e.S.Set("results", resultsDoc{ResultsReading: out, At: e.Now().Unix(), Applied: applied, No: len(no)})
+	e.S.Set("results", resultsDoc{ResultsReading: out, At: e.Now().Unix(), Applied: applied,
+		No: e.S.Count(`SELECT COUNT(*) FROM roles WHERE applied_at > 0 AND closed = 'rejected'`)})
 	e.S.Log(store.Activity{Kind: "results", Text: "Read how your applications are going"})
 	e.S.Changed("progress")
 	return nil

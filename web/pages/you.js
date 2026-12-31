@@ -380,7 +380,7 @@ function connRows(d) {
   const cl = d.claude, ph = d.phone, m = d.mail, ext = d.ext;
   const usage = Object.entries(d.usage || {}).sort((a, b) => b[1].calls - a[1].calls);
   const gg = d.google;
-  const claude = html`<form data-act="savellm" class="card col g4" data-set="claude"><div class="row"><h3 class="grow">Claude</h3><span class="chip ${cl.engine && cl.ok && !cl.done ? 'good' : 'warn'}">${cl.engine ? (!cl.ok ? 'Resting' : cl.done ? 'Limit reached' : 'Connected') : 'Not connected'}</span></div>
+  const claude = html`<form data-act="savellm" class="card col g4" data-set="claude"><div class="row"><h3 class="grow">Claude</h3><span class="chip ${cl.engine && cl.ok && !cl.done ? 'good' : 'warn'}">${cl.engine ? (cl.sign_in ? 'Sign in again' : !cl.ok ? 'Resting' : cl.done ? 'Limit reached' : 'Connected') : 'Not connected'}</span></div>
       <p class="s m">Claude does the reading and writing. ${cl.note && !cl.ok ? html`<b class="c-warn">${cl.note}</b>` : cl.done ? html`<b class="c-warn">Today's ${cl.daily_calls} requests are used up. Job Hunt reads new roles again after midnight.</b> What you press yourself still works.` : ''}</p>
       <label class="row top-al s g3"><input type="radio" name="engine" value="claude-code" ${cl.engine === 'claude-code' ? 'checked' : ''} ${d.cli_found ? '' : 'disabled'}> <span><b>Your Claude subscription</b> through Claude Code<br><span class="m">${d.cli_found ? 'Found on this computer. Uses the plan you already pay for.' : d.pc?.claude_install ? 'Not on this computer yet. Press Install Claude Code, then Sign in to Claude.' : 'Claude Code isn\'t installed on this computer. Install it from claude.com/claude-code and sign in.'}</span></span></label>
       ${claudeCode(d, 'choose this option here, Save and press Test it.')}
@@ -438,7 +438,7 @@ function connRows(d) {
   const model = (d.models || []).find(x => x.ID === cl.model)?.Name || '';
   const ts = cal.talkset || {}, ss = d.searchset?.set || {};
   const rows = [
-    ['claude', 'Sign-in, model and limit', cl.engine === 'demo' ? ['', 'Sample answers'] : cl.engine ? (!cl.ok ? ['warn', 'Resting'] : cl.done ? ['warn', 'Limit reached'] : ['good', 'Connected']) : ['warn', 'Not connected'],
+    ['claude', 'Sign-in, model and limit', cl.engine === 'demo' ? ['', 'Sample answers'] : cl.engine ? (cl.sign_in ? ['warn', 'Sign in again'] : !cl.ok ? ['warn', 'Resting'] : cl.done ? ['warn', 'Limit reached'] : ['good', 'Connected']) : ['warn', 'Not connected'],
       cl.engine ? `${{ 'claude-code': 'Your Claude subscription', api: 'An API key', demo: 'Sample answers (no Claude)' }[cl.engine] || cl.engine}${model ? ' · ' + model : ''} · ${cl.calls} requests today${cl.daily_calls ? `, limit ${cl.daily_calls}` : ''}${cl.note && !cl.ok ? ' · ' + cl.note : ''}` : 'Claude does the reading and writing', claude],
     ['claudeapp', 'Job Hunt in the Claude app', ca.on ? ['good', 'On'] : ca.other ? ['warn', 'Old one'] : ['', 'Off'],
       ca.on ? 'Ask the Claude app about your roles, or have it change them' : ca.other ? 'The Claude app still uses another Job Hunt, such as Job Hunt Classic' : 'Ask about your roles from the Claude app on this computer', claudeApp(ca)],
@@ -688,7 +688,7 @@ function panel(d) {
   const addr = (name, a) => html`<span class="row g2"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s)">${a}</code><button type="button" class="btn sm" data-act="copytext" data-text="${a}" title="Copies the address. Paste it into the address bar of ${name}; a page cannot open it for you.">Copy</button></span>`;
   return html`<div class="grid2" style="align-items:start"><div class="card col g4" data-set="panel"><div class="row"><h3 class="grow">Browser side panel</h3><span class="chip ${ext.paired_at ? 'good' : ''}">${ext.paired_at ? 'Connected' : 'Not connected'}</span></div>
       <p class="s m">Sits beside a posting or an application form in Chrome or Edge: shows your fit, attaches your documents and fills in answers. You read the form and press Submit yourself; the side panel never does.</p>
-      ${d.ext_pending ? html`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><p class="s"><b>A side panel is asking to connect.</b> It shows the code <b class="t-l" style="letter-spacing:.08em">${d.ext_pending}</b>. Approve only if the Job Hunt side panel in your browser shows the same code.</p><div class="row mt3"><button class="btn p sm" data-act="pair">Approve</button></div></div>` : ''}
+      ${d.ext_pending ? html`<div class="card" style="border-color:var(--accent);background:var(--accent-soft)"><p class="s"><b>A side panel is asking to connect.</b> It shows the code <b class="t-l" style="letter-spacing:.08em">${d.ext_pending}</b>. Approve only if the Job Hunt side panel in your browser shows the same code.</p><div class="row mt3"><button class="btn p sm" data-act="pair" data-code="${d.ext_pending}">Approve</button></div></div>` : ''}
       ${ext.paired_at ? html`<div class="row"><span class="xs m grow">Connected ${rel(ext.paired_at)} · code ${ext.code}</span><button class="btn sm" data-act="unpair">Disconnect</button></div>` : ''}</div>
     <div class="card col g4"><h3>${ext.paired_at ? 'Putting it in another browser' : 'Getting it'}</h3>
       <div class="s"><b>1. Have the folder.</b> ${d.ext_dir ? html`It came with Job Hunt and is already on this computer:<div class="row g2 mt2" style="flex-wrap:wrap"><code class="s" style="background:var(--s2);padding:3px 7px;border-radius:var(--r-s);word-break:break-all">${d.ext_dir}</code><button type="button" class="btn sm" data-act="copytext" data-text="${d.ext_dir}">Copy</button><button type="button" class="btn sm" data-act="openfolder" data-what="extension">Open the folder</button></div><div class="xs m mt2">Or <a href="/extension.zip" download>download it as a zip</a> for another computer.</div>` : html`<div class="row mt2"><a class="btn p" href="/extension.zip" download>Download the side panel</a></div><div class="xs m mt2">Unpack the zip somewhere it can stay, such as Documents. The browser reads it from there every time.</div>`}</div>
@@ -980,12 +980,13 @@ export default {
       toast(`Added ${ticked.length} title${ticked.length === 1 ? '' : 's'}. They are searched from the next search.`);
     },
     droptitles({ d }) { moreTitles.delete(+d.id); },
-    async replacecv({ el, d }) {
+    async replacecv({ el, d, route }) {
       const file = el.files[0];
       if (!file) return false;
       toast('Reading the new file. About a minute.');
       const r = await api(`cvs/${d.id}/file?name=` + encodeURIComponent(file.name), { method: 'POST', raw: file });
       toast(r.redoing ? `New file read. ${r.redoing} waiting role${r.redoing === 1 ? ' is' : 's are'} being scored and written again, with your own edits kept.` : 'New file read.');
+      if (r.id && r.id !== +d.id) location.hash = with_(route, { cv: r.id }); // the old one is kept for the roles it went out with
     },
     addfact: ({ f, el }) => post('facts', { text: f.text }).then(() => el.reset()),
     delfact: ({ d }) => del(`facts/${d.id}`),
@@ -1097,7 +1098,7 @@ export default {
     shutout: () => post('door/renew').then(() => { toast('Every other browser has to ask again'); return false; }),
     bookmarkhelp: () => { toast('Drag this button to your bookmarks bar, then press it there on a posting.'); return false; },
     claudeapp: ({ d }) => put('claudeapp', { on: !!d.on }).then(() => toast((d.on ? 'Added.' : 'Taken out.') + ' Close the Claude app fully and open it again.')),
-    pair: () => post('ext/pair').then(() => toast('The side panel is connected')),
+    pair: ({ d }) => post('ext/pair', { code: d.code }).then(() => toast('The side panel is connected')),
     unpair: () => post('ext/unpair'),
     async backup() { const r = await post('backup'); toast('Saved to ' + r.path); return false; },
     async quit() { await post('quit'); document.body.innerHTML = '<div class="setup"><div class="card empty"><h3>Job Hunt has stopped</h3><p>Start it again from the Start menu.</p></div></div>'; return false; },

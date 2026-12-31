@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -133,13 +134,48 @@ func (e *Engine) payWithClaude(ctx context.Context) error {
 const (
 	// watchEvery is how often, between searches, the boards of followed
 	// employers are looked at again: a posting there is the earliest there is.
-	watchEvery = 5 * time.Minute
+	watchEvery = 10 * time.Minute
 	// watchMost is how many boards one look reads; the rest are next in turn.
 	watchMost = 15
 )
 
+// boardRest is until when a job board is left alone, 0 when it isn't.
+func (e *Engine) boardRest(b sources.Board) int64 {
+	m := map[string]int64{}
+	e.S.Get("board_rest", &m)
+	return m[b.Kind+":"+b.Token]
+}
+
+// restBoard leaves a job board alone for as long as it asked, or two hours,
+// after it refused a request as one too many.
+func (e *Engine) restBoard(b sources.Board, err error) {
+	var he *sources.HTTPError
+	if !errors.As(err, &he) || he.Status != 429 && he.Status != 403 {
+		return
+	}
+	now := e.Now()
+	m := map[string]int64{}
+	e.S.Get("board_rest", &m)
+	for k, until := range m {
+		if until <= now.Unix() {
+			delete(m, k)
+		}
+	}
+	wait := 2 * time.Hour
+	if he.Wait > 0 {
+		wait = min(max(he.Wait, 10*time.Minute), 24*time.Hour)
+	}
+	m[b.Kind+":"+b.Token] = now.Add(wait).Unix()
+	e.S.Set("board_rest", m)
+}
+
 // watchDue reports whether a look at the boards is due, and marks it begun.
+// They are looked at in the hours the person chose for the quick check, and
+// not at all when that is off.
 func (e *Engine) watchDue(now time.Time) bool {
+	if sc := e.Schedule(); sc.FastMinutes == 0 || !sc.inHours(now) {
+		return false
+	}
 	if now.Unix()-int64(e.S.GetInt("watch_at")) < int64(watchEvery/time.Second) {
 		return false
 	}
@@ -172,9 +208,9 @@ func (e *Engine) watchBoards(ctx context.Context) error {
 		if ctx.Err() != nil {
 			break
 		}
-		posts, err := e.listBoard(ctx, c, p)
+		posts, err := e.listBoard(sources.OnlyChanged(ctx), c, p)
 		if err != nil {
-			continue
+			continue // most often: nothing changed there
 		}
 		for _, post := range posts {
 			post.Company = c.Name

@@ -115,6 +115,9 @@ func (e *Engine) ReadOwnCal(ctx context.Context) error {
 		return nil
 	}
 	events, err := e.fetchOwnCal(ctx, c.URL)
+	if now := e.OwnCal(); !now.On || now.URL != c.URL {
+		return nil // removed or changed meanwhile: what was read is let go
+	}
 	if err != nil {
 		c.Note = err.Error()
 		e.S.Set("owncal", c)
@@ -376,7 +379,7 @@ func icsTime(p icsProp, loc *time.Location) (time.Time, bool, bool) {
 	}
 	zone := loc
 	if id := p.params["TZID"]; id != "" {
-		if l, err := time.LoadLocation(id); err == nil {
+		if l := zoneNamed(id); l != nil {
 			zone = l
 		}
 	}
@@ -404,8 +407,11 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 		free, dead, ok bool
 		skip           map[int64]bool
 		override       bool
+		uid            string
+		instead        time.Time // the time of the series this one takes the place of
 	}
 	var cur *event
+	var all []*event
 	add := func(ev *event) {
 		if !ev.ok || ev.dead || ev.override && ev.rrule != "" {
 			return
@@ -459,14 +465,28 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 			}
 		}
 		var days []time.Weekday
-		for _, d := range strings.Split(rule["BYDAY"], ",") {
-			if len(d) == 2 {
-				if wd, ok := icsDays[strings.ToUpper(d)]; ok {
-					days = append(days, wd)
-				}
-			} else if d != "" && rule["FREQ"] != "WEEKLY" {
-				return // "the second Tuesday" and the like: left out rather than shown on the wrong day
+		var nth []nthDay // "the second Tuesday", "the last Friday"
+		pos, _ := strconv.Atoi(rule["BYSETPOS"])
+		for _, d := range strings.Split(strings.ToUpper(rule["BYDAY"]), ",") {
+			if len(d) < 2 {
+				continue
 			}
+			wd, ok := icsDays[d[len(d)-2:]]
+			if !ok {
+				continue
+			}
+			n, _ := strconv.Atoi(strings.TrimPrefix(d[:len(d)-2], "+"))
+			if n == 0 && rule["FREQ"] == "MONTHLY" {
+				n = pos
+			}
+			if n == 0 || rule["FREQ"] == "WEEKLY" {
+				days = append(days, wd)
+			} else {
+				nth = append(nth, nthDay{n, wd})
+			}
+		}
+		if len(nth) > 0 && rule["FREQ"] != "MONTHLY" || rule["FREQ"] == "MONTHLY" && (len(days) > 0 || pos != 0 && len(nth) > 1) {
+			return // a rule not known here: left out rather than shown on the wrong day
 		}
 		made := 0
 		emit := func(s time.Time) bool {
@@ -510,6 +530,25 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 				week = week.AddDate(0, 0, 7*every)
 			}
 		case "MONTHLY":
+			if len(nth) > 0 {
+			months:
+				for i := 0; i < 600; i++ {
+					first := time.Date(ev.start.Year(), ev.start.Month()+time.Month(i*every), 1, ev.start.Hour(), ev.start.Minute(), ev.start.Second(), 0, ev.start.Location())
+					var on []time.Time
+					for _, x := range nth {
+						if d, ok := x.in(first); ok && !d.Before(ev.start) {
+							on = append(on, d)
+						}
+					}
+					sort.Slice(on, func(i, j int) bool { return on[i].Before(on[j]) })
+					for _, d := range on {
+						if !emit(d) {
+							break months
+						}
+					}
+				}
+				break
+			}
 			for i := 0; i < 600; i++ {
 				n := ev.start.AddDate(0, i*every, 0)
 				if n.Day() != ev.start.Day() {
@@ -535,7 +574,7 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 			continue
 		case line == "END:VEVENT":
 			if cur != nil {
-				add(cur)
+				all = append(all, cur)
 			}
 			cur = nil
 			continue
@@ -557,6 +596,9 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 			cur.rrule = p.value
 		case "RECURRENCE-ID":
 			cur.override = true
+			cur.instead, _, _ = icsTime(p, loc)
+		case "UID":
+			cur.uid = strings.TrimSpace(p.value)
 		case "EXDATE":
 			for _, v := range strings.Split(p.value, ",") {
 				if t, _, ok := icsTime(icsProp{value: v, params: p.params}, loc); ok {
@@ -569,8 +611,40 @@ func ParseCalendar(data []byte, from, to time.Time, loc *time.Location) ([]OwnEv
 			cur.free = strings.EqualFold(strings.TrimSpace(p.value), "TRANSPARENT")
 		}
 	}
+	// One meeting of a series that was moved or cancelled no longer stands at
+	// its old time.
+	series := map[string]*event{}
+	for _, ev := range all {
+		if ev.rrule != "" && !ev.override {
+			series[ev.uid] = ev
+		}
+	}
+	for _, ev := range all {
+		if s := series[ev.uid]; s != nil && ev.override && !ev.instead.IsZero() {
+			s.skip[ev.instead.Unix()] = true
+		}
+	}
+	for _, ev := range all {
+		add(ev)
+	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start < out[j].Start })
 	return out, nil
+}
+
+// nthDay is a day such as the second Tuesday (2) or the last Friday (-1) of a month.
+type nthDay struct {
+	n   int
+	day time.Weekday
+}
+
+// in finds the day in the month that starts at first, at the same time of day.
+func (x nthDay) in(first time.Time) (time.Time, bool) {
+	d := first.AddDate(0, 0, (int(x.day)-int(first.Weekday())+7)%7+7*(x.n-1))
+	if x.n < 0 {
+		last := first.AddDate(0, 1, -1)
+		d = last.AddDate(0, 0, -((int(last.Weekday())-int(x.day)+7)%7)+7*(x.n+1))
+	}
+	return d, d.Month() == first.Month() && d.Year() == first.Year()
 }
 
 func hasDay(days []time.Weekday, d time.Weekday) bool {

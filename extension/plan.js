@@ -27,8 +27,12 @@ function datePiece(f, ym) {
   return { value: ym };
 }
 
-const DEGREES = [[/\b(ph\.?d|doctor|dphil)/i, ['Doctorate', 'PhD', 'Doctor', 'Doctoral']], [/\b(m\.?b\.?a)\b/i, ['MBA', 'Master', "Master's", 'Masters']], [/\b(m\.?sc|m\.?a|m\.?eng|m\.?s|master)/i, ['Master', "Master's", 'Masters']],
-  [/\b(b\.?sc|b\.?a|b\.?eng|b\.?s|b\.?comm?|bachelor|undergraduate)/i, ['Bachelor', "Bachelor's", 'Bachelors']], [/\bassociate/i, ['Associate', "Associate's"]], [/\bdiploma/i, ['Diploma']], [/\bhigh school|secondary/i, ['High School', 'Secondary']]];
+// Each with the word's end: "BSc Mathematics" and "BBA, Marketing" are no Master's.
+const DEGREES = [[/\b(ph\.?d|doctor(ate|al)?|d\.?phil)\b/i, ['Doctorate', 'PhD', 'Doctor', 'Doctoral']], [/\b(e?m\.?b\.?a|master'?s?( degree)? (of|in) business administration)\b/i, ['MBA', 'Master', "Master's", 'Masters']],
+  [/\b(m\.?sc|m\.?a|m\.?eng|m\.?s|m\.?ed|m\.?acc|m\.?phil|ll\.?m|master'?s?)\b/i, ['Master', "Master's", 'Masters']],
+  [/\b(b\.?sc|b\.?a|b\.?eng|b\.?s|b\.?comm?|b\.?b\.?a|b\.?ed|b\.?acc|ll\.?b|bachelor'?s?|undergraduate)\b/i, ['Bachelor', "Bachelor's", 'Bachelors']], [/\bassociate'?s?\b/i, ['Associate', "Associate's"]], [/\bdiploma\b/i, ['Diploma']], [/\b(high school|secondary)\b/i, ['High School', 'Secondary']]];
+// The kind of degree a line names: the one it names first.
+const degreeKind = text => DEGREES.map(d => ({ at: String(text).search(d[0]), alts: d[1] })).filter(d => d.at >= 0).sort((x, y) => x.at - y.at)[0];
 
 // What one field of a job or a school on the form takes from the CV. undefined: not such a
 // field. null: leave it without a word. '': not known.
@@ -53,13 +57,23 @@ function entryValue(f, me) {
   const school = item.org || item.title, degree = item.org ? item.title : '';
   if (/school|university|institution|college/.test(t)) return school ? { value: school } : '';
   if (/field of study|major|discipline|area of study|speciali[sz]ation/.test(t)) { const m = /\b(?:in|of)\s+(?!science\b|arts\b|engineering in\b)([^,(]+)$/i.exec(degree); return m ? { value: m[1].trim(), tone: 'check' } : undefined; }
-  if (/degree|qualification|level of education/.test(t)) { if (!degree) return undefined; const hit = DEGREES.find(x => x[0].test(degree)); return { value: degree, alts: hit ? hit[1] : [] }; }
+  if (/degree|qualification|level of education/.test(t)) { if (!degree) return undefined; const hit = degreeKind(degree); return { value: degree, alts: hit ? hit.alts : [] }; }
   if (/gpa|grade|score/.test(t)) return null;
   return undefined;
 }
 
-// The person's own details. Same answers as entryValue.
+// A field about somebody else: "Emergency contact phone", "Reference 1 email". The person's
+// own details never go there. A section counts only when it is plainly about such people:
+// a section can be named after the job itself ("Tax Manager").
+const OTHERS = /\b(emergency|referees?|referrers?|referred|referral'?s?|references?'?s?|supervisors?'?s?|managers?'?s?|spouses?'?s?|partners?'?s?|parents?'?s?|guardians?'?s?|next of kin|relatives?'?s?|colleagues?'?s?|friends?'?s?|recruiters?'?s?|agency|agent'?s?)\b/i;
+const OTHERS_PART = /\bemergency contacts?\b|^\s*(your |professional |employment |personal |work |character )*(references?|referees?)( ?\(?\d+\)?)?\s*:?\s*$|\bnext of kin\b/i;
 function contactValue(f, me) {
+  const x = ownValue(f, me);
+  return x && x.value && (OTHERS.test(f.label) || OTHERS_PART.test(f.section || '')) ? '' : x;
+}
+
+// The person's own details. Same answers as entryValue.
+function ownValue(f, me) {
   const label = f.label.toLowerCase().trim(), t = `${label} ${f.name} ${f.auto}`;
   const links = me.links || [], parts = (me.name || '').trim().split(/\s+/), job = (me.work || [])[0] || {};
   const v = x => (x ? { value: x } : '');
@@ -95,7 +109,11 @@ function contactValue(f, me) {
 function payValue(f, me, role) {
   if (!/salary|compensation|expected pay|pay expectation|desired pay|expected rate|rate expectation|remuneration/i.test(f.label) || !['text', 'textarea'].includes(f.kind)) return undefined;
   if (/currency|period|frequency|type/i.test(f.label)) return undefined;
+  // What they earn now or earned before is for the person alone to say.
+  if (/\b(current(ly)?|present|previous(ly)?|last|latest|most recent|existing|past|prior|history|former)\b/i.test(f.label)) return '';
   const nums = (String((role && role.pay) || '').match(/\d[\d,]*(?:\.\d+)?\s?[kK]?/g) || []).map(x => { const n = parseFloat(x.replace(/,/g, '')); return /k/i.test(x) ? n * 1000 : n; }).filter(n => n > 0);
+  // "$120-150K": the K is for both.
+  if (nums.length > 1 && nums[0] < 1000 && nums[1] >= 1000 && nums[1] / 1000 >= nums[0]) nums[0] *= 1000;
   const floor = Number(me.pay_floor) || 0;
   let n = 0;
   if (nums.length) {

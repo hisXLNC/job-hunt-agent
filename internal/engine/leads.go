@@ -439,6 +439,9 @@ func (e *Engine) findNews(ctx context.Context) error {
 		names = append(names, k.Label)
 	}
 	news, err := e.brain.FindNews(ctx, brain.NewsInput{Person: p, Field: field, Place: place, Known: names})
+	if err != nil && stopsWork(err) {
+		return err // not looked at all: it is for later today
+	}
 	e.S.Set("leads:looked", e.Now().Unix())
 	if err != nil {
 		return err

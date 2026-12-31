@@ -182,5 +182,15 @@ func (d *Door) May(r *http.Request) bool {
 	return false
 }
 
+// ShowOwn puts this account's key on a request to the Job Hunt running on this
+// computer, if the program that answers there is this account's: any program
+// can listen on the port while Job Hunt doesn't.
+func ShowOwn(r *http.Request) {
+	port, err := strconv.Atoi(r.URL.Port())
+	if key := Key(Dir()); key != "" && err == nil && mineListens(port) {
+		With(key).Show(r)
+	}
+}
+
 // Show puts the key on a request of one of Job Hunt's own programs.
 func (d *Door) Show(r *http.Request) { r.Header.Set(Header, string(d.keyNow())) }

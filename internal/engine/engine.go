@@ -142,6 +142,7 @@ func New(s *store.Store, dir string) *Engine {
 	}
 	e.meter.Shape = e.shapeRequest
 	e.meter.Enough = e.enoughToday
+	e.meter.Own, e.meter.SignedOut, e.meter.Back = ownWork, e.signedOut, e.claudeBack
 	e.brain = &brain.Brain{LLM: e.meter}
 	s.CloseStaleRuns()
 	s.LettersToThePoint()
@@ -200,10 +201,12 @@ func (e *Engine) pickEngine() (llm.Engine, error) {
 
 // ClaudeState says, in words, whether Claude can be reached right now.
 type ClaudeState struct {
-	Engine  string  `json:"engine"`
-	Model   string  `json:"model"`
-	OK      bool    `json:"ok"`
-	Note    string  `json:"note"`
+	Engine string `json:"engine"`
+	Model  string `json:"model"`
+	OK     bool   `json:"ok"`
+	Note   string `json:"note"`
+	// SignIn: Claude waits for the person to sign in again.
+	SignIn  bool    `json:"sign_in,omitempty"`
 	Until   int64   `json:"until,omitempty"`
 	Today   float64 `json:"today"`
 	Week    float64 `json:"week"`
@@ -238,6 +241,9 @@ func (e *Engine) Claude() ClaudeState {
 		st.OK = true
 		if rest, msg, until := e.meter.Resting(); rest {
 			st.OK, st.Note, st.Until = false, msg, until.Unix()
+		}
+		if out, msg := e.meter.SignInNeeded(); out {
+			st.OK, st.Note, st.Until, st.SignIn = false, msg, 0, true
 		}
 	}
 	return st

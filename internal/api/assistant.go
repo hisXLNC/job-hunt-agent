@@ -578,7 +578,8 @@ var webAddr = regexp.MustCompile(`https?://[^\s"'<>\\]+`)
 // one up is how something read in a posting could carry the person's details
 // out of this computer.
 func strangerURL(text, known string) string {
-	for _, u := range webAddr.FindAllString(text, -1) {
+	known = evenAddrs(known)
+	for _, u := range webAddr.FindAllString(evenAddrs(text), -1) {
 		u = strings.TrimRight(u, ".,;:)]}")
 		if !strings.Contains(known, u) {
 			return u
@@ -586,6 +587,64 @@ func strangerURL(text, known string) string {
 	}
 	return ""
 }
+
+var addrHead = regexp.MustCompile(`(?i)https?://[^\s"'<>\\/?#]*`)
+
+// evenAddrs writes the part of each web address where big and small letters
+// are the same, its beginning and its host, in small letters.
+func evenAddrs(s string) string { return addrHead.ReplaceAllStringFunc(s, strings.ToLower) }
+
+var (
+	addrField = regexp.MustCompile(`(?i)(url|link|site|web|board|address|host|page|feed)`)
+	bareAddr  = regexp.MustCompile(`^(?:\\\\|//)?((?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]{2,}(?::\d+)?(?:[/?#]\S*)?)$`)
+)
+
+// strangerIn is strangerURL for the body and the question part of a call, as
+// Job Hunt will read them: a letter written as \u0068, or an address without
+// its "https://" where an address belongs, is still an address.
+func strangerIn(body []byte, query url.Values, known string) string {
+	var bad string
+	var walk func(field string, v any)
+	walk = func(field string, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for _, k := range sortedKeys(x) {
+				walk("", k)
+				walk(k, x[k])
+			}
+		case []any:
+			for _, y := range x {
+				walk(field, y)
+			}
+		case string:
+			if bad != "" {
+				return
+			}
+			if bad = strangerURL(x, known); bad != "" || !addrField.MatchString(field) {
+				return
+			}
+			if m := bareAddr.FindStringSubmatch(strings.TrimSpace(x)); m != nil && !strings.Contains(strings.ToLower(known), strings.ToLower(m[1])) {
+				bad = m[1]
+			}
+		}
+	}
+	if len(body) > 0 {
+		var v any
+		json.Unmarshal(body, &v)
+		walk("", v)
+	}
+	for k, list := range query {
+		for _, v := range list {
+			walk(k, v)
+		}
+	}
+	return bad
+}
+
+// fieldName is how the calls' own fields are written. JSON is read without
+// minding big and small letters, so "State" would do what "state" does and go
+// past what looks at "state".
+var fieldName = regexp.MustCompile(`^[a-z0-9_]+$`)
 
 // ---- saying plainly what a call does --------------------------------------------------
 
@@ -669,6 +728,10 @@ func (s *Server) describe(t *tool, id int64, body []byte) string {
 		out = "Bookmark"
 		if fields["off"] == true {
 			out = "Remove the bookmark"
+		}
+	case "/api/roles/{id}/no":
+		if r, err := s.S.Role(id); err == nil && fields["mute"] == true {
+			out = "Mute " + r.Company + " and mark not interested"
 		}
 	case "/api/roles/{id}/later":
 		if d, _ := fields["days"].(float64); d == 0 {
@@ -902,6 +965,14 @@ func (s *Server) assistCall(ctx context.Context, c brain.AssistCall, run *assist
 		note.Result = "Not made: the body is not valid JSON."
 		return note
 	}
+	var fields map[string]any
+	json.Unmarshal(body, &fields)
+	for k := range fields {
+		if !fieldName.MatchString(k) {
+			note.Result = "Not made: field names are written in small letters, exactly as the list gives them."
+			return note
+		}
+	}
 	if t.Only && len(body) > 0 {
 		// Only the fields the person will be shown may ride along.
 		var all, keep map[string]any
@@ -931,7 +1002,7 @@ func (s *Server) assistCall(ctx context.Context, c brain.AssistCall, run *assist
 	}
 	class, why := t.Class, ""
 	if class == canDo {
-		if bad := strangerURL(string(body)+" "+u.RawQuery, run.known.String()); bad != "" {
+		if bad := strangerIn(body, u.Query(), run.known.String()); bad != "" {
 			class, why = mustAsk, "It uses a web address that is not in your messages or in the app: "+clipTo(bad, 120)
 		}
 	}

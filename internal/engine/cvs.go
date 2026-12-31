@@ -167,12 +167,52 @@ func (e *Engine) LookAtCV(id int64) (CVLook, error) {
 // rebuilt from, so it is neither replaced nor removed.
 var errAside = errors.New("That is an earlier form of your CV, kept for the roles you applied to with it.")
 
+// sentWith says whether a role the person applied to was read against a CV or
+// went out with it: that CV is kept as it was.
+func (e *Engine) sentWith(cvID int64) bool {
+	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"applied", "reply", "interview", "offer"}, Closed: []string{"*"}})
+	for _, x := range roles {
+		if r, err := e.S.Role(x.ID); err == nil && e.uses(r, cvID) {
+			return true
+		}
+	}
+	return false
+}
+
+// uses says whether a role was read against or tailored from a CV.
+func (e *Engine) uses(r store.Role, cvID int64) bool {
+	var doc TailoredCV
+	ok, _ := e.S.Doc(r.ID, "cv", &doc)
+	return ok && doc.CVID == cvID || readingOf(r).CVID == cvID
+}
+
+// takePlace sets a CV aside for a new one, which takes over its name and what
+// the person set for it.
+func (e *Engine) takePlace(old store.CV, id int64, now cv.CV) error {
+	var set CVSet
+	if ok, _ := e.S.Get(cvSetKey(old.ID), &set); ok {
+		e.S.Set(cvSetKey(id), set)
+	}
+	old.Name += asideMark
+	if err := e.S.UpdateCV(old); err != nil {
+		return err
+	}
+	if err := e.S.SetCVAside(old.ID, id); err != nil {
+		return err
+	}
+	e.moveCVIdeas(old.ID, id, now)
+	return nil
+}
+
 // ReplaceCV puts a new file in place of a CV. Its name and what the person
-// set for it stay; the roles waiting on it are scored and tailored again.
+// set for it stay; the roles waiting on it are scored and tailored again. A CV
+// that roles went out with is set aside for them, and the new file is a CV of
+// its own (CVInUse finds it).
 func (e *Engine) ReplaceCV(ctx context.Context, id int64, filename string, data []byte) (int, error) {
-	if c, err := e.S.CV(id); err != nil {
+	old, err := e.S.CV(id)
+	if err != nil {
 		return 0, err
-	} else if c.Aside != 0 {
+	} else if old.Aside != 0 {
 		return 0, errAside
 	}
 	text, err := office.ExtractText(filename, data)
@@ -187,15 +227,28 @@ func (e *Engine) ReplaceCV(ctx context.Context, id int64, filename string, data 
 		return 0, err
 	}
 	mb, _ := json.Marshal(model)
-	if err := e.S.ReplaceCVFile(id, filename, data, text, mb); err != nil {
+	waiting := e.waitingOn(id)
+	if e.sentWith(id) {
+		made, err := e.S.AddCV(store.CV{Name: old.Name, Filename: filename, Text: text, Model: mb, Focus: old.Focus}, data)
+		if err != nil {
+			return 0, err
+		}
+		if err := e.takePlace(old, made, model); err != nil {
+			return 0, err
+		}
+	} else if err := e.S.ReplaceCVFile(id, filename, data, text, mb); err != nil {
 		return 0, err
 	}
-	e.S.Log(store.Activity{Kind: "cv", Text: fmt.Sprintf("Put %q in place of your %s", filename, e.cvName(id))})
-	return e.RedoForCV(id), nil
+	e.S.Log(store.Activity{Kind: "cv", Text: fmt.Sprintf("Put %q in place of your %s", filename, old.Name)})
+	return e.redo(waiting), nil
 }
 
+// asideNoOther marks a CV set aside with no other taking its place.
+const asideNoOther = -1
+
 // RemoveCV removes a CV. The roles waiting on it are scored and tailored
-// again from the CVs that are left.
+// again from the CVs that are left. One that roles went out with is only set
+// aside: those roles are rebuilt from it.
 func (e *Engine) RemoveCV(id int64) (int, error) {
 	if c, err := e.S.CV(id); err == nil && c.Aside != 0 {
 		return 0, errAside
@@ -206,10 +259,16 @@ func (e *Engine) RemoveCV(id int64) (int, error) {
 	}
 	name := e.cvName(id)
 	waiting := e.waitingOn(id)
-	if err := e.S.DeleteCV(id); err != nil {
-		return 0, err
+	if e.sentWith(id) {
+		if err := e.S.SetCVAside(id, asideNoOther); err != nil {
+			return 0, err
+		}
+	} else {
+		if err := e.S.DeleteCV(id); err != nil {
+			return 0, err
+		}
+		e.S.Set(cvSetKey(id), nil)
 	}
-	e.S.Set(cvSetKey(id), nil)
 	e.S.Log(store.Activity{Kind: "cv", Text: "Removed your " + name})
 	return e.redo(waiting), nil
 }
@@ -219,22 +278,13 @@ func (e *Engine) RemoveCV(id int64) (int, error) {
 func (e *Engine) WaitingOn(cvID int64) []int64 { return e.waitingOn(cvID) }
 
 func (e *Engine) waitingOn(cvID int64) []int64 {
-	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"found", "ready"}, Sort: "age", Limit: 500})
+	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"found", "ready"}, Sort: "age"})
 	var out []int64
 	for _, x := range roles {
 		if x.AppliedAt != 0 || x.Closed != "" {
 			continue
 		}
-		r, err := e.S.Role(x.ID)
-		if err != nil {
-			continue
-		}
-		used := readingOf(r).CVID == cvID
-		var doc TailoredCV
-		if ok, _ := e.S.Doc(r.ID, "cv", &doc); ok && doc.CVID == cvID {
-			used = true
-		}
-		if used {
+		if r, err := e.S.Role(x.ID); err == nil && e.uses(r, cvID) {
 			out = append(out, r.ID)
 		}
 	}

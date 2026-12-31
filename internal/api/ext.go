@@ -18,25 +18,118 @@ import (
 
 var jobIDRe = regexp.MustCompile(`/jobs/view/(?:[^/?#]*-)?(\d{6,})`)
 
-// roleByURL finds the role a browser tab is showing.
+var (
+	// What sites add to a link to see where a visit came from: it names no job.
+	trackRe = regexp.MustCompile(`(?i)^(utm_.*|gh_src|gclid|fbclid|msclkid|trk.*|tracking_?id|ref|ref_?id|refer+er|src|source|from|lang|locale|hl|vjs|tk|advn|adid|xkcb|iis|iisn|lever-(source|origin|via).*)$`)
+	// What a site calls the number of a job in a link.
+	jobParamRe  = regexp.MustCompile(`(?i)^(jk|vjk|jid|gh_jid|rid|id|token|job|req)$|job_?id|jobreq|req_?id|reqno|requisition|vacancy|posting_?id|position_?id|opening`)
+	indeedJobRe = regexp.MustCompile(`^[0-9a-f]{8,32}$`)
+	jobNumRe    = regexp.MustCompile(`^\d{6,}$`)
+)
+
+// sameJobLink says whether two links with the same site and path are the same
+// job. Many sites keep the job's number after the "?", so that has to agree;
+// sure says that a number did.
+func sameJobLink(a, b url.Values) (same, sure bool) {
+	clean := func(q url.Values) map[string]string {
+		out := map[string]string{}
+		for k, v := range q {
+			if len(v) > 0 && v[0] != "" && !trackRe.MatchString(k) {
+				out[strings.ToLower(k)] = v[0]
+			}
+		}
+		return out
+	}
+	x, y := clean(a), clean(b)
+	for k, v := range x {
+		if w, ok := y[k]; ok && !strings.EqualFold(v, w) || !ok && jobParamRe.MatchString(k) {
+			return false, false
+		}
+		sure = sure || jobParamRe.MatchString(k)
+	}
+	for k := range y {
+		if _, ok := x[k]; !ok && jobParamRe.MatchString(k) {
+			return false, false
+		}
+	}
+	return true, sure
+}
+
+// roleByURL finds the role a browser tab is showing. When the link could be
+// more than one job it answers none: what is done next (attach the CV, mark
+// as applied) must never land on another role.
 func (s *Server) roleByURL(raw string) (store.Role, bool) {
+	none := store.Role{}
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" {
-		return store.Role{}, false
+		return none, false
 	}
-	var rows []store.Pair
-	if m := jobIDRe.FindStringSubmatch(u.Path); m != nil && strings.Contains(u.Host, "linkedin.") {
-		rows, _ = s.S.Pairs(`SELECT '', id FROM roles WHERE key LIKE ? OR url LIKE ? ORDER BY id DESC LIMIT 1`, "%"+m[1], "%/"+m[1]+"%")
+	one := func(id int64) (store.Role, bool) {
+		r, err := s.S.Role(id)
+		return r, err == nil
 	}
-	if len(rows) == 0 {
-		base := u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
-		rows, _ = s.S.Pairs(`SELECT '', id FROM roles WHERE url = ? OR apply_url = ? OR url LIKE ? OR apply_url LIKE ? ORDER BY id DESC LIMIT 1`, base, base, base+"?%", base+"?%")
+	host := strings.ToLower(u.Hostname())
+	if strings.Contains(host, "linkedin.") {
+		id := ""
+		if m := jobIDRe.FindStringSubmatch(u.Path); m != nil {
+			id = m[1]
+		} else if c := u.Query().Get("currentJobId"); jobNumRe.MatchString(c) && strings.HasPrefix(u.Path, "/jobs") {
+			id = c // a job open beside a list of them
+		}
+		if id != "" {
+			rows, _ := s.S.Pairs(`SELECT '', id FROM roles WHERE key LIKE ? OR url LIKE ? ORDER BY id DESC LIMIT 1`, "%:"+id, "%/"+id+"%")
+			if len(rows) == 0 {
+				rows, _ = s.S.Pairs(`SELECT '', id FROM roles WHERE url LIKE ? OR apply_url LIKE ? ORDER BY id DESC LIMIT 1`, "%linkedin.%-"+id+"%", "%linkedin.%-"+id+"%")
+			}
+			if len(rows) == 0 {
+				return none, false
+			}
+			return one(int64(rows[0].N))
+		}
 	}
-	if len(rows) == 0 {
-		return store.Role{}, false
+	if strings.HasPrefix(host, "indeed.") || strings.Contains(host, ".indeed.") {
+		// One job has the same number on every country's Indeed.
+		if jk := strings.ToLower(u.Query().Get("jk")); indeedJobRe.MatchString(jk) {
+			rows, _ := s.S.Pairs(`SELECT '', id FROM roles WHERE url LIKE ? OR apply_url LIKE ? ORDER BY id DESC LIMIT 1`, "%indeed.%jk="+jk+"%", "%indeed.%jk="+jk+"%")
+			if len(rows) == 0 {
+				return none, false
+			}
+			return one(int64(rows[0].N))
+		}
 	}
-	r, err := s.S.Role(int64(rows[0].N))
-	return r, err == nil
+	base := u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
+	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(base) + "%"
+	rows, _ := s.S.Pairs(`SELECT url, id FROM roles WHERE url LIKE ? ESCAPE '\' UNION ALL SELECT apply_url, id FROM roles WHERE apply_url LIKE ? ESCAPE '\' ORDER BY id DESC`, like, like)
+	var maybe []store.Role
+	for _, x := range rows {
+		v, err := url.Parse(x.Label)
+		if err != nil || !strings.EqualFold(v.Host, u.Host) || strings.TrimRight(v.Path, "/") != strings.TrimRight(u.Path, "/") {
+			continue
+		}
+		same, sure := sameJobLink(u.Query(), v.Query())
+		if !same {
+			continue
+		}
+		r, err := s.S.Role(int64(x.N))
+		if err != nil {
+			continue
+		}
+		if sure {
+			return r, true
+		}
+		maybe = append(maybe, r)
+	}
+	// No number to go by: several jobs on one address (an employer's careers
+	// page) can't be told apart.
+	for _, r := range maybe {
+		if r.CompanyID != maybe[0].CompanyID || !store.SameTitle(r.Title, r.Location, maybe[0].Title, maybe[0].Location) {
+			return none, false
+		}
+	}
+	if len(maybe) == 0 {
+		return none, false
+	}
+	return maybe[0], true
 }
 
 // extMe is what a form asks about the person: their contact details and

@@ -54,6 +54,7 @@ func FindBrowser() string {
 // page as the browser shows it. One page is loaded at a time.
 func Renderer(browser, dir string, country func() string) func(ctx context.Context, addr string) (string, error) {
 	var mu sync.Mutex
+	var tidied time.Time
 	return func(ctx context.Context, addr string) (string, error) {
 		u, ok := publicURL(addr)
 		if !ok {
@@ -61,6 +62,10 @@ func Renderer(browser, dir string, country func() string) func(ctx context.Conte
 		}
 		mu.Lock()
 		defer mu.Unlock()
+		if time.Since(tidied) > 24*time.Hour {
+			tidied = time.Now()
+			tidyProfile(dir)
+		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return "", err
 		}
@@ -75,6 +80,7 @@ func Renderer(browser, dir string, country func() string) func(ctx context.Conte
 		args := []string{
 			"--proxy-server=http://" + proxy, "--proxy-bypass-list=<-loopback>",
 			"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+			"--disable-sync", "--disable-component-update", "--disable-background-networking", "--disk-cache-size=33554432", "--media-cache-size=1048576",
 			"--mute-audio", "--hide-scrollbars", "--window-size=1366,2400", "--user-data-dir=" + dir,
 			"--user-agent=" + defaultUA, "--lang=en-" + firstNonEmpty(country(), "CA"),
 			// Edge lists its tabs with Windows for Alt+Tab, even out of sight. When
@@ -100,6 +106,34 @@ func Renderer(browser, dir string, country func() string) func(ctx context.Conte
 			return "", fmt.Errorf("sources: reading %s in a browser: %w", u.Host, err)
 		}
 		return out.String(), nil
+	}
+}
+
+// profileMost is how big the hidden browser's own folder may stay once its
+// stored copies of pages are gone; past that it starts afresh.
+const profileMost = 150 << 20
+
+// tidyProfile takes out the copies of pages and scripts the hidden browser
+// keeps, which only ever grow, and leaves what sites remember it by. Nothing of
+// the person's is in there.
+func tidyProfile(dir string) {
+	for _, p := range []string{"Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "Service Worker"} {
+		found, _ := filepath.Glob(filepath.Join(dir, "*", p))
+		for _, f := range found {
+			os.RemoveAll(f)
+		}
+	}
+	size := int64(0)
+	filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if fi, err := d.Info(); err == nil {
+				size += fi.Size()
+			}
+		}
+		return nil
+	})
+	if size > profileMost {
+		os.RemoveAll(dir)
 	}
 }
 

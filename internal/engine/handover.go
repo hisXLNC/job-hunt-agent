@@ -271,7 +271,7 @@ func (e *Engine) HandOver() (*HandedOver, error) {
 // WriteRolesCSV writes every role as a spreadsheet file: the same content
 // as the download on the Roles page.
 func (e *Engine) WriteRolesCSV(w io.Writer) error {
-	roles, _, err := e.S.Roles(store.RoleFilter{Closed: []string{"*"}, Unread: true, Sort: "age", Limit: 20000})
+	roles, _, err := e.S.Roles(store.RoleFilter{Closed: []string{"*"}, Unread: true, Sort: "age"})
 	if err != nil {
 		return err
 	}

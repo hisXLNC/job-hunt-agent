@@ -48,7 +48,7 @@ func (c *Client) leverPostingsURL(token string) string {
 // listLever reads a whole board in one request; descriptions come with it.
 func (c *Client) listLever(ctx context.Context, b Board) ([]Posting, error) {
 	var res []leverPosting
-	if err := c.getJSON(ctx, c.leverPostingsURL(b.Token), &res); err != nil {
+	if err := c.getBoard(ctx, c.leverPostingsURL(b.Token), &res); err != nil {
 		return nil, err
 	}
 	out := make([]Posting, 0, len(res))

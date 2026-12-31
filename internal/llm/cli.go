@@ -324,15 +324,20 @@ var (
 	months   = []string{"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"}
 )
 
+// signedOutRe is how Claude Code says it isn't signed in. "Failed to
+// authenticate: OAuth session expired and could not be refreshed" once went by
+// unrecognised, and hundreds of thousands of requests failed with it.
+var signedOutRe = regexp.MustCompile(`/login|not logged in|logged out|invalid api key|authenticat|\boauth\b|session (has )?expired|token (has )?(expired|been revoked)|unauthorized|\b401\b`)
+
 func classifyCLI(msg string) error {
 	low := strings.ToLower(msg)
 	switch {
 	case strings.Contains(low, "limit") && (strings.Contains(low, "reset") || strings.Contains(low, "usage") || strings.Contains(low, "hit your")):
 		return &LimitError{Msg: "Your Claude plan is out of usage for now: " + short(msg), Until: resetTime(msg, time.Now())}
-	case strings.Contains(low, "/login") || strings.Contains(low, "not logged in") || strings.Contains(low, "invalid api key") || strings.Contains(low, "authentication"):
-		return &AuthError{"Claude Code isn't signed in, or its sign-in ran out (it said: " + short(msg) + "). Press Sign in to Claude under Settings, Connections, Claude"}
+	case signedOutRe.MatchString(low):
+		return &AuthError{Msg: "Claude Code isn't signed in, or its sign-in ran out (it said: " + short(msg) + "). Press Sign in to Claude under Settings, Connections, Claude", SignedOut: true}
 	case strings.Contains(low, "selected model") || strings.Contains(low, "model") && strings.Contains(low, "may not exist"):
-		return &AuthError{"Claude Code on this computer can't use the model you chose. The newest models need the newest Claude Code: run \"claude update\", or pick another model under Settings, Connections, Claude"}
+		return &AuthError{Msg: "Claude Code on this computer can't use the model you chose. The newest models need the newest Claude Code: run \"claude update\", or pick another model under Settings, Connections, Claude"}
 	case strings.Contains(low, "overloaded") || strings.Contains(low, "529") || strings.Contains(low, "timeout") || strings.Contains(low, "econnreset"):
 		return &TransientError{fmt.Errorf("Claude is busy: %s", short(msg))}
 	}

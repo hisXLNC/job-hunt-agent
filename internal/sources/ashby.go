@@ -42,7 +42,7 @@ func (c *Client) ashbyBoardURL(token string) string {
 // Postings the employer has unlisted are left out.
 func (c *Client) listAshby(ctx context.Context, b Board) ([]Posting, error) {
 	var res ashbyBoard
-	if err := c.getJSON(ctx, c.ashbyBoardURL(b.Token)+"?includeCompensation=true", &res); err != nil {
+	if err := c.getBoard(ctx, c.ashbyBoardURL(b.Token)+"?includeCompensation=true", &res); err != nil {
 		return nil, err
 	}
 	out := make([]Posting, 0, len(res.Jobs))

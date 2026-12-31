@@ -51,7 +51,7 @@ func (b *Brain) ReadRoles(ctx context.Context, p Person, posts []Posting) ([]Rea
 
 Your task: read each of several job postings against this person and say honestly how well they fit. Judge every posting on its own, as if it were the only one: never compare them with each other or let one change the score of another. For each requirement, point to the specific line of their CV that shows it; if nothing does, say so.
 
-` + fitRubric + "\n\n" + p.Block(),
+` + fitRubric + wantsFor(p) + "\n\n" + p.Block(),
 		Prompt: strings.TrimSpace(prompt.String()),
 		Schema: readingsShape,
 		Effort: "medium",

@@ -50,7 +50,7 @@ func (c *Client) workableURL(token string) string {
 
 func (c *Client) listWorkable(ctx context.Context, b Board) ([]Posting, error) {
 	var res workableBoard
-	if err := c.getJSON(ctx, c.workableURL(b.Token)+"?details=true", &res); err != nil {
+	if err := c.getBoard(ctx, c.workableURL(b.Token)+"?details=true", &res); err != nil {
 		return nil, err
 	}
 	var out []Posting
@@ -134,7 +134,7 @@ func (c *Client) listBambooHR(ctx context.Context, b Board) ([]Posting, error) {
 		return nil, fmt.Errorf("sources: %q is not a BambooHR company label", b.Token)
 	}
 	var res bambooList
-	if err := c.getJSON(ctx, c.bambooBase(b.Token)+"/list", &res); err != nil {
+	if err := c.getBoard(ctx, c.bambooBase(b.Token)+"/list", &res); err != nil {
 		return nil, err
 	}
 	var out []Posting
@@ -224,7 +224,7 @@ func (c *Client) listRecruitee(ctx context.Context, b Board) ([]Posting, error) 
 		return nil, fmt.Errorf("sources: %q is not a Recruitee company label", b.Token)
 	}
 	var res recruiteeOffers
-	if err := c.getJSON(ctx, c.recruiteeURL(b.Token), &res); err != nil {
+	if err := c.getBoard(ctx, c.recruiteeURL(b.Token), &res); err != nil {
 		return nil, err
 	}
 	var out []Posting

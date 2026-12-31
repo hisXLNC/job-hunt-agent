@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -465,7 +467,21 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 	if !set.On {
 		return nil
 	}
+	e.readMailLater(ctx)
 	was := set
+	if e.S.GetInt(mailLookBackKey) == 0 {
+		// Once: until 26.12.65 a message that couldn't be read was passed over
+		// for good, and while the sign-in to Claude had run out that was every
+		// one. The last two weeks are gone through again; what is on file is
+		// not read twice.
+		e.S.Set(mailLookBackKey, e.Now().Unix())
+		set.LastUID, set.LastAt = 0, 0
+		later := e.mailLater()
+		for _, id := range e.S.MailsSaying(mailUnreadSummary) {
+			later[id] = laterMail{}
+		}
+		e.S.Set(mailLaterKey, later)
+	}
 	// The first message that could not be read this time: the next check
 	// starts there, so it is not passed over for good.
 	hold := uint32(0)
@@ -542,9 +558,12 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 		}
 	}
 	sort.Slice(uids, func(i, j int) bool { return uids[i] < uids[j] })
-	if len(uids) > 400 {
-		uids = uids[len(uids)-400:]
+	// The oldest first: what is over the most for one check is the next one's.
+	more := len(uids) > mailMost
+	if more {
+		uids = uids[:mailMost]
 	}
+	var away error // Claude can't be asked: the rest is filed as it came
 	taken := 0
 	labels := map[string][]uint32{}
 	alerts, alertSeen, alertNew := e.alertsOn(), 0, 0
@@ -616,13 +635,26 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 				}
 			}
 			m2.Body = text
-			if err := e.takeMail(ctx, m2, proof); err != nil {
-				if stopsWork(err) || ctx.Err() != nil {
+			err = away
+			if away == nil {
+				err = e.takeMail(ctx, m2, proof)
+			}
+			if err != nil {
+				if ctx.Err() != nil {
 					// Try these again next time rather than lose them.
 					again(h)
 					set.Note = ""
 					keep()
 					return err
+				}
+				if stopsWork(err) {
+					// It may be an interview: the person sees it now, and it is
+					// read when Claude can be asked again.
+					away = err
+					if !e.fileMailUnread(m2, proof) {
+						again(h)
+					}
+					continue
 				}
 				if e.mailUnread(m2, err) {
 					again(h)
@@ -641,7 +673,10 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 			copyTo(c, name, labels[name])
 		}
 	}
-	set.LastAt, set.Note = now.Unix(), ""
+	set.Note = ""
+	if !more {
+		set.LastAt = now.Unix()
+	}
 	keep()
 	if alertMails > 0 {
 		e.setSourceState(srcAlerts, func(s *SourceState) { s.At, s.Seen, s.New = now.Unix(), alertSeen, alertNew })
@@ -655,9 +690,92 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 		e.S.Log(store.Activity{Kind: "mail", Text: fmt.Sprintf("Read %d new message%s about your search", taken, plural(taken))})
 	}
 	if set.Recruiters && e.recruiterScanDue() && !e.Busy("recruiters") {
-		e.Go("recruiters", "Looking through your mail for recruiters", func(ctx context.Context) error { return e.ScanRecruiters(ctx) })
+		e.Go("recruiters", "Looking through your mail for recruiters", func(ctx context.Context) error { return e.ScanRecruiters(unasked(ctx)) })
 	}
 	return nil
+}
+
+// mailMost is how many messages one check goes through; only the sender and
+// subject of most of them.
+const mailMost = 2000
+
+const (
+	mailLookBackKey   = "mail:lookback"
+	mailLaterKey      = "mail:later"
+	mailUnreadSummary = "Job Hunt couldn't read this message by itself. Open it and see what they say."
+	mailAwaySummary   = "Not read yet: Claude can't be asked right now. Open it to see what they say; it is read as soon as Claude is back."
+)
+
+// laterMail is what is remembered about a message filed unread, for when
+// Claude can be asked about it.
+type laterMail struct {
+	ReplyTo string `json:"reply_to,omitempty"`
+	Failed  bool   `json:"failed,omitempty"`
+	Tries   int    `json:"tries,omitempty"`
+}
+
+func (e *Engine) mailLater() map[int64]laterMail {
+	m := map[int64]laterMail{}
+	e.S.Get(mailLaterKey, &m)
+	return m
+}
+
+// fileMailUnread puts a message under Replies as it came, to be read when
+// Claude can be asked. It says whether the message is on file.
+func (e *Engine) fileMailUnread(m store.Mail, proof mailProof) bool {
+	m.Kind, m.State, m.Summary = "person", "new", mailAwaySummary
+	m.Doubts = e.doubts(m, proof)
+	id, isNew, err := e.S.AddMail(m)
+	if err != nil {
+		return false
+	}
+	if isNew {
+		later := e.mailLater()
+		later[id] = laterMail{ReplyTo: proof.replyTo, Failed: proof.failed}
+		e.S.Set(mailLaterKey, later)
+		e.Say(false, "An employer wrote to you", firstOf(m.FromName, m.FromAddr)+" wrote to you", firstOf(m.Subject, m.Summary), "#/replies")
+	}
+	return true
+}
+
+// readMailLater reads the messages that were filed while Claude couldn't be
+// asked, oldest first. One the person has dealt with is left as it is.
+func (e *Engine) readMailLater(ctx context.Context) {
+	later := e.mailLater()
+	ids := slices.Sorted(maps.Keys(later))
+	for _, id := range ids {
+		m, err := e.S.Mail(id)
+		if err != nil || m.State != "new" || (m.Summary != mailAwaySummary && m.Summary != mailUnreadSummary) {
+			delete(later, id)
+			continue
+		}
+		l := later[id]
+		err = e.takeMail(ctx, m, mailProof{replyTo: l.ReplyTo, failed: l.Failed})
+		if err != nil && (stopsWork(err) || ctx.Err() != nil) {
+			break
+		}
+		if l.Tries++; err == nil || l.Tries >= mailTries {
+			delete(later, id)
+			if err != nil {
+				m.Summary = mailUnreadSummary
+				e.S.SaveMail(m)
+			}
+		} else {
+			later[id] = l
+		}
+	}
+	if len(ids) > 0 {
+		e.S.Set(mailLaterKey, later)
+	}
+}
+
+// fileMail puts a message that was read on file, in place of its unread copy
+// when it had one.
+func (e *Engine) fileMail(m store.Mail) (int64, bool, error) {
+	if m.ID != 0 {
+		return m.ID, true, e.S.RefileMail(m)
+	}
+	return e.S.AddMail(m)
 }
 
 // mailTries is how often a message is tried before it is handed to the person
@@ -683,7 +801,7 @@ func (e *Engine) mailUnread(m store.Mail, why error) (again bool) {
 	e.S.Set(mailTriesKey, tries)
 	m.Kind, m.State = "person", "new"
 	m.Doubts = e.doubts(m, mailProof{})
-	m.Summary = "Job Hunt couldn't read this message by itself. Open it and see what they say."
+	m.Summary = mailUnreadSummary
 	if _, isNew, err := e.S.AddMail(m); err == nil && isNew {
 		e.Say(false, "An employer wrote to you", firstOf(m.FromName, m.FromAddr)+" wrote to you", firstOf(m.Subject, m.Summary), "#/replies")
 	}
@@ -815,19 +933,35 @@ func (e *Engine) heardFrom(p store.Person, replied bool) {
 // takeMail reads one message, files it, and moves the role it is about.
 func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) error {
 	var refs []brain.RoleRef
-	roles, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"ready", "applied", "reply", "interview", "offer"}, Sort: "stage", Limit: 80})
-	// A confirmation can be for a role the person applied to before Job Hunt
-	// prepared anything: the roles it kept at the employers the message names.
 	hay := " " + store.NormName(m.FromName+" "+m.Subject+" "+clipText(m.Body, 1500)) + " "
-	found, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"found"}, Sort: "age", Limit: 300})
-	extra := 0
-	for _, r := range found {
+	named := func(r store.Role) bool {
 		n := store.NormName(r.Company)
-		if extra < 25 && (r.CompanyID == m.CompanyID && m.CompanyID != 0 || len(n) >= 3 && strings.Contains(hay, " "+n+" ")) {
-			roles = append(roles, r)
-			extra++
+		return r.CompanyID == m.CompanyID && m.CompanyID != 0 || len(n) >= 3 && strings.Contains(hay, " "+n+" ")
+	}
+	// Every application at an employer the message names, however old, and
+	// the ones closed because no answer came: this may be the answer.
+	sent := []string{"applied", "reply", "interview", "offer"}
+	var roles []store.Role
+	have := map[int64]bool{}
+	take := func(list []store.Role, most int, fits func(store.Role) bool) {
+		for _, r := range list {
+			if most > 0 && !have[r.ID] && fits(r) {
+				roles, have[r.ID] = append(roles, r), true
+				most--
+			}
 		}
 	}
+	every := func(store.Role) bool { return true }
+	apps, _, _ := e.S.Roles(store.RoleFilter{Stages: sent, Closed: []string{"", "expired"}, Sort: "stage"})
+	take(apps, 40, named)
+	open, _, _ := e.S.Roles(store.RoleFilter{Stages: sent, Sort: "stage", Limit: 80})
+	take(open, 80, every)
+	ready, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"ready"}, Sort: "stage", Limit: 80})
+	take(ready, max(80-len(roles), 0), every)
+	// A confirmation can be for a role the person applied to before Job Hunt
+	// prepared anything: the roles it kept at the employers the message names.
+	found, _, _ := e.S.Roles(store.RoleFilter{Stages: []string{"found", "ready"}, Sort: "age", Limit: 500})
+	take(found, 25, named)
 	for _, r := range roles {
 		ref := brain.RoleRef{ID: r.ID, Company: r.Company, Title: r.Title, Stage: r.Stage}
 		if r.CompanyID == m.CompanyID {
@@ -849,7 +983,7 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 		// Not about the search after all (a newsletter from an employer, say).
 		// Remember only that it was seen.
 		m.Body, m.State = "", "done"
-		_, _, err := e.S.AddMail(m)
+		_, _, err := e.fileMail(m)
 		return err
 	}
 	switch m.Kind {
@@ -863,7 +997,7 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 		m.State = "new" // whatever it says it is, the person looks at it
 		m.Next = doubtNext
 	}
-	id, isNew, err := e.S.AddMail(m)
+	id, isNew, err := e.fileMail(m)
 	if err != nil || !isNew {
 		return err
 	}
@@ -903,12 +1037,12 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 			if r.Closed != "" {
 				e.S.Reopen(r.ID) // set aside by the program, but the person applied
 			}
-			e.MarkApplied(r.ID, "(their confirmation arrived by mail)")
+			e.markApplied(r.ID, "(their confirmation arrived by mail)", m.At)
 		}
 	case "interview", "assessment":
 		e.S.Advance(r.ID, "interview")
 		if m.Kind == "interview" {
-			e.bookFromMail(r, reading.When, reading.Link, m.At)
+			e.bookFromMail(r, reading.When, reading.Zone, reading.Link)
 		}
 	case "offer":
 		e.S.Advance(r.ID, "offer")
@@ -930,18 +1064,27 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 // bookFromMail puts a confirmed interview into Interviews, with prep, when
 // the message fixes one moment for it. The moment and the link come from
 // mail, so both are checked; an entry already there is left alone.
-func (e *Engine) bookFromMail(r store.Role, when, link string, mailAt int64) {
+func (e *Engine) bookFromMail(r store.Role, when, zone, link string) {
 	when = strings.TrimSpace(when)
 	if when == "" {
 		return
 	}
+	here := e.Now().Location()
+	loc := zoneNamed(zone)
+	named := loc != nil
+	if !named {
+		loc = here
+	}
 	var at time.Time
 	var err error
 	for _, layout := range []string{"2006-01-02T15:04", "2006-01-02T15:04:05", time.RFC3339, "2006-01-02 15:04"} {
-		if at, err = time.ParseInLocation(layout, when, e.Now().Location()); err == nil {
+		if at, err = time.ParseInLocation(layout, when, loc); err == nil {
+			named = named || layout == time.RFC3339
 			break
 		}
 	}
+	said := at.Format("15:04")
+	at = at.In(here)
 	now := e.Now()
 	if err != nil || at.Before(now) || at.After(now.AddDate(0, 0, 120)) {
 		return
@@ -957,7 +1100,14 @@ func (e *Engine) bookFromMail(r store.Role, when, link string, mailAt int64) {
 		return
 	}
 	e.S.Log(store.Activity{Kind: "talk", RoleID: r.ID, CompanyID: r.CompanyID, Text: "Added to Interviews from their message: " + at.Format("Monday 2 January, 15:04")})
-	e.Say(true, "An interview is booked", "Interview with "+r.Company+" on "+at.Format("Monday 2 January")+" at "+at.Format("15:04"), "It is in Interviews, taken from their message. Check the time against the message; your prep pack is being written.", fmt.Sprintf("#/interviews/%d", id))
+	check := "Check the time against the message"
+	switch {
+	case !named:
+		check = "The message names no time zone, so the time was taken as yours. Check it with them"
+	case said != at.Format("15:04"):
+		check = "The message says " + said + " in its own time zone, which is " + at.Format("15:04") + " for you. Check it against the message"
+	}
+	e.Say(true, "An interview is booked", "Interview with "+r.Company+" on "+at.Format("Monday 2 January")+" at "+at.Format("15:04"), "It is in Interviews, taken from their message. "+check+"; your prep pack is being written.", fmt.Sprintf("#/interviews/%d", id))
 }
 
 // appliedElsewhere records an application the person made that Job Hunt had

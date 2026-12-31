@@ -379,6 +379,7 @@ function pilot() {
   if (!cl.engine) return html`${up}<h6><span class="dot off"></span>Not connected</h6><a href="#/settings/connections" class="pl">Connect Claude</a> and Job Hunt starts searching.${ver}`;
   const jobs = s.jobs || [];
   const foot = html`<div class="foot">Watching ${s.sources} sources · ${cl.calls} requests to Claude today via ${how}${cl.engine === 'api' ? html` · $${cl.today.toFixed(2)}` : ''}</div>${ver}`;
+  if (cl.sign_in) return html`${up}<h6><span class="dot off"></span>Sign in to Claude again</h6><a href="#/settings/connections?open=claude" class="pl" title="${cl.note}">Open the sign-in</a>. New roles and messages wait unread until then.${foot}`;
   if (!cl.ok) return html`${up}<h6><span class="dot off"></span>Claude is resting</h6><a href="#/settings/connections" class="pl" title="${cl.note}">${cl.until ? html`Until ${clock(cl.until)}. ` : ''}See why</a>${foot}`;
   if (cl.done && !jobs.length) return html`${up}<h6><span class="dot off"></span>Today's Claude limit is reached</h6>New roles are still found, and read after midnight. <a href="#/settings/connections?open=claude" class="pl">Change the limit</a>${foot}`;
   if (jobs.length) {

@@ -758,7 +758,7 @@ Your task: write the body of a cover letter, in the layout the person chose for 
 1. Opening paragraph: the role and the employer by name, the person's strongest credential for it from the CV (title, licence or years of experience), and one core requirement quoted from the posting in quotation marks, with how they meet it. Never open with "I am writing to".
 2. One lead-in sentence ending with a colon, then 3 or 4 bullets, each on its own line starting "- **<a theme taken from a requirement of the posting>:** ", followed by one or two sentences on a concrete achievement from the CV: name the employer and keep its real figures.
 3. Only if the posting asks for something the CV doesn't show (a degree, certification or licence): one honest sentence on how their experience covers it and that they are open to earning it. Never claim it.
-4. Closing paragraph: why they would do well in this role at this employer, an invitation to talk, and thanks. If the person is relocating, say in one sentence when they arrive and that they are available by video until then. If their right to work is stated, say it in a few words; if it is not stated, do not mention it.
+4. Closing paragraph: why they would do well in this role at this employer, an invitation to talk, and thanks. If the person is relocating, say in one sentence when they arrive and that they are available by video until then. If their right to work is stated, say it in a few words; if it is not stated, do not mention it. Nothing else about their life goes in, even when a fact mentions it: never age, marriage, children or why they moved.
 No clichés: never "passionate", "team player", "ideal candidate" or "perfect fit".
 
 ` + voice + "\n\n" + p.Block(),
@@ -1243,6 +1243,7 @@ type MailReading struct {
 	Title   string `json:"title"`
 	// For an interview that is already fixed: when, and where to join.
 	When string `json:"when"`
+	Zone string `json:"zone"` // the time zone the message names for it; empty when it names none
 	Link string `json:"link"`
 }
 
@@ -1253,7 +1254,8 @@ var mailShape = llm.Obj(
 	"next", llm.Str("one sentence: what the person should do, with any date or deadline stated in the message; 'Nothing to do.' if nothing"),
 	"company", llm.Str("only for a receipt that is about none of the listed roles: the employer the person applied to, as the message names it; empty otherwise"),
 	"title", llm.Str("only for a receipt that is about none of the listed roles: the job title applied for, as the message names it; empty otherwise"),
-	"when", llm.Str("only when the message confirms an interview or call at one fixed date and time (not a request for availability, not a choice of several): that moment as YYYY-MM-DDTHH:MM in the time zone the message uses; empty otherwise"),
+	"when", llm.Str("only when the message confirms an interview or call at one fixed date and time (not a request for availability, not a choice of several): that moment as YYYY-MM-DDTHH:MM exactly as the message states it, not converted; empty otherwise"),
+	"zone", llm.Str("only with 'when': the time zone the message names for that time, as an IANA name such as America/Los_Angeles or an offset such as -08:00; empty when the message names none (do not guess one)"),
 	"link", llm.Str("only with 'when': the video or meeting link the message gives for it; empty if none"),
 )
 

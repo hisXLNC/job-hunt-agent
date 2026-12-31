@@ -13,7 +13,7 @@ func TestLeadsDoors(t *testing.T) {
 	origin := "chrome-extension://" + strings.Repeat("d", 32)
 	key := strings.Repeat("q", 40)
 	do(h, call{method: "POST", path: "/api/ext/hello", origin: origin, key: key, body: "{}"})
-	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true}).Code; got != 200 {
+	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true, body: `{"code":"` + strings.ToUpper(hashKey(key)[:6]) + `"}`}).Code; got != 200 {
 		t.Fatalf("approving: %d", got)
 	}
 	posts := `{"posts":[{"author":"Hannah","headline":"VP Finance at Brightwater","text":"We're hiring a tax technology lead in Toronto. <script>alert(1)</script>","url":"https://www.linkedin.com/feed/update/urn:li:activity:9/"},{"author":"Kim","text":"A lovely day for a walk by the lake."}]}`

@@ -247,6 +247,11 @@ func Apply(base CV, changes []Change) (CV, []Change) {
 			skipped = append(skipped, ch)
 			continue
 		}
+		// Written for a line that is no longer there: the CV has changed since.
+		if was, _ := Get(base, ch.ID); strings.TrimSpace(ch.Before) != "" && fold(was) != fold(ch.Before) {
+			skipped = append(skipped, ch)
+			continue
+		}
 		if a.field == "bullet" && strings.TrimSpace(ch.After) == "" {
 			removals = append(removals, removal{a.sec, a.item, a.b})
 			continue

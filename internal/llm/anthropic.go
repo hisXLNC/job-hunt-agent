@@ -154,7 +154,7 @@ func apiError(err error, model string) error {
 	}
 	switch apierr.StatusCode {
 	case 401, 403:
-		return &AuthError{"Anthropic did not accept the API key"}
+		return &AuthError{Msg: "Anthropic did not accept the API key", SignedOut: true}
 	case 429:
 		until := time.Time{}
 		if apierr.Response != nil {

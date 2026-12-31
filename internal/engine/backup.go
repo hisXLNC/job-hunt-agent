@@ -595,6 +595,9 @@ func ApplyStagedRestore(dir, dbPath string, now time.Time) *RestoreOutcome {
 		// Save what is there now, exactly as it is at this moment. Opening
 		// and closing it also folds its journal into the one file.
 		cur, err := store.Open(dbPath)
+		if err != nil && store.Damaged(err) {
+			return overDamaged(dir, dbPath, out, now, fail)
+		}
 		if err != nil {
 			return fail(fmt.Errorf("the data in use couldn't be opened to save it first: %w", err))
 		}
@@ -622,6 +625,9 @@ func ApplyStagedRestore(dir, dbPath string, now time.Time) *RestoreOutcome {
 			}
 		}
 		cur.Close()
+		if out.Saved == "" && store.Damaged(saveErr) {
+			return overDamaged(dir, dbPath, out, now, fail)
+		}
 		if out.Saved == "" {
 			return fail(fmt.Errorf("the data in use couldn't be saved first: %v", saveErr))
 		}
@@ -641,6 +647,32 @@ func ApplyStagedRestore(dir, dbPath string, now time.Time) *RestoreOutcome {
 	os.Remove(pendingNote(dir))
 	os.Remove(replacedDB(dir))
 	trace.Log("app", "restored %s; what was there is saved as %s", st.Name, out.Saved)
+	return out
+}
+
+// overDamaged puts the chosen copy in place of data too damaged to be opened
+// or copied: just when a copy is needed most. The damaged files are kept as
+// they are, among the saved copies.
+func overDamaged(dir, dbPath string, out *RestoreOutcome, now time.Time, fail func(error) *RestoreOutcome) *RestoreOutcome {
+	keep := filepath.Join(dir, "backups", "damaged-"+now.Format("20060102-150405")+".db")
+	if err := os.MkdirAll(filepath.Dir(keep), 0o700); err != nil {
+		return fail(err)
+	}
+	if err := os.Rename(dbPath, keep); err != nil {
+		return fail(fmt.Errorf("the damaged data couldn't be moved aside: %w", err))
+	}
+	for _, side := range []string{"-wal", "-shm"} {
+		if err := os.Rename(dbPath+side, keep+side); err != nil {
+			os.Remove(dbPath + side) // never beside the copy: it would be read into it
+		}
+	}
+	if err := os.Rename(pendingDB(dir), dbPath); err != nil {
+		os.Rename(keep, dbPath)
+		return fail(fmt.Errorf("the copy couldn't be moved into place: %w", err))
+	}
+	os.Remove(pendingNote(dir))
+	out.Saved = keep
+	trace.Log("app", "restored %s over damaged data, which is kept as %s", out.Staged.Name, keep)
 	return out
 }
 

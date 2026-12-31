@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -58,8 +59,17 @@ func (s *Store) MailDoubts(id int64, ds []Doubt) error {
 
 // MailSeen reports whether a message was already taken in.
 func (s *Store) MailSeen(msgID string) bool {
-	return s.Count(`SELECT COUNT(*) FROM mails WHERE msg_id = ?`, msgID) > 0
+	if s.Count(`SELECT COUNT(*) FROM mails WHERE msg_id = ?`, msgID) > 0 {
+		return true
+	}
+	var gone []string
+	s.Get(mailGoneKey, &gone)
+	return slices.Contains(gone, msgID)
 }
+
+// mailGoneKey lists the messages the person removed here, so that a second
+// look through the inbox doesn't bring them back.
+const mailGoneKey = "mail:gone"
 
 // AddMail records a message once.
 func (s *Store) AddMail(m Mail) (int64, bool, error) {
@@ -91,7 +101,41 @@ func (s *Store) SaveMail(m Mail) error {
 	return err
 }
 
+// RefileMail replaces what is on record about a message that is read again,
+// its text and warnings included. A draft written for it stays.
+func (s *Store) RefileMail(m Mail) error {
+	_, err := s.db.Exec(`UPDATE mails SET role_id=?, company_id=?, person_id=?, kind=?, summary=?, next=?, state=?, body=?, doubts=? WHERE id=?`,
+		m.RoleID, m.CompanyID, m.PersonID, m.Kind, m.Summary, m.Next, m.State, m.Body, doubtsText(m.Doubts), m.ID)
+	s.Changed("mail", "today")
+	return err
+}
+
+// MailsSaying lists the messages still waiting for the person with exactly
+// this summary, oldest first.
+func (s *Store) MailsSaying(summary string) []int64 {
+	rows, err := s.db.Query(`SELECT id FROM mails WHERE state = 'new' AND summary = ? ORDER BY at, id`, summary)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func (s *Store) DeleteMail(id int64) error {
+	var msgID string
+	if s.db.QueryRow(`SELECT msg_id FROM mails WHERE id = ?`, id).Scan(&msgID); msgID != "" {
+		var gone []string
+		s.Get(mailGoneKey, &gone)
+		gone = append(gone, msgID)
+		s.Set(mailGoneKey, gone[max(0, len(gone)-1000):])
+	}
 	_, err := s.db.Exec(`DELETE FROM mails WHERE id = ?`, id)
 	s.Changed("mail", "today")
 	return err

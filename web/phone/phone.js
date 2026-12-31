@@ -566,6 +566,6 @@ async function again() {
   if (now && now.version !== me.version && !typed()) return location.reload();
   show();
 }
-againButton.addEventListener('click', again);
+againButton.addEventListener('click', () => { if (!typed() || confirm('What you typed isn\'t saved. Load the page again without it?')) again(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !typed()) again(); });
 show();

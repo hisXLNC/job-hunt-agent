@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"jobhunt/internal/trace"
 	"math/rand/v2"
+	"net"
 	"regexp"
 	"sort"
 	"strings"
@@ -164,7 +165,18 @@ func (e *Engine) DetectBoard(ctx context.Context, id int64) error {
 	default:
 		c.BoardNote = "Couldn't check its careers page; watched through LinkedIn"
 	}
-	return e.S.SaveCompany(c)
+	return e.saveBoard(c)
+}
+
+// saveBoard keeps what was found about an employer's board and nothing else:
+// looking takes a while, and the person may have muted it meanwhile.
+func (e *Engine) saveBoard(c store.Company) error {
+	now, err := e.S.Company(c.ID)
+	if err != nil {
+		return err
+	}
+	now.BoardKind, now.BoardToken, now.BoardNote, now.BoardCheckedAt = c.BoardKind, c.BoardToken, c.BoardNote, c.BoardCheckedAt
+	return e.S.SaveCompany(now)
 }
 
 // KnownBoard reports whether an address is a page of a job system Job Hunt
@@ -197,7 +209,7 @@ func (e *Engine) SetBoardFromURL(id int64, raw string) error {
 		b = sources.Board{Kind: "page", Token: addr}
 	}
 	c.BoardKind, c.BoardToken, c.BoardNote, c.BoardCheckedAt = b.Kind, b.Token, "", e.Now().Unix()
-	return e.S.SaveCompany(c)
+	return e.saveBoard(c)
 }
 
 // ---- searching ------------------------------------------------------------------
@@ -804,8 +816,13 @@ func (e *Engine) listBoard(ctx context.Context, c store.Company, p store.Profile
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	b := sources.Board{Kind: c.BoardKind, Token: c.BoardToken}
+	if until := e.boardRest(b); until > e.Now().Unix() {
+		return nil, fmt.Errorf("%s's job board asked for a rest until %s", c.Name, time.Unix(until, 0).Format("15:04"))
+	}
 	if b.Kind != "workday" {
-		return e.Src.List(cctx, b)
+		posts, err := e.Src.List(cctx, b)
+		e.restBoard(b, err)
+		return posts, err
 	}
 	// Workday boards can hold thousands of postings; search them by the words
 	// that mark this person's field instead of walking the whole board.
@@ -1541,11 +1558,13 @@ func (e *Engine) textToRead(ctx context.Context, id int64, again bool) (r store.
 	if r.Closed == "no" || (again && r.Closed != "screened") {
 		return r, false, false, nil
 	}
+	heard := r.URL == "" // whether the posting's site answered at all
 	if len(strings.Fields(r.Description)) < 40 {
 		post := sources.Posting{Source: r.Source, Key: r.Key, URL: r.URL, NeedsDetail: true}
 		dctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		derr := e.Src.Detail(dctx, &post)
 		cancel()
+		heard = heard || siteAnswered(derr)
 		if derr == nil {
 			posted := int64(0)
 			if !post.PostedAt.IsZero() {
@@ -1562,11 +1581,12 @@ func (e *Engine) textToRead(ctx context.Context, id int64, again bool) (r store.
 		}
 		// The source's own way did not give the text: read the posting's page
 		// the way a browser would.
-		if len(strings.Fields(r.Description)) < 40 && r.URL != "" {
+		if len(strings.Fields(r.Description)) < 40 && r.URL != "" && !sources.DetailIsPage(r.Source) {
 			page := sources.Posting{Key: r.Key, URL: r.URL, NeedsDetail: true}
 			pctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 			perr := e.Src.DetailFromPage(pctx, &page)
 			cancel()
+			heard = heard || siteAnswered(perr)
 			if perr == nil && len(strings.Fields(page.Description)) >= 40 {
 				e.S.SetRoleDetail(id, page.Description, firstOf(page.ApplyURL, r.ApplyURL), firstOf(page.Pay, r.Pay, PayFromText(page.Description)), firstOf(page.Workplace, r.Workplace), r.Applicants, r.PostedAt)
 				r, _ = e.S.Role(id)
@@ -1581,14 +1601,11 @@ func (e *Engine) textToRead(ctx context.Context, id int64, again bool) (r store.
 	}
 	if len(strings.Fields(r.Description)) < 40 {
 		// Without the posting's text there is nothing to read, and Claude is
-		// not spent on a guess. It is tried again on the next two passes
-		// (sites have bad minutes); after that it is kept, unscored, for the
-		// person to open.
-		tries := "readtries:" + fmt.Sprint(id)
-		n := e.S.GetInt(tries) + 1
-		e.S.Set(tries, n)
-		if n < 3 && ctx.Err() == nil {
-			trace.Log("search", "role %d has no text yet, try %d of 3", id, n)
+		// not spent on a guess. It is tried again later (sites have bad
+		// hours, and this computer may be offline); after that it is kept,
+		// unscored, for the person to open.
+		if ctx.Err() != nil || !e.noText(id, heard) {
+			trace.Log("search", "role %d has no text yet", id)
 			return r, false, false, nil
 		}
 		e.S.Advance(id, "found")
@@ -1596,6 +1613,18 @@ func (e *Engine) textToRead(ctx context.Context, id int64, again bool) (r store.
 		return r, false, true, nil
 	}
 	return r, true, false, nil
+}
+
+// siteAnswered says whether what came of fetching a page was the site's own
+// doing, rather than no connection to it or nobody to ask.
+func siteAnswered(err error) bool {
+	var he *sources.HTTPError
+	var ne net.Error
+	var op *net.OpError
+	if errors.As(err, &he) {
+		return he.Status != 429 && he.Status < 500 // told to wait, or broken for now
+	}
+	return err == nil || !(errors.Is(err, sources.ErrNoDetail) || errors.As(err, &ne) || errors.As(err, &op) || errors.Is(err, context.DeadlineExceeded))
 }
 
 // takeReading keeps Claude's reading of a role, sets the role aside or moves
@@ -1744,7 +1773,7 @@ func (e *Engine) Prepare(ctx context.Context, id int64) error {
 	// A role not yet sent is written from the form of the CV in use now,
 	// whichever form it was read against (it may have been saved for later
 	// since). One already sent keeps the form it went out with.
-	if now := e.cvInUse(cvID); r.AppliedAt == 0 && now != cvID {
+	if now := e.CVInUse(cvID); r.AppliedAt == 0 && now != cvID {
 		cvID, reading.CVID = now, now
 		e.S.SetReading(id, r.Fit, r.Band, reading)
 	}
@@ -1844,7 +1873,7 @@ func (e *Engine) SwitchCV(ctx context.Context, roleID, cvID int64) error {
 	if _, err := e.S.CV(cvID); err != nil {
 		return err
 	}
-	cvID = e.cvInUse(cvID)
+	cvID = e.CVInUse(cvID)
 	var reading brain.Reading
 	json.Unmarshal(r.Reading, &reading)
 	reading.CVID = cvID
@@ -2002,12 +2031,23 @@ func (e *Engine) AddRole(company, title, location, url, description, source stri
 }
 
 // MarkApplied records that the person applied.
-func (e *Engine) MarkApplied(id int64, how string) error {
+func (e *Engine) MarkApplied(id int64, how string) error { return e.markApplied(id, how, 0) }
+
+// markApplied also takes the moment it happened, when that is not now: the
+// confirmation may be read days after it came.
+func (e *Engine) markApplied(id int64, how string, at int64) error {
 	r, err := e.S.Role(id)
 	if err != nil {
 		return err
 	}
-	moved, err := e.S.Advance(id, "applied")
+	now := e.Now().Unix()
+	var moved bool
+	if at <= 0 || at > now {
+		at = now
+		moved, err = e.S.Advance(id, "applied")
+	} else {
+		moved, err = e.S.AdvanceAt(id, "applied", at)
+	}
 	if err != nil {
 		return err
 	}
@@ -2016,7 +2056,7 @@ func (e *Engine) MarkApplied(id int64, how string) error {
 		if r.Applicants >= 0 {
 			text += " (" + ApplicantsText(r.Applicants) + " applicants at the time)"
 		}
-		if age := e.Now().Unix() - r.Age(); age > 0 && age < 3600 {
+		if age := at - r.Age(); age > 0 && age < 3600 {
 			text += ", inside its first hour"
 		}
 		if how != "" {
@@ -2026,7 +2066,7 @@ func (e *Engine) MarkApplied(id int64, how string) error {
 		if r.Applicants >= 0 && r.Applicants < 10 {
 			detail = "first10"
 		}
-		e.S.Log(store.Activity{Kind: "applied", RoleID: id, CompanyID: r.CompanyID, Text: text, Detail: detail})
+		e.S.Log(store.Activity{Kind: "applied", RoleID: id, CompanyID: r.CompanyID, Text: text, Detail: detail, At: at})
 		e.S.UpsertCompany(store.Company{Name: r.Company, State: "following"})
 	}
 	return nil

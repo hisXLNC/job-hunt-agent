@@ -57,9 +57,7 @@ func exists(p string) bool {
 // Windows account: it shows the key only that account can read.
 func ours(req *http.Request) {
 	req.Header.Set("X-JobHunt", "1")
-	if key := door.Key(door.Dir()); key != "" {
-		door.With(key).Show(req)
-	}
+	door.ShowOwn(req)
 }
 
 // askToStop tells the Job Hunt already running on this port to stop, and

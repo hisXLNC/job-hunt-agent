@@ -45,7 +45,8 @@ function list(d, route) {
     ${addForm()}
     <div class="col g5"><div class="col g5">
       <div class="stick"><div class="card col g4 tight"><div class="row wrap g2">
-        <a class="chip ${!q.kind && !q.know ? 'on' : ''}" href="#/people">Everyone</a>
+        <a class="chip ${!q.kind && !q.know && !q.q ? 'on' : ''}" href="#/people">Everyone</a>
+        ${q.q ? html`<a class="chip on" href="${with_(route, { q: '' })}" title="Show everyone again">${q.q}</a>` : ''}
         ${FIVE.map(k => !count(k) && q.kind !== k ? '' : html`<a class="chip ${q.kind === k ? 'on' : ''}" href="${with_(route, { kind: k, know: ''})}" title="${HINT[k]}">${KIND[k]} <span class="n">${count(k)}</span></a>`)}
         ${!count('recruiter') && q.kind !== 'recruiter' ? '' : html`<a class="chip ${q.kind === 'recruiter' ? 'on' : ''}" href="${with_(route, { kind: 'recruiter', know: ''})}">Recruiters <span class="n">${count('recruiter')}</span></a>`}
         ${!count('contact') && q.kind !== 'contact' ? '' : html`<a class="chip ${q.kind === 'contact' ? 'on' : ''}" href="${with_(route, { kind: 'contact', know: ''})}">You know them <span class="n">${count('contact')}</span></a>`}
@@ -113,7 +114,7 @@ export default {
   load(route) {
     const chars = api('profile').then(p => p.note_chars || 300).catch(() => 300);
     if (route.parts[1]) return Promise.all([api('people/' + route.parts[1]), chars]).then(([d, c]) => ({ ...d, note_chars: c }));
-    const q = route.q, u = new URLSearchParams({ size: listSize('people'), page: 1, kind: q.kind || '', know: q.know || '' });
+    const q = route.q, u = new URLSearchParams({ size: listSize('people'), page: 1, kind: q.kind || '', know: q.know || '', q: q.q || '' });
     return Promise.all([api('people?' + u), chars]).then(([d, c]) => ({ ...d, note_chars: c }));
   },
   view: (d, route) => route.parts[1] ? one(d) : list(d, route),

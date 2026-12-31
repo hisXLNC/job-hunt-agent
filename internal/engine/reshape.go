@@ -195,21 +195,12 @@ func (e *Engine) ApplyReshape(cvID int64) (int64, int, error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	var set CVSet
-	if ok, _ := e.S.Get(cvSetKey(cvID), &set); ok {
-		e.S.Set(cvSetKey(id), set)
-	}
-	src.Name += asideMark
-	if err := e.S.UpdateCV(src); err != nil {
+	if err := e.takePlace(src, id, out); err != nil {
 		return 0, 0, err
 	}
-	if err := e.S.SetCVAside(cvID, id); err != nil {
-		return 0, 0, err
-	}
-	e.moveCVIdeas(cvID, id, out)
 	doc.Made = id
 	e.S.Set(reshapeKey(cvID), doc)
-	e.S.Log(store.Activity{Kind: "cv", Text: fmt.Sprintf("Made a new form of your %s. The earlier form is kept for the roles you already applied to", strings.TrimSuffix(src.Name, asideMark))})
+	e.S.Log(store.Activity{Kind: "cv", Text: fmt.Sprintf("Made a new form of your %s. The earlier form is kept for the roles you already applied to", src.Name)})
 	e.S.Changed("you", "today")
 	return id, e.redo(waiting), nil
 }
@@ -241,9 +232,9 @@ func (e *Engine) moveCVIdeas(from, to int64, now cv.CV) {
 	}
 }
 
-// cvInUse is the form in use now of a CV: itself, or, for one set aside, the
+// CVInUse is the form in use now of a CV: itself, or, for one set aside, the
 // one that took its place (following who took whose place).
-func (e *Engine) cvInUse(id int64) int64 {
+func (e *Engine) CVInUse(id int64) int64 {
 	next := id
 	for hops := 0; hops < 20; hops++ {
 		c, err := e.S.CV(next)
@@ -271,7 +262,7 @@ func (e *Engine) UseCVAgain(id int64) (int, error) {
 	}
 	// The form in use now, following who took whose place.
 	var inUse *store.CV
-	if now := e.cvInUse(id); now != id {
+	if now := e.CVInUse(id); now != id {
 		if n, err := e.S.CV(now); err == nil {
 			inUse = &n
 		}

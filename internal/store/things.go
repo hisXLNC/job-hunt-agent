@@ -700,6 +700,11 @@ func (s *Store) SetFitTailored(id int64, fit int) {
 // Advance moves a role to a later stage. It never moves one backwards, and
 // never touches a role the person said no to.
 func (s *Store) Advance(id int64, stage string) (bool, error) {
+	return s.AdvanceAt(id, stage, s.now())
+}
+
+// AdvanceAt is Advance for something that happened at another moment.
+func (s *Store) AdvanceAt(id int64, stage string, now int64) (bool, error) {
 	if stageRank(stage) < 0 {
 		return false, fmt.Errorf("unknown stage %q", stage)
 	}
@@ -710,7 +715,6 @@ func (s *Store) Advance(id int64, stage string) (bool, error) {
 	if closed == "no" || stageRank(stage) <= stageRank(cur) {
 		return false, nil
 	}
-	now := s.now()
 	q := `UPDATE roles SET stage = ?, stage_at = ?`
 	args := []any{stage, now}
 	if stageRank(stage) >= stageRank("applied") {
@@ -737,6 +741,16 @@ func (s *Store) SetStage(id int64, stage string) error {
 	applied := 0
 	if stageRank(stage) >= stageRank("applied") {
 		applied = 1
+	}
+	// A stage picked by mistake and put right again keeps the day they applied.
+	var had int64
+	key := fmt.Sprintf("appliedwas:%d", id)
+	s.db.QueryRow(`SELECT applied_at FROM roles WHERE id = ?`, id).Scan(&had)
+	if applied == 0 && had > 0 {
+		s.Set(key, had)
+	} else if was := s.GetInt(key); applied == 1 && had == 0 && was > 0 {
+		s.db.Exec(`UPDATE roles SET applied_at = ? WHERE id = ?`, was, id)
+		s.Drop(key)
 	}
 	_, err := s.db.Exec(`UPDATE roles SET stage = ?, stage_at = ?, applied_at = CASE WHEN ? = 1 AND applied_at = 0 THEN ? WHEN ? = 0 THEN 0 ELSE applied_at END WHERE id = ?`,
 		stage, now, applied, now, applied, id)
@@ -1469,6 +1483,8 @@ func (s *Store) queryNotes(where string, args ...any) ([]Note, error) {
 func (s *Store) NoteSent(id int64, nudgeAfterDays int) error {
 	now := s.now()
 	_, err := s.db.Exec(`UPDATE notes SET state = 'sent', sent_at = ?, nudge_at = ? WHERE id = ?`, now, now+int64(nudgeAfterDays)*86400, id)
+	// What was written to the same person before is followed up by this one.
+	s.db.Exec(`UPDATE notes SET nudge_at = 0 WHERE state = 'sent' AND id < ? AND person_id = (SELECT person_id FROM notes WHERE id = ?)`, id, id)
 	s.Changed("people", "today", "progress")
 	return err
 }
@@ -1548,6 +1564,13 @@ func (s *Store) AddTalk(t Talk) (int64, error) {
 func (s *Store) SaveTalk(t Talk) error {
 	_, err := s.db.Exec(`UPDATE talks SET kind=?, title=?, at=?, minutes=?, link=?, prep=?, notes=? WHERE id=?`,
 		t.Kind, t.Title, t.At, t.Minutes, t.Link, rawStr(t.Prep, "{}"), t.Notes, t.ID)
+	s.Changed("talks", "today")
+	return err
+}
+
+// SaveTalkPrep keeps the pack written for a conversation and nothing else.
+func (s *Store) SaveTalkPrep(id int64, prep []byte) error {
+	_, err := s.db.Exec(`UPDATE talks SET prep=? WHERE id=?`, rawStr(prep, "{}"), id)
 	s.Changed("talks", "today")
 	return err
 }

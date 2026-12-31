@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -65,6 +67,12 @@ func (e *Engine) SetSchedule(sc Schedule) error {
 	return nil
 }
 
+// inHours says whether a moment is within the hours chosen for the quick check.
+func (sc Schedule) inHours(at time.Time) bool {
+	h := at.Hour()
+	return sc.From == sc.To || (sc.From < sc.To && h >= sc.From && h < sc.To) || (sc.From > sc.To && (h >= sc.From || h < sc.To))
+}
+
 // nextTimes says when the next fast check and the next full search are due.
 func (e *Engine) nextTimes() (fast, full int64) { return e.nextTimesAt(e.Now()) }
 
@@ -82,9 +90,7 @@ func (e *Engine) nextTimesAt(now time.Time) (fast, full int64) {
 	// Outside the hours the person chose, the quick check waits for them.
 	if sc.FastMinutes != 0 && sc.From != sc.To {
 		at := time.Unix(max(fast, now.Unix()), 0).In(now.Location())
-		h := at.Hour()
-		in := (sc.From < sc.To && h >= sc.From && h < sc.To) || (sc.From > sc.To && (h >= sc.From || h < sc.To))
-		if !in {
+		if !sc.inHours(at) {
 			next := time.Date(at.Year(), at.Month(), at.Day(), sc.From, 0, 0, 0, at.Location())
 			if !next.After(at) {
 				next = next.AddDate(0, 0, 1)
@@ -231,7 +237,8 @@ func (e *Engine) tick() {
 // chores are the small regular jobs that are not searching.
 func (e *Engine) chores(now time.Time) {
 	// Whether the ones that need Claude may start.
-	claude := e.LLM().Engine != "" && !e.doneForToday()
+	resting, _, _ := e.meter.Resting()
+	claude := e.LLM().Engine != "" && !resting && !e.doneForToday()
 	every := func(key string, d time.Duration) bool {
 		last := e.S.GetInt("chore:" + key)
 		if now.Unix()-last < int64(d/time.Second) {
@@ -246,8 +253,8 @@ func (e *Engine) chores(now time.Time) {
 	if e.BackupSet().Dir != "" {
 		often = 3 * time.Hour
 	}
-	if every("backup", often) {
-		go e.Backup()
+	if now.Unix()-e.S.GetInt("chore:backup") >= int64(often/time.Second) && every("backup-try", time.Hour) {
+		go e.keepCopy()
 	} else if e.BackupSet().Dir != "" && every("appsheet", 30*time.Minute) {
 		// The applications spreadsheet in the copies folder keeps up between copies.
 		go e.KeepApplicationsSheet()
@@ -263,7 +270,7 @@ func (e *Engine) chores(now time.Time) {
 	e.remindUpdate(now)
 	if every("update", 30*time.Minute) {
 		go e.CheckUpdate(e.ctx)
-	} else if u := e.NewerVersion(); u != nil && e.AutoUpdate() && e.CanInstall() && !e.anyJobBut("") && every("update-try:"+u.Version, 6*time.Hour) {
+	} else if u := e.NewerVersion(); u != nil && e.AutoUpdate() && e.CanInstall() && !e.anyJobBut("") && !e.updateHeld(u.Version) && every("update-try", time.Hour) {
 		// A version found while Job Hunt was busy is installed once it is idle.
 		e.InstallUpdate()
 	}
@@ -289,19 +296,22 @@ func (e *Engine) chores(now time.Time) {
 		e.letGoQuiet(now)
 	}
 	if e.MailSet().On && !e.heldBack("mail") && every("mail", e.MailSet().Often()) {
-		e.Go("mail", "Checking your inbox", func(ctx context.Context) error { return e.CheckMail(ctx) })
+		e.Go("mail", "Checking your inbox", func(ctx context.Context) error { return e.CheckMail(unasked(ctx)) })
 	}
 	// Career path is read again each week, from Monday; a failed try waits six hours.
-	if claude && !e.heldBack("career") && e.careerDue(now) && every("career", 6*time.Hour) {
+	if claude && !e.heldBack("career") && e.careerDue(now) && e.triesLeft("career") && every("career", 6*time.Hour) {
 		if cvs, _ := e.S.CVs(); len(cvs) > 0 {
-			e.goItself("career", "Reading where your CV can go", func(ctx context.Context) error { return e.readCareer(ctx) })
+			e.goItself("career", "Reading where your CV can go", func(ctx context.Context) error { return e.tried("career", e.readCareer(ctx)) })
 		}
+	}
+	if every("tidy", 24*time.Hour) {
+		go e.tidyData()
 	}
 	if every("use", 5*time.Minute) {
 		e.watchUse(now)
 	}
 	// Employers whose logo the free ways could not find, all at once.
-	if rest, _, _ := e.meter.Resting(); claude && !rest && !e.heldBack("sites") && now.Unix()-e.S.GetInt("chore:sites") >= 86400 && every("sites-look", 10*time.Minute) && e.sitesDue(now) && every("sites", 24*time.Hour) {
+	if claude && !e.heldBack("sites") && now.Unix()-e.S.GetInt("chore:sites") >= 86400 && every("sites-look", 10*time.Minute) && e.sitesDue(now) && every("sites", 24*time.Hour) {
 		e.goItself("sites", "", e.askForSites)
 	}
 	e.discoverEmployers(now)
@@ -320,12 +330,84 @@ func (e *Engine) chores(now time.Time) {
 		}
 	}
 	// Claude's short reading of the results, at most once a week.
-	if claude && !e.heldBack("results") && e.resultsDue(now) && every("results", 6*time.Hour) {
-		e.goItself("results", "Reading your results", func(ctx context.Context) error { return e.readResults(ctx) })
+	if claude && !e.heldBack("results") && e.resultsDue(now) && e.triesLeft("results") && every("results", 6*time.Hour) {
+		e.goItself("results", "Reading your results", func(ctx context.Context) error { return e.tried("results", e.readResults(ctx)) })
 	}
 	if !e.heldBack("boards") && !e.doneForToday() && every("boards", 24*time.Hour) {
 		e.goItself("boards", "Looking for employers' job boards", func(ctx context.Context) error { e.DetectBoards(ctx); return e.DescribeEmployers(ctx) })
 	}
+}
+
+// keepCopy makes the regular copy of the data. One that fails is said, once a
+// day, and tried again within the hour.
+func (e *Engine) keepCopy() {
+	_, err := e.Backup()
+	if err == nil {
+		e.S.Set("chore:backup", e.Now().Unix())
+		return
+	}
+	trace.Log("problem", "the copy of the data wasn't made: %v", err)
+	day := e.Now().Format("2006-01-02")
+	if e.S.GetString("backup:told") != day {
+		e.S.Set("backup:told", day)
+		e.Say(false, "Your data wasn't copied", "Job Hunt couldn't save a copy of your data", capFirst(err.Error())+". It tries again every hour.", "#/settings/app")
+	}
+}
+
+// tidyData clears away what only piles up: old lines of the record of calls
+// to Claude, marks no longer used, and folders of earlier versions.
+func (e *Engine) tidyData() {
+	now := e.Now()
+	n := e.S.ForgetCalls(now.AddDate(0, 0, -90).Unix(), now.AddDate(0, 0, -7).Unix())
+	e.S.DropLike("readtries:")
+	if e.Dir != "" {
+		// Pictures of other sites once taken for employers' logos; nothing reads them.
+		os.RemoveAll(filepath.Join(e.Dir, "logos"))
+		os.RemoveAll(filepath.Join(e.Dir, "logos2"))
+	}
+	if n > 0 {
+		trace.Log("app", "forgot %d old lines of the record of calls to Claude", n)
+	}
+	if !e.anyJobBut("") {
+		if err := e.S.Compact(); err != nil {
+			trace.Log("problem", "the data file wasn't made smaller: %v", err)
+		}
+	}
+}
+
+// weekTries is how often a weekly piece of work Claude gave no usable answer
+// for is tried again before it waits for the next week.
+const weekTries = 3
+
+type tryCount struct {
+	N  int   `json:"n"`
+	At int64 `json:"at"` // the first of them
+}
+
+func (e *Engine) triesLeft(what string) bool {
+	var t tryCount
+	e.S.Get("tries:"+what, &t)
+	return t.N < weekTries || e.Now().Unix()-t.At >= 7*86400
+}
+
+// tried counts a failure that was not for want of Claude, and passes the
+// error on.
+func (e *Engine) tried(what string, err error) error {
+	key := "tries:" + what
+	var t tryCount
+	e.S.Get(key, &t)
+	switch now := e.Now().Unix(); {
+	case err == nil:
+		if t.N > 0 {
+			e.S.Drop(key)
+		}
+	case stopsWork(err) || errors.Is(err, context.Canceled):
+	case t.N == 0 || now-t.At >= 7*86400:
+		e.S.Set(key, tryCount{N: 1, At: now})
+	default:
+		e.S.Set(key, tryCount{N: t.N + 1, At: t.At})
+	}
+	return err
 }
 
 // letGoQuiet stops chasing notes that had two follow-ups and no answer.

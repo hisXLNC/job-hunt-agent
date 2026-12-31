@@ -36,7 +36,7 @@ func (c *Client) greenhouseJobsURL(token string) string {
 // listGreenhouse reads a whole board in one request; descriptions come with it.
 func (c *Client) listGreenhouse(ctx context.Context, b Board) ([]Posting, error) {
 	var res greenhouseJobs
-	if err := c.getJSON(ctx, c.greenhouseJobsURL(b.Token)+"?content=true", &res); err != nil {
+	if err := c.getBoard(ctx, c.greenhouseJobsURL(b.Token)+"?content=true", &res); err != nil {
 		return nil, err
 	}
 	out := make([]Posting, 0, len(res.Jobs))

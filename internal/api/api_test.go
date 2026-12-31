@@ -116,7 +116,7 @@ func TestExtensionNeedsApproval(t *testing.T) {
 		t.Fatalf("without a key: got %d, want 403", got)
 	}
 	// Nothing is waiting until the panel says hello.
-	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true}).Code; got != 400 {
+	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true, body: "{}"}).Code; got != 400 {
 		t.Fatalf("approving nothing: got %d, want 400", got)
 	}
 	w := do(h, call{method: "POST", path: "/api/ext/hello", origin: origin, key: key, body: "{}"})
@@ -131,11 +131,15 @@ func TestExtensionNeedsApproval(t *testing.T) {
 	if want := strings.ToUpper(hashKey(key)[:6]); conn.Pending != want {
 		t.Fatalf("code shown %q, want %q", conn.Pending, want)
 	}
+	// Approving a code that is no longer the one asking lets nobody in.
+	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true, body: `{"code":"ABCDEF"}`}).Code; got != 400 || srv.ext().KeyHash != "" {
+		t.Fatalf("approving another code: got %d", got)
+	}
 	// Another site cannot approve it.
 	if got := do(h, call{method: "POST", path: "/api/ext/pair", origin: "https://evil.example", marker: true}).Code; got != 403 {
 		t.Fatalf("another site approving: got %d", got)
 	}
-	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true}).Code; got != 200 {
+	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true, body: `{"code":"` + strings.ToUpper(hashKey(key)[:6]) + `"}`}).Code; got != 200 {
 		t.Fatalf("approving: got %d", got)
 	}
 	if srv.ext().KeyHash != hashKey(key) {
@@ -169,7 +173,7 @@ func approvedPanel(t *testing.T, h http.Handler) func(method, path, body string)
 	t.Helper()
 	origin, key := "chrome-extension://"+strings.Repeat("d", 32), strings.Repeat("p", 40)
 	do(h, call{method: "POST", path: "/api/ext/hello", origin: origin, key: key, body: "{}"})
-	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true}).Code; got != 200 {
+	if got := do(h, call{method: "POST", path: "/api/ext/pair", marker: true, body: `{"code":"` + strings.ToUpper(hashKey(key)[:6]) + `"}`}).Code; got != 200 {
 		t.Fatalf("approving the panel: got %d", got)
 	}
 	return func(method, path, body string) *httptest.ResponseRecorder {

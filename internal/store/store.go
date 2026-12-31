@@ -502,6 +502,16 @@ func Check(path string) error {
 	return nil
 }
 
+// Damaged says whether an error means the data file itself is broken, not that
+// it is locked, away or written by a newer version.
+func Damaged(err error) bool {
+	if err == nil {
+		return false
+	}
+	low := strings.ToLower(err.Error())
+	return strings.Contains(low, "malformed") || strings.Contains(low, "not a database") || strings.Contains(low, "corrupt")
+}
+
 func (s *Store) now() int64 { return s.Now().Unix() }
 
 // ---- change notifications --------------------------------------------------
@@ -590,6 +600,9 @@ func (s *Store) Set(key string, val any) error {
 	_, err = s.db.Exec(`INSERT INTO kv(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, key, s.lock(key, string(b)))
 	return err
 }
+
+// Drop forgets a setting.
+func (s *Store) Drop(key string) { s.db.Exec(`DELETE FROM kv WHERE k = ?`, key) }
 
 func (s *Store) GetString(key string) string {
 	var v string
@@ -1319,6 +1332,44 @@ type Usage struct {
 	Calls  int     `json:"calls"`
 	Cost   float64 `json:"cost"`
 	Errors int     `json:"errors"`
+}
+
+// ForgetCalls drops the record of calls made before a moment, and of the ones
+// that failed before another. It returns how many. A few thousand at a time,
+// so nothing else waits long.
+func (s *Store) ForgetCalls(before, failedBefore int64) int {
+	total := 0
+	for {
+		res, err := s.db.Exec(`DELETE FROM llm_calls WHERE id IN (SELECT id FROM llm_calls WHERE at < ? OR (at < ? AND error != '') LIMIT 5000)`, before, failedBefore)
+		if err != nil {
+			return total
+		}
+		n, _ := res.RowsAffected()
+		if total += int(n); n < 5000 {
+			return total
+		}
+	}
+}
+
+// DropLike forgets the settings whose name starts with prefix.
+func (s *Store) DropLike(prefix string) {
+	s.db.Exec(`DELETE FROM kv WHERE substr(k, 1, ?) = ?`, len(prefix), prefix)
+}
+
+// Compact gives back the room in the data file when a good part of it is empty.
+func (s *Store) Compact() error {
+	var pages, free int64
+	s.db.QueryRow(`PRAGMA page_count`).Scan(&pages)
+	s.db.QueryRow(`PRAGMA freelist_count`).Scan(&free)
+	if free < 4000 || free < pages/5 {
+		return nil
+	}
+	if _, err := s.db.Exec(`VACUUM`); err != nil {
+		return err
+	}
+	var a, b, c any
+	s.db.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&a, &b, &c)
+	return nil
 }
 
 func (s *Store) UsageSince(since int64) Usage {
