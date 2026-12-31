@@ -17,8 +17,8 @@ import (
 
 // The searches run on Apify cost money for every posting they bring. What
 // holds them back is therefore what they cost: Apify is asked what the
-// account has used this month, quick checks go more slowly when that runs
-// ahead of the month, and at the person's limit nothing more is asked.
+// account has used this month, every search asks for only as much as the
+// month so far has room for, and at the person's limit nothing more is asked.
 
 const (
 	apifyMonthUSD = 25 // the most a month, unless the person says otherwise
@@ -30,6 +30,8 @@ const (
 	apifyQuickOverlap = 30 * time.Minute
 	apifyQuickMost    = 6 * time.Hour
 	careerEvery       = 20 * time.Hour
+	careerWaits       = 3 * 24 * time.Hour // after this long the feed's cost is kept back for it
+	apifyLeastCap     = 0.05               // a run is not started with less than this to spend
 	apifySpendKey     = "apify_spend"
 )
 
@@ -57,6 +59,12 @@ func apifyPace(spent, limit, gone float64) (quickEvery time.Duration, full bool)
 		return 4 * time.Hour, true
 	}
 	return 0, true
+}
+
+// apifyRoom is what may be spent now, in US dollars, for the limit to last the
+// month: the part of it that has come due, less what was spent.
+func apifyRoom(spent, limit, gone float64) float64 {
+	return limit*min(0.1+gone, 1) - spent
 }
 
 // spendSaid is what Apify last said one account had used.
@@ -173,12 +181,40 @@ func (e *Engine) searchApify(ctx context.Context, id, kind string, k SourceKeys,
 	if known {
 		every, full = apifyPace(spent.USD, k.apifyMonth(), float64(now.Unix()-spent.From)/float64(spent.To-spent.From))
 	}
+	room := apifyRoom(spent.USD, k.apifyMonth(), float64(now.Unix()-spent.From)/float64(max(spent.To-spent.From, 1)))
 	if kind == "fast" && (every == 0 || now.Unix()-st.FastAt < int64(every/time.Second)) {
 		return
 	}
 	if !full {
 		stats.missed(id, fmt.Sprintf("%s is left alone: the $%.0f a month you allow for Apify is used until %s", src.name, k.apifyMonth(), time.Unix(spent.To, 0).Format("2 January")))
 		return
+	}
+
+	// As many titles as there is room for. The rest keep their turn.
+	if known {
+		cost := keys.ApifyCost(id)
+		if id != "careerfeed" && keys.Has("careerfeed") && !k.off("careerfeed") && keys.ApifyToken("careerfeed") == keys.ApifyToken(id) &&
+			now.Unix()-e.sourceStates()["careerfeed"].Last["*"] >= int64(careerWaits/time.Second) {
+			room -= keys.ApifyCost("careerfeed") // it costs more at once, and would never get its turn
+		}
+		if kind == "fast" {
+			room -= float64(perFull) * cost // the next full search comes first
+		}
+		left := k.apifyMonth() - spent.USD
+		n = min(n, int(max(room, 0)/cost), int(left/apifyLeastCap))
+		if n <= 0 {
+			trace.Log("search", "%s waits: $%.2f of $%.0f spent on Apify", id, spent.USD, k.apifyMonth())
+			if kind == "full" {
+				stats.missed(id, fmt.Sprintf("%s waits, so that the $%.0f a month you allow for Apify lasts until %s", src.name, k.apifyMonth(), time.Unix(spent.To, 0).Format("2 January")))
+			}
+			return
+		}
+		// All the runs of this search together stay inside the limit.
+		runs := n
+		if id == "careerfeed" || kind == "fast" && keys.OneRun(id) {
+			runs = 1
+		}
+		keys.ApifyCap = left / float64(runs)
 	}
 
 	// How far back each title is asked for: to when it last was.

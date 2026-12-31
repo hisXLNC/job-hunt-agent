@@ -61,7 +61,7 @@ func (c *Client) findApifyIndeed(ctx context.Context, k Keys, q Query) ([]Postin
 	if days != "" {
 		in["postedWithinDays"], in["datePosted"], in["fromDays"] = days, days, days
 	}
-	items, err := c.runApify(ctx, k.ApifyIndeed, actor, in)
+	items, err := c.runApify(ctx, k.ApifyIndeed, k.apifyCap(), actor, in)
 	if len(items) == 0 {
 		return nil, err
 	}

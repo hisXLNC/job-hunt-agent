@@ -41,7 +41,7 @@ func (c *Client) findCareers(ctx context.Context, k Keys, qs []Query) ([]Posting
 	if len(titles) == 0 || len(towns) == 0 {
 		return nil, nil // never the whole feed
 	}
-	items, err := c.runApify(ctx, k.ApifyCareers, CareerActor, map[string]any{
+	items, err := c.runApify(ctx, k.ApifyCareers, k.apifyCap(), CareerActor, map[string]any{
 		"timeRange": window, "limit": n, "titleSearch": titles, "locationSearch": towns, "descriptionType": "text",
 	})
 	return parseCareers(items), err

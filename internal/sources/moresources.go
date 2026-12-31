@@ -69,6 +69,24 @@ type Keys struct {
 	IndeedActor string // that scraper; empty means IndeedActor
 	// ApifyCareers is an Apify API token, for the feed of employers' career sites.
 	ApifyCareers string
+	// ApifyCap is the most one run may charge, in US dollars; 0 = the usual.
+	ApifyCap float64
+}
+
+// ApifyCost is about the most one title costs on Apify, in US dollars: as many
+// postings as it may bring, at the scraper's price. One the person chose
+// themselves has a price Job Hunt doesn't know, so it is taken to be dear.
+func (k Keys) ApifyCost(source string) float64 {
+	actor := strings.TrimSpace(k.IndeedActor)
+	switch {
+	case source == kindCareers:
+		return 0.60 // one run for every title
+	case source == kindApify && k.OneRun(source):
+		return linkedInRunMax * 0.001
+	case source == kindApifyIndeed && (actor == "" || strings.EqualFold(actor, IndeedActor)):
+		return apifyMax * 0.0001
+	}
+	return apifyMax * 0.005
 }
 
 // ApifyToken is the token one of the searches on Apify runs with, "" for the rest.

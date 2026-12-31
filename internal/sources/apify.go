@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -34,7 +35,16 @@ const apifyMax = 25
 const linkedInRunMax = 100
 
 // apifyRunUSD is the most one run may ever charge.
-const apifyRunUSD = "1"
+const apifyRunUSD = 1.0
+
+// apifyCap is that for this run, as Apify takes it.
+func (k Keys) apifyCap() string {
+	usd := apifyRunUSD
+	if k.ApifyCap > 0 {
+		usd = min(usd, k.ApifyCap)
+	}
+	return strconv.FormatFloat(math.Floor(usd*1000)/1000, 'f', -1, 64)
+}
 
 func (c *Client) findApify(ctx context.Context, k Keys, qs []Query) ([]Posting, error) {
 	q := qs[0]
@@ -74,7 +84,7 @@ func (c *Client) findApify(ctx context.Context, k Keys, qs []Query) ([]Posting, 
 		"limitPerSource": n, "count": n, "rows": n, "maxItems": n, "scrapeCompany": false,
 		"title": q.Keywords, "location": q.Location, "publishedAt": published,
 	}
-	items, err := c.runApify(ctx, k.Apify, actor, in)
+	items, err := c.runApify(ctx, k.Apify, k.apifyCap(), actor, in)
 	if len(items) == 0 {
 		return nil, err
 	}
@@ -94,15 +104,15 @@ func (c *Client) findApify(ctx context.Context, k Keys, qs []Query) ([]Posting, 
 }
 
 // runApify starts a scraper with this input, waits for it and hands back
-// what it saved, one item a posting. A run that stopped part-way gives an
+// what it saved, one item a posting. most is what it may charge. A run that stopped part-way gives an
 // error and what it had saved by then, which was paid for.
-func (c *Client) runApify(ctx context.Context, token, actor string, in map[string]any) ([]map[string]any, error) {
+func (c *Client) runApify(ctx context.Context, token, most, actor string, in map[string]any) ([]map[string]any, error) {
 	// Started, then asked after until it is done: each call is short, though
 	// the scraper itself takes a minute or more.
 	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(token)}
 	base := c.base(kindApify, apifyHost)
 	var run apifyRun
-	path := "/v2/acts/" + url.PathEscape(strings.ReplaceAll(actor, "/", "~")) + "/runs?timeout=240&maxTotalChargeUsd=" + apifyRunUSD
+	path := "/v2/acts/" + url.PathEscape(strings.ReplaceAll(actor, "/", "~")) + "/runs?timeout=240&maxTotalChargeUsd=" + most
 	if err := c.keyedJSON(ctx, "POST", base+path, "api.apify.com"+path, headers, in, &run); err != nil {
 		// A search the scraper will not take, or a scraper that is not there,
 		// is said in Apify's own words: nothing else tells the person what to change.

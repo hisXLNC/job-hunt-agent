@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,8 @@ type apifyWorld struct {
 	spent float64
 	mute  bool // it will not say what was spent
 	runs  []apifyRunAsked
+	from  time.Time // Apify's month; none = fifteen days either side of now
+	cost  func(path string) float64
 }
 
 type apifyRunAsked struct {
@@ -61,14 +64,22 @@ func apifyStandIn(t *testing.T, e *Engine) *apifyWorld {
 		case r.URL.Path == "/v2/users/me":
 			io.WriteString(rw, `{"data":{"id":"u1"}}`)
 		case r.URL.Path == "/v2/users/me/limits" && !w.mute:
+			from := w.from
+			if from.IsZero() {
+				from = time.Now().AddDate(0, 0, -15)
+			}
 			fmt.Fprintf(rw, `{"data":{"monthlyUsageCycle":{"startAt":%q,"endAt":%q},"limits":{"maxMonthlyUsageUsd":300},"current":{"monthlyUsageUsd":%v}}}`,
-				time.Now().AddDate(0, 0, -15).UTC().Format(time.RFC3339), time.Now().AddDate(0, 0, 15).UTC().Format(time.RFC3339), w.spent)
+				from.UTC().Format(time.RFC3339), from.AddDate(0, 0, 30).UTC().Format(time.RFC3339), w.spent)
 		case r.Method == "POST":
 			var in map[string]any
 			json.NewDecoder(r.Body).Decode(&in)
 			w.runs = append(w.runs, apifyRunAsked{r.URL.Path, in})
-			if r.URL.Query().Get("maxTotalChargeUsd") != "1" {
+			most, _ := strconv.ParseFloat(r.URL.Query().Get("maxTotalChargeUsd"), 64)
+			if most <= 0 || most > 1 {
 				t.Errorf("a run without a ceiling on its cost: %s", r.URL)
+			}
+			if w.cost != nil {
+				w.spent += min(w.cost(r.URL.Path), most)
 			}
 			io.WriteString(rw, `{"data":{"id":"run1","status":"SUCCEEDED","defaultDatasetId":"ds1"}}`)
 		case r.URL.Path == "/v2/datasets/ds1/items":
@@ -166,14 +177,19 @@ func TestQuickChecksAskApify(t *testing.T) {
 		t.Fatalf("a week back: %v", li)
 	}
 
-	// Well ahead of the month: quick checks stop, full searches go on.
+	// Well ahead of the month: quick checks stop, and full searches wait too.
 	w.spent = 24
 	at = at.Add(3 * time.Hour)
 	if li, in, _ := check("fast", 0); len(li)+len(in) != 0 {
 		t.Fatal("a quick check spent on though the month's money was nearly gone")
 	}
-	if li, _, _ := check("full", 26*time.Hour); len(li) == 0 {
-		t.Fatal("a full search stopped before the limit")
+	if li, in, stats := check("full", 26*time.Hour); len(li)+len(in) != 0 || !strings.Contains(fmt.Sprint(stats), "lasts until") {
+		t.Fatalf("a full search spent on though the month's money was nearly gone, or didn't say why not: %+v", stats)
+	}
+	// A little room: fewer titles.
+	w.spent = 15.05 // the clock is nine hours on by now
+	if li, _, _ := check("full", 26*time.Hour); len(li) == 0 || len(li) > 3 {
+		t.Fatalf("with room for two or three titles, %d were asked", len(li))
 	}
 	// At the limit nothing is asked, and the search says so.
 	w.spent = 25
@@ -200,6 +216,79 @@ func TestQuickChecksAskApify(t *testing.T) {
 	at = at.Add(24 * time.Hour)
 	if li, in, _ := check("fast", 0); len(li)+len(in) != 0 {
 		t.Fatal("a quick check spent without knowing what was spent")
+	}
+}
+
+// Three full searches a day and quick checks between them stay inside the
+// limit, and go on to the month's end, whatever the scrapers charge.
+func TestApifyLastsTheMonth(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		linkedin, indeed float64
+		feed             bool
+	}{{"usual", 0.088, 0.0015, false}, {"free plan", 0.18, 0.003, false}, {"with the feed", 0.088, 0.0015, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, _ := newEngine(t)
+			setUp(t, e)
+			w := apifyStandIn(t, e)
+			ctx := context.Background()
+			at := time.Now()
+			e.Now = func() time.Time { return at }
+			w.from = at
+			w.cost = func(path string) float64 {
+				switch {
+				case strings.Contains(path, "linkedin"):
+					return tc.linkedin
+				case strings.Contains(path, "career-site"):
+					return 0.6
+				}
+				return tc.indeed
+			}
+			month := 19.0
+			ids := []string{"apify", "apifyindeed"}
+			if tc.feed {
+				ids = append(ids, "careerfeed")
+			}
+			for _, id := range ids {
+				if _, err := e.SetSource(ctx, id, SourceKeyInput{Key: "apify-token-1", On: on(true), Month: &month}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dry, feeds := 0, 0
+			for day := range 30 {
+				linkedin := 0
+				for hour := range 24 {
+					at = w.from.Add(time.Duration(day*24+hour) * time.Hour)
+					kind := "fast"
+					if hour == 7 || hour == 12 || hour == 17 {
+						kind = "full"
+					}
+					stats := RunStats{Kind: kind, ByPlace: map[string][2]int{}, ClearedBy: map[string]int{}}
+					var fresh []int64
+					e.searchKeyed(ctx, kind, e.S.Profile(), 26*time.Hour, &stats, &fresh, func(string, int, int) {})
+				}
+				for _, r := range w.take() {
+					if strings.Contains(r.path, "linkedin") {
+						linkedin++
+					} else if strings.Contains(r.path, "career-site") {
+						feeds++
+					}
+				}
+				if linkedin == 0 {
+					dry++
+				}
+			}
+			t.Logf("$%.2f spent, %d days without LinkedIn, the feed read %d times", w.spent, dry, feeds)
+			if w.spent > month || w.spent < month*0.8 {
+				t.Errorf("$%.2f of $%.0f spent", w.spent, month)
+			}
+			if dry > 12 || !tc.feed && dry > 6 {
+				t.Errorf("%d days without LinkedIn", dry)
+			}
+			if tc.feed && feeds < 6 {
+				t.Errorf("the feed was read %d times", feeds)
+			}
+		})
 	}
 }
 
