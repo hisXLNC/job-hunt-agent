@@ -26,7 +26,7 @@ func TestMailToACustomerIsToldFromMailAboutAJob(t *testing.T) {
 
 		{"Acme", "acme@acme.example", "Can we talk on Tuesday?", false},
 		{"Dana Hill", "dana@acme.example", "Your account of our talk", false},
-		{"Dana Hill", "dana@apple.com", "Quick chat on Tuesday?", false},
+		{"Dana Hill", "dana.hill@email.acme.example", "Your order of preference for a talk", false},
 		{"Acme", "no-reply@acme.example", "Your application for Account Manager", false},
 		{"Acme", "no-reply@acme.example", "Security code for your candidate account", false},
 		{"Acme", "no-reply@acme.example", "Next steps", false},
