@@ -43,6 +43,8 @@ Things that are not sent:
 - What is in your own calendar never goes to Claude.
 - Messages in your inbox that have nothing to do with your search are not opened. Job-alert e-mails are read on your
   computer and not passed to Claude.
+- Orders, receipts, sign-in alerts and app notices from a company that also hires are not opened when their sender and
+  subject show what they are.
 - The checks for messages that may be fake are made on your computer. The sender's address is compared there, and no
   service is asked about it.
 - Keys and passwords go only to the service they belong to.

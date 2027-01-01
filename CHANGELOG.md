@@ -2,6 +2,15 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 27.1.1
+
+- **Notices to you as a customer no longer count as an employer writing to you.** TestFlight invitations, orders, receipts
+  and sign-in alerts from a company that also hires stay out of Replies. Most are recognised by their sender and subject
+  on your computer, so they are neither opened nor passed to Claude.
+- The ones already waiting under Replies are taken out, and so are their notices under the bell.
+- While Claude is away, an automatic message with no word about a job in it waits without being shown. It is read once
+  Claude is back.
+
 ## 27.1.0
 
 A review of the whole program. What it found is fixed here.

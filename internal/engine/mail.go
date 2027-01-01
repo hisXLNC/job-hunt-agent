@@ -467,6 +467,7 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 	if !set.On {
 		return nil
 	}
+	e.clearCustomerMail()
 	e.readMailLater(ctx)
 	was := set
 	if e.S.GetInt(mailLookBackKey) == 0 {
@@ -619,6 +620,9 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 				}
 				continue
 			}
+			if match.personID == 0 && match.companyID != 0 && customerMail(h.fromName, h.fromAddr, h.subject) {
+				continue // from a shop or a bank the person uses, which hires too
+			}
 			m2 := store.Mail{MsgID: h.msgID, FromName: h.fromName, FromAddr: h.fromAddr, Subject: h.subject, At: h.at, PersonID: match.personID, CompanyID: match.companyID}
 			body, err := c.cmd("UID FETCH %d (UID BODY.PEEK[]<0.60000>)", h.uid)
 			if err != nil || len(body) == 0 {
@@ -712,6 +716,8 @@ type laterMail struct {
 	ReplyTo string `json:"reply_to,omitempty"`
 	Failed  bool   `json:"failed,omitempty"`
 	Tries   int    `json:"tries,omitempty"`
+	// Quiet: not shown, for nothing in it is about a job. It is read all the same.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 func (e *Engine) mailLater() map[int64]laterMail {
@@ -724,6 +730,10 @@ func (e *Engine) mailLater() map[int64]laterMail {
 // Claude can be asked. It says whether the message is on file.
 func (e *Engine) fileMailUnread(m store.Mail, proof mailProof) bool {
 	m.Kind, m.State, m.Summary = "person", "new", mailAwaySummary
+	quiet := quietMail(m)
+	if quiet {
+		m.Kind, m.State = "other", "done"
+	}
 	m.Doubts = e.doubts(m, proof)
 	id, isNew, err := e.S.AddMail(m)
 	if err != nil {
@@ -731,9 +741,11 @@ func (e *Engine) fileMailUnread(m store.Mail, proof mailProof) bool {
 	}
 	if isNew {
 		later := e.mailLater()
-		later[id] = laterMail{ReplyTo: proof.replyTo, Failed: proof.failed}
+		later[id] = laterMail{ReplyTo: proof.replyTo, Failed: proof.failed, Quiet: quiet}
 		e.S.Set(mailLaterKey, later)
-		e.Say(false, "An employer wrote to you", firstOf(m.FromName, m.FromAddr)+" wrote to you", firstOf(m.Subject, m.Summary), "#/replies")
+		if !quiet {
+			e.Say(false, "An employer wrote to you", mailNoticeTitle(m), firstOf(m.Subject, m.Summary), "#/replies")
+		}
 	}
 	return true
 }
@@ -745,7 +757,7 @@ func (e *Engine) readMailLater(ctx context.Context) {
 	ids := slices.Sorted(maps.Keys(later))
 	for _, id := range ids {
 		m, err := e.S.Mail(id)
-		if err != nil || m.State != "new" || (m.Summary != mailAwaySummary && m.Summary != mailUnreadSummary) {
+		if err != nil || (m.State != "new" && !later[id].Quiet) || (m.Summary != mailAwaySummary && m.Summary != mailUnreadSummary) {
 			delete(later, id)
 			continue
 		}
@@ -802,8 +814,12 @@ func (e *Engine) mailUnread(m store.Mail, why error) (again bool) {
 	m.Kind, m.State = "person", "new"
 	m.Doubts = e.doubts(m, mailProof{})
 	m.Summary = mailUnreadSummary
-	if _, isNew, err := e.S.AddMail(m); err == nil && isNew {
-		e.Say(false, "An employer wrote to you", firstOf(m.FromName, m.FromAddr)+" wrote to you", firstOf(m.Subject, m.Summary), "#/replies")
+	quiet := quietMail(m)
+	if quiet {
+		m.Kind, m.State = "other", "done"
+	}
+	if _, isNew, err := e.S.AddMail(m); err == nil && isNew && !quiet {
+		e.Say(false, "An employer wrote to you", mailNoticeTitle(m), firstOf(m.Subject, m.Summary), "#/replies")
 	}
 	return false
 }

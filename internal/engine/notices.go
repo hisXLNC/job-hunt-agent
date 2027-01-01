@@ -58,6 +58,19 @@ func (e *Engine) Keep(kind, title, text, page string) {
 	e.S.Changed("notices")
 }
 
+// dropNotice takes back a notice that turned out to be about nothing.
+func (e *Engine) dropNotice(page, title, text string) {
+	noticeMu.Lock()
+	defer noticeMu.Unlock()
+	b := e.noticeBook()
+	n := len(b.List)
+	b.List = slices.DeleteFunc(b.List, func(x Notice) bool { return x.Page == page && x.Title == title && x.Text == text })
+	if len(b.List) != n {
+		e.S.Set("notices", b)
+		e.S.Changed("notices")
+	}
+}
+
 // Notices lists what is kept under the bell, newest first, and how many are unread.
 func (e *Engine) Notices() ([]Notice, int) {
 	b := e.noticeBook()
