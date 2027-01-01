@@ -26,6 +26,13 @@ const kindSite = "site"
 // list with scripts, and no browser was available to read it with.
 var ErrNeedsBrowser = errors.New("sources: this page only opens in a real web browser")
 
+// turnedAway says whether a site refused the visitor, not the page: its other
+// pages would answer the same, and asking for them is what it doesn't want.
+func turnedAway(err error) bool {
+	var he *HTTPError
+	return errors.Is(err, ErrNeedsBrowser) || errors.As(err, &he) && (he.Status == 403 || he.Status == 429)
+}
+
 // Site is one page of jobs: an employer's careers page, a recruiter's
 // search, a job board.
 type Site struct {
@@ -723,6 +730,9 @@ func (c *Client) DetectPage(ctx context.Context, site string) (Board, int, error
 		// One link that looks like a job proves little; two is a list.
 		if err == nil && len(posts) >= 2 {
 			return Board{Kind: kindPage, Token: addr}, len(posts), nil
+		}
+		if turnedAway(err) {
+			break
 		}
 	}
 	return Board{}, 0, ErrNoBoard

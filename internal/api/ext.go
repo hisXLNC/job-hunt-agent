@@ -29,18 +29,18 @@ var (
 
 // sameJobLink says whether two links with the same site and path are the same
 // job. Many sites keep the job's number after the "?", so that has to agree;
-// sure says that a number did.
-func sameJobLink(a, b url.Values) (same, sure bool) {
-	clean := func(q url.Values) map[string]string {
+// sure says that a number did. One that is in the link's path as well is said already.
+func sameJobLink(u, w *url.URL) (same, sure bool) {
+	clean := func(u *url.URL) map[string]string {
 		out := map[string]string{}
-		for k, v := range q {
-			if len(v) > 0 && v[0] != "" && !trackRe.MatchString(k) {
+		for k, v := range u.Query() {
+			if len(v) > 0 && v[0] != "" && !trackRe.MatchString(k) && !(len(v[0]) >= 4 && strings.Contains(u.Path, v[0])) {
 				out[strings.ToLower(k)] = v[0]
 			}
 		}
 		return out
 	}
-	x, y := clean(a), clean(b)
+	x, y := clean(u), clean(w)
 	for k, v := range x {
 		if w, ok := y[k]; ok && !strings.EqualFold(v, w) || !ok && jobParamRe.MatchString(k) {
 			return false, false
@@ -98,15 +98,19 @@ func (s *Server) roleByURL(raw string) (store.Role, bool) {
 		}
 	}
 	base := u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
-	like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(base) + "%"
-	rows, _ := s.S.Pairs(`SELECT url, id FROM roles WHERE url LIKE ? ESCAPE '\' UNION ALL SELECT apply_url, id FROM roles WHERE apply_url LIKE ? ESCAPE '\' ORDER BY id DESC`, like, like)
+	plain := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	like := plain.Replace(base) + "%"
+	// A letter such as é is kept the way the site wrote it, as itself or as %C3%A9.
+	coded := plain.Replace(u.Scheme+"://"+u.Host+strings.TrimRight(u.EscapedPath(), "/")) + "%"
+	rows, _ := s.S.Pairs(`SELECT url, id FROM roles WHERE url LIKE ? ESCAPE '\' OR url LIKE ? ESCAPE '\' UNION ALL SELECT apply_url, id FROM roles WHERE apply_url LIKE ? ESCAPE '\' OR apply_url LIKE ? ESCAPE '\' ORDER BY id DESC`, like, coded, like, coded)
 	var maybe []store.Role
+	certain := false
 	for _, x := range rows {
 		v, err := url.Parse(x.Label)
 		if err != nil || !strings.EqualFold(v.Host, u.Host) || strings.TrimRight(v.Path, "/") != strings.TrimRight(u.Path, "/") {
 			continue
 		}
-		same, sure := sameJobLink(u.Query(), v.Query())
+		same, sure := sameJobLink(u, v)
 		if !same {
 			continue
 		}
@@ -114,13 +118,15 @@ func (s *Server) roleByURL(raw string) (store.Role, bool) {
 		if err != nil {
 			continue
 		}
-		if sure {
-			return r, true
+		if sure && !certain {
+			maybe, certain = nil, true // what only might be it no longer counts
 		}
-		maybe = append(maybe, r)
+		if sure == certain {
+			maybe = append(maybe, r)
+		}
 	}
-	// No number to go by: several jobs on one address (an employer's careers
-	// page) can't be told apart.
+	// Several jobs on one address (an employer's careers page), or under one
+	// number that is the page's own, can't be told apart.
 	for _, r := range maybe {
 		if r.CompanyID != maybe[0].CompanyID || !store.SameTitle(r.Title, r.Location, maybe[0].Title, maybe[0].Location) {
 			return none, false
@@ -252,8 +258,7 @@ func (s *Server) extRoutes(h func(string, handler)) {
 
 	h("POST /api/ext/hello", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		p := st.Profile()
-		counts, _ := st.RoleCounts()
-		return map[string]any{"ok": true, "name": p.Name, "ready": counts["ready"], "version": Version, "ext_version": extVersion()}, nil
+		return map[string]any{"ok": true, "name": p.Name, "ready": st.ReadyNow(e.Now().Unix()), "version": Version, "ext_version": extVersion()}, nil
 	})
 	// A link in the side panel to one of Job Hunt's pages: its own window comes forward on it.
 	h("POST /api/ext/open", func(w http.ResponseWriter, r *http.Request) (any, error) {

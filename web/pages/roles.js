@@ -1,8 +1,9 @@
-import { html, nextStep, tidyPlace, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs, OUT, fillName } from '../app.js';
+import { html, Safe, nextStep, tidyPlace, api, post, rings, fitPair, ago, exact, tile, toast, listSize, endless, sortHead, with_, href, stageChip, freshness, BAND, STAGE, CLOSED, fitColor, employer, shortPay, picked, redraw, LATER, dayName, applicantsText, safeUrl, app, findTabs, OUT, fillName } from '../app.js';
 
 // On a wide screen a role opened from the list shows beside it, and the list
 // stays where it was. Narrower, a title opens the role's own page.
 const WIDE = 1500;
+let adding = false, addNote = ''; // the Add a role form is open, and what it says about the posting; kept so a redraw doesn't shut it
 const wide = () => window.innerWidth >= WIDE;
 let seeing = null; // { id, d }: the role shown beside the list
 document.addEventListener('click', async ev => {
@@ -67,7 +68,8 @@ function filters(d, route) {
       <span class="row g2"><button type="button" class="btn sm" data-act="showadd" title="A role you found yourself: its employer, title and link, or the posting's text.">Add a role</button>
       <details class="menu named"><summary title="Your roles or your recruiters as a file a spreadsheet opens.">Save as a file</summary><div><a href="/api/roles.csv" download title="Every role Job Hunt knows.">Every role</a><a href="/api/recruiters.csv" download title="Recruiters and hiring managers with their e-mail, phone and LinkedIn.">Recruiters</a></div></details></span>
     </form></div>${bulk(d)}</div>
-    <form data-act="add" id="addrole" hidden class="card col g3 tight">
+    <form data-act="add" id="addrole" ${adding ? '' : new Safe('hidden')} class="card col g3 tight">
+      <p class="xs m" id="addnote" ${addNote ? '' : new Safe('hidden')}>${addNote}</p>
       <div class="grid3"><label class="field">Employer<input type="text" name="company" required></label><label class="field">Job title<input type="text" name="title" required></label><label class="field">Place<input type="text" name="location"></label></div>
       <label class="field">Link to the posting<input type="url" name="url" placeholder="https://"></label>
       <label class="field">The posting's text <span class="h">Paste it so Job Hunt can read it against your CV.</span><textarea name="description" rows="4"></textarea></label>
@@ -162,25 +164,25 @@ export default {
     const how = route.q.add;
     if ((how !== 'link' && how !== 'copied') || route.addDone) return;
     route.addDone = true;
-    const f = root.querySelector('#addrole');
-    if (!f) return;
-    f.hidden = false;
+    // The page can be drawn again while the posting is read: the form is looked up each time.
+    const form = () => document.getElementById('addrole');
+    if (!form()) return;
+    adding = true; addNote = '';
+    form().hidden = false;
     const q = route.q;
-    const set = (n, v) => { if (v && !f.elements[n].value) f.elements[n].value = String(v).slice(0, n === 'description' ? 60000 : 300); };
+    const set = (n, v) => { const x = form()?.elements[n]; if (x && v && !x.value) x.value = String(v).slice(0, n === 'description' ? 60000 : 300); };
+    const say = words => { addNote = words; const p = document.getElementById('addnote'); if (p) { p.textContent = words; p.hidden = !words; } };
     const fill = async url => {
       set('url', url); set('title', q.title); set('company', q.company); set('description', q.text);
       history.replaceState(null, '', '#/roles');
-      f.scrollIntoView({ block: 'start' });
+      form()?.scrollIntoView({ block: 'start' });
       if (!url || q.text) return;
-      const note = document.createElement('p');
-      note.className = 'xs m';
-      note.textContent = 'Reading the posting…';
-      f.prepend(note);
+      say('Reading the posting…');
       try {
         const p = await post('peek', { url });
         set('title', p.title); set('company', p.company); set('location', p.location); set('description', p.description);
-        note.textContent = p.known ? 'Job Hunt already has this role; adding it again opens it.' : 'Read from the posting. Check the boxes and press Add.';
-      } catch (e) { note.textContent = e.message; }
+        say(p.known ? 'Job Hunt already has this role; adding it again opens it.' : 'Read from the posting. Check the boxes and press Add.');
+      } catch (e) { say(e.message); }
     };
     if (how === 'copied') api('copied').then(r => fill(r.url)).catch(() => {}); else fill(q.url);
   },
@@ -200,8 +202,8 @@ export default {
     async tidy() { const r = await post('roles/tidy'); toast(r.closed ? `${r.closed} closed. They are kept here, under Ended.` : 'Nothing to clear'); },
     filter({ f, route }) { location.hash = with_(route, { q: f.q.trim(), band: f.band, minfit: f.minfit, minpay: f.minpay }); return false; },
     filterchange({ el, route }) { const f = Object.fromEntries(new FormData(el.form)); location.hash = with_(route, { q: f.q.trim(), band: f.band, minfit: f.minfit, minpay: f.minpay }); return false; },
-    showadd() { const f = document.getElementById('addrole'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); return false; },
-    async add({ f }) { const r = await post('roles', f); toast('Added. Job Hunt is reading it.'); location.hash = `#/roles/${r.id}`; return false; },
+    showadd() { adding = !adding; addNote = ''; const f = document.getElementById('addrole'); if (f) { f.hidden = !adding; document.getElementById('addnote').hidden = true; if (adding) f.querySelector('input').focus(); } return false; },
+    async add({ f }) { const r = await post('roles', f); adding = false; addNote = ''; toast('Added. Job Hunt is reading it.'); location.hash = `#/roles/${r.id}`; return false; },
     reopen: ({ d }) => post(`roles/${d.id}/reopen`).then(() => toast('Brought back')),
     rescore: ({ d }) => post('rescore', { all: !!d.all }).then(() => toast('Scoring them again. Those that fit come back as they are read.')),
     force: () => post('search/force').then(() => toast('Searching every source, a week back. Then the set-aside roles are checked again.')),

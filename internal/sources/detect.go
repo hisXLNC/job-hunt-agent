@@ -64,8 +64,11 @@ func (c *Client) Detect(ctx context.Context, name, site string) (Board, error) {
 			if ctx.Err() != nil {
 				return Board{}, ctx.Err()
 			}
+			if turnedAway(err) {
+				break
+			}
 			if err != nil {
-				continue // a missing or guarded page is not an answer
+				continue // a missing page is not an answer
 			}
 			if b, ok := ParseBoardURL(final.String()); ok {
 				return b, nil // the careers address redirects to the board

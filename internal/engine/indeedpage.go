@@ -147,11 +147,11 @@ func (e *Engine) boardRest(b sources.Board) int64 {
 }
 
 // restBoard leaves a job board alone for as long as it asked, or two hours,
-// after it refused a request as one too many.
-func (e *Engine) restBoard(b sources.Board, err error) {
+// after it refused a request as one too many. It says whether it did refuse.
+func (e *Engine) restBoard(b sources.Board, err error) bool {
 	var he *sources.HTTPError
-	if !errors.As(err, &he) || he.Status != 429 && he.Status != 403 {
-		return
+	if errors.As(err, &he) && he.Status != 429 && he.Status != 403 || he == nil && !errors.Is(err, sources.ErrNeedsBrowser) {
+		return false
 	}
 	now := e.Now()
 	m := map[string]int64{}
@@ -162,11 +162,12 @@ func (e *Engine) restBoard(b sources.Board, err error) {
 		}
 	}
 	wait := 2 * time.Hour
-	if he.Wait > 0 {
+	if he != nil && he.Wait > 0 {
 		wait = min(max(he.Wait, 10*time.Minute), 24*time.Hour)
 	}
 	m[b.Kind+":"+b.Token] = now.Add(wait).Unix()
 	e.S.Set("board_rest", m)
+	return true
 }
 
 // watchDue reports whether a look at the boards is due, and marks it begun.

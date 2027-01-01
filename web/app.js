@@ -687,13 +687,14 @@ export async function reload(quiet) {
   try {
     const data = await page.load(route);
     if (seq !== loadSeq || !root.isConnected) return;
-    app.data = data;
+    app.data = data; app.drawn = route;
     const keep = root.scrollTop, was = quiet ? held(root) : null;
     root.innerHTML = page.view(data, route).s;
     if (quiet) root.scrollTop = keep;
     giveBack(root, was || {});
     document.getElementById('title').textContent = typeof page.title === 'function' ? page.title(data, route) : page.title;
-    document.getElementById('sub').textContent = page.sub ? page.sub(data, route) : '';
+    const sub = document.getElementById('sub');
+    sub.title = sub.textContent = page.sub ? page.sub(data, route) : ''; // the whole line, where a narrow window cuts it
     wayBack(page, route, root);
     const head = document.getElementById('head');   // the welcome screen has none
     if (head) head.innerHTML = page.head ? page.head(data, route).s : '';
@@ -703,7 +704,7 @@ export async function reload(quiet) {
   } catch (e) {
     if (seq !== loadSeq || !root.isConnected) return;
     document.getElementById('title').textContent = typeof page.title === 'string' ? page.title : 'Job Hunt';
-    document.getElementById('sub').textContent = '';
+    document.getElementById('sub').textContent = document.getElementById('sub').title = '';
     if (document.getElementById('head')) document.getElementById('head').innerHTML = '';
     root.innerHTML = html`<div class="body"><div class="card empty"><h3>This page couldn't load</h3><p>${e.message}</p><p class="mt4"><button class="btn" data-act="_retry">Try again</button></p></div></div>`.s;
   }
@@ -743,6 +744,7 @@ function giveBack(root, was) {
 export function redraw() {
   const root = document.getElementById('page');
   if (!root || !app.page || !app.data) return;
+  if (app.drawn !== app.route) return; // the next page is on its way: what is loaded is the last one's
   const keep = root.scrollTop, was = held(root);
   root.innerHTML = app.page.view(app.data, app.route).s;
   root.scrollTop = keep;
@@ -852,23 +854,38 @@ async function navigate() {
   assistantRoute();
 }
 
+// A choice that was not taken shows what is saved again.
+function unchoose(el) {
+  if (el.dataset.on !== 'change') return;
+  if (el.type === 'checkbox') el.checked = el.defaultChecked;
+  else if (el.type === 'file') el.value = '';
+  else if (el.tagName === 'SELECT') for (const o of el.options) o.selected = o.defaultSelected;
+}
+
 // Clicks, form submits and changes are routed to the page's actions by name.
 async function act(el, ev, name, extra = {}) {
   if (name === '_retry') return reload();
   const fn = app.page?.actions?.[name];
   if (!fn) return;
   ev.preventDefault();
-  if (el.dataset.confirm && !confirm(el.dataset.confirm)) return;
+  // The next page is still loading, so this was pressed on the last one: it must not count for the next.
+  if (app.drawn !== app.route && (ev.type === 'click' || ev.type === 'submit') && el.closest('#page')) return;
+  if (el.dataset.confirm && !confirm(el.dataset.confirm)) { unchoose(el); return; }
   const btn = el.tagName === 'FORM' ? el.querySelector('button[type=submit],button:not([type])') : el;
   const was = btn?.textContent;
   if (btn && btn.tagName === 'BUTTON') { btn.disabled = true; if (el.dataset.busy || btn.dataset.busy) btn.textContent = el.dataset.busy || btn.dataset.busy; }
+  // A choice is being saved: drawn again meanwhile, it shows what is saved, not what may still be refused.
+  const choice = el.dataset.on === 'change' && !el.closest('form');
+  if (choice) el.setAttribute('data-sent', '');
   try {
     const res = await fn({ el, d: el.dataset, ev, route: app.route, data: app.data, ...extra });
     // What was just sent is drawn fresh; anything else typed on the page stays.
-    if (res !== false) { (el.closest('form') || el.closest('.card') || el).setAttribute('data-sent', ''); await refreshState(); await reload(true); }
+    if (res !== false) { (el.closest('form') || el).setAttribute('data-sent', ''); await refreshState(); await reload(true); }
   } catch (e) {
+    unchoose(el);
     toast(e.message, true);
   } finally {
+    if (choice) el.removeAttribute('data-sent');
     if (btn && btn.isConnected && btn.tagName === 'BUTTON') { btn.disabled = false; if (was && btn.textContent !== was) btn.textContent = was; }
   }
 }
@@ -931,7 +948,7 @@ document.addEventListener('keydown', ev => {
     case 'k': case 'ArrowUp': if (rows.length) { ev.preventDefault(); moveCursor(cursor - 1); } break;
     case 'Enter': if (row && t === document.body) { const a = row.querySelector('a.t'); if (a) location.hash = a.getAttribute('href'); } break;
     case 'x': if (press('td.pick input')) ev.preventDefault(); break;
-    case 'p': press('[data-act=prepare]'); break;
+    case 'p': if (Date.now() - goKey < 1200) location.hash = '#/people'; else press('[data-act=prepare]'); break;
     case 'a': press('[data-act=applied]'); break;
     case 'n': press('[data-act=no]'); break;
     case 'o': { const a = row?.querySelector('a[target=_blank]'); if (a) window.open(a.href, '_blank', 'noopener'); break; }

@@ -146,6 +146,12 @@ function one(l) {
   </div></div>`;
 }
 
+// "I sent it" under a note: what went out is what is in the box, saved or not.
+async function keep(el, route) {
+  const form = el.closest('form'), body = form?.querySelector('textarea')?.value || '';
+  if (body.trim()) await put(`leads/${route.parts[1]}`, { which: form.dataset.which, subject: form.querySelector('[name=subject]')?.value || '', body });
+}
+
 export default {
   back: route => route.parts[1] && ['#/leads', 'Leads'],
   title: (d, route) => (route.parts[1] ? title(d) : 'Leads'),
@@ -170,7 +176,7 @@ export default {
       await put(`leads/${route.parts[1]}`, { which: form.dataset.which, subject: form.querySelector('[name=subject]').value, body });
       await copy(body);
     },
-    step: ({ d, route }) => post(`leads/${route.parts[1]}/${d.step}`, { on: !!d.to }).then(() => {
+    step: ({ el, d, route }) => keep(el, route).then(() => post(`leads/${route.parts[1]}/${d.step}`, { on: !!d.to })).then(() => {
       if (d.to && d.step === 'sent') toast('Noted. In a week with no answer, the follow-up is ready.');
     }),
     again: ({ route }) => post(`leads/${route.parts[1]}/again`),

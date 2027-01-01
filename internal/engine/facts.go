@@ -89,45 +89,59 @@ func PayPerYear(pay string) int {
 		return 0
 	}
 	pay = plainSpaces.Replace(pay)
-	low := strings.ToLower(pay)
-	top := 0.0
-	for _, m := range moneyRe.FindAllStringSubmatch(pay, -1) {
-		if thousandsRe.MatchString(m[1]) {
-			m[1] = strings.Map(func(r rune) rune {
+	low := notPayRe.ReplaceAllString(strings.ToLower(pay), " ")
+	top, topEnd := 0.0, 0
+	for _, at := range moneyRe.FindAllStringSubmatchIndex(low, -1) {
+		figure := low[at[2]:at[3]]
+		if thousandsRe.MatchString(figure) {
+			figure = strings.Map(func(r rune) rune {
 				if r < '0' || r > '9' {
 					return -1
 				}
 				return r
-			}, m[1])
+			}, figure)
 		}
-		n, err := strconv.ParseFloat(m[1], 64)
+		n, err := strconv.ParseFloat(figure, 64)
 		if err != nil {
 			continue
 		}
-		if m[2] != "" {
+		if at[4] >= 0 {
 			n *= 1000
 		}
 		if n > top {
-			top = n
+			top, topEnd = n, at[1]
 		}
 	}
 	w := place.Worth(payCurrency(pay))
-	switch {
-	case top == 0:
+	if top == 0 {
 		return 0
-	case (strings.Contains(low, "hour") || strings.Contains(low, "/h")) && top < 1500*w:
-		// "$95,000 annually, 40 hours per week" is not pay by the hour.
-		return int(top * 2080)
-	case perTwoWeeksRe.MatchString(low) && top >= 200*w && top < 20000*w:
-		return int(top * 26)
-	case perWeekRe.MatchString(low) && top >= 200*w && top < 10000*w:
-		return int(top * 52)
-	case perDayRe.MatchString(low) && top >= 60*w && top < 5000*w:
-		return int(top * 230)
-	case perHalfMonthRe.MatchString(low) && top < 20000*w:
-		return int(top * 24)
-	case strings.Contains(low, "month") && top < 40000*w:
-		return int(top * 12)
+	}
+	// What the figure is for stands next to it: the first such word after it
+	// that fits its size, else the last one before it ("Hourly rate: $45").
+	// How often it is paid out ("paid biweekly") counts only when nothing else
+	// does. "$5,000 a month, paid biweekly" is pay by the month.
+	type said struct{ rank, times int }
+	best := said{rank: 1 << 30}
+	for _, p := range payPeriods {
+		if top < p.from*w || p.to > 0 && top >= p.to*w {
+			continue
+		}
+		for _, at := range p.re.FindAllStringIndex(low, -1) {
+			rank := at[0] - topEnd
+			if rank < 0 {
+				rank = 10000 + topEnd - at[0]
+			}
+			if paidOutRe.MatchString(low[:at[0]]) {
+				rank += 100000
+			}
+			if rank < best.rank {
+				best = said{rank, p.times}
+			}
+		}
+	}
+	switch {
+	case best.times > 0:
+		return int(top * float64(best.times))
 	case top < 400*w && !strings.Contains(low, "month") && !perYearRe.MatchString(low):
 		return int(top * 2080)
 	}
@@ -135,6 +149,24 @@ func PayPerYear(pay string) int {
 }
 
 var (
+	// payPeriods are what a figure can be for, how many of them a year has,
+	// and the sizes of figure that go with it. Of two at one place the first counts.
+	payPeriods = []struct {
+		re       *regexp.Regexp
+		from, to float64
+		times    int
+	}{
+		{regexp.MustCompile(`hour|/h|\bhrs?\b`), 0, 1500, 2080},
+		{perTwoWeeksRe, 200, 20000, 26},
+		{perWeekRe, 200, 10000, 52},
+		{perDayRe, 60, 5000, 230},
+		{perHalfMonthRe, 0, 20000, 24},
+		{regexp.MustCompile(`month`), 0, 40000, 12},
+		{perYearRe, 10000, 0, 1},
+	}
+	// notPayRe is what says how long the work is, or what comes on top of the pay.
+	notPayRe       = regexp.MustCompile(`\b\d+(?:\.\d+)?(?:\s?(?:-|–|to)\s?\d+(?:\.\d+)?)?[\s-]?(?:hours?|hrs?|h|days?)\s?(?:/|per|an?|each|every)\s?(?:week|wk|day|month)\b|\b(?:annual|yearly|monthly|weekly|daily)\s(?:performance\s|incentive\s)?(?:bonus(?:es)?|incentives?|leave|vacation|allowances?|stipend|per diem)\b`)
+	paidOutRe      = regexp.MustCompile(`\b(?:paid|payable|payments?|payroll)\s*(?:out\s*)?(?:is\s*)?$`)
 	perTwoWeeksRe  = regexp.MustCompile(`\bbi-?\s?weekly\b|\b(?:every|per) (?:two|2) weeks\b|\bfortnight`)
 	perWeekRe      = regexp.MustCompile(`(?:/|\b(?:per|an?|each)\s)\s?(?:week|wk)\b|\bweekly\b`)
 	perDayRe       = regexp.MustCompile(`(?:/|\b(?:per|an?|each)\s)\s?day\b|\bdaily\b|\bday rate\b`)

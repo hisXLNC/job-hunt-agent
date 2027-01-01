@@ -278,7 +278,7 @@ type Metered struct {
 	sem     chan struct{}
 	resting time.Time
 	restMsg string
-	out     *AuthError // the sign-in has run out; nil when it hasn't
+	out     *AuthError // the sign-in has run out, or the model chosen is refused; nil when neither
 	outs    int        // how often in a row that was found, a wait apart
 	outAt   time.Time
 }
@@ -310,16 +310,28 @@ func (m *Metered) Resting() (bool, string, time.Time) {
 func (m *Metered) SignInNeeded() (bool, string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.out == nil {
+	if m.out == nil || !m.out.SignedOut {
 		return false, ""
 	}
 	return true, m.out.Msg
 }
 
-// Wake clears a pause, for when the person changes how Claude is connected.
+// Wake clears a pause, for when the person changes something about Claude.
 func (m *Metered) Wake() {
 	m.mu.Lock()
 	m.resting, m.outs = time.Time{}, 0
+	if m.out != nil && !m.out.SignedOut {
+		m.out = nil
+	}
+	m.mu.Unlock()
+}
+
+// Fresh forgets that the sign-in was refused: the person has signed in again,
+// or reaches Claude another way now. If it is refused again, that is found at
+// the next request.
+func (m *Metered) Fresh() {
+	m.mu.Lock()
+	m.resting, m.outs, m.out = time.Time{}, 0, nil
 	m.mu.Unlock()
 }
 
@@ -349,7 +361,8 @@ func (m *Metered) held(ctx context.Context) error {
 	return &LimitError{Msg: m.restMsg, Until: m.resting}
 }
 
-// signedOut starts or lengthens the pause after the sign-in was refused.
+// signedOut starts or lengthens the pause after the sign-in was refused, or
+// the model: neither comes right by asking again.
 func (m *Metered) signedOut(auth *AuthError, asked time.Time) {
 	m.mu.Lock()
 	if m.out == nil {
@@ -362,7 +375,7 @@ func (m *Metered) signedOut(auth *AuthError, asked time.Time) {
 	}
 	m.out = auth
 	m.mu.Unlock()
-	if m.SignedOut != nil {
+	if m.SignedOut != nil && auth.SignedOut {
 		m.SignedOut(auth.Msg)
 	}
 }
@@ -462,7 +475,7 @@ func (m *Metered) Do(ctx context.Context, req Request) (Response, error) {
 			m.mu.Unlock()
 		}
 		var auth *AuthError
-		if errors.As(err, &auth) && auth.SignedOut {
+		if errors.As(err, &auth) {
 			m.signedOut(auth, start)
 		}
 	} else {

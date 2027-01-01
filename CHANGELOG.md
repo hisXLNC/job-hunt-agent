@@ -2,6 +2,43 @@
 
 The newest version is first. The release build publishes the top section as the release's notes.
 
+## 27.1.2
+
+Another look through the whole program. Three of these faults came with 27.1.0: the missing Submit card, the closing, and
+the skipped messages.
+
+**Replies and interviews**
+
+- **A message that couldn't be read at the first try is tried again.** An older one could be skipped for good. Your inbox
+  is gone through once more, two weeks back.
+- A doubtful message that waits for you is listed under Replies. It was counted there and not shown.
+- "Tomorrow at 2" counts from the day the message was sent, not the day Job Hunt reads it.
+- A message that came before your note no longer counts as the answer to it.
+- An interview can be at a place. Type an address where the link goes. Interviews up to a year ahead are listed, and every
+  past one can be shown.
+
+**The side panel**
+
+- **The Submit application card is back.** Reload the extension, or restart the browser, to get it.
+- The panel knows more roles by their link, on BambooHR, Workable, SmartRecruiters and Jobvite, and where the address has
+  accents or the job's number twice.
+
+**What you type**
+
+- "I sent it" keeps the words in the box, saved or not.
+- "Write it again" on a follow-up writes a follow-up. It used to write a first note, as if you had never been in touch.
+- On the phone, half-typed notes and letters stay when the page is drawn again.
+- Add a role stays open while the page behind it changes, and a setting that couldn't be saved goes back to what it was.
+
+**Searching and the rest**
+
+- **A failed reading no longer makes Job Hunt close.** A fault in one role leaves the others alone.
+- Ask Claude can't add anything to the end of a web address it opens. Words after a space got past the check before.
+- Pay is read by the word next to the figure, so "$5,000 a month, paid biweekly" is pay by the month.
+- A site that turns Job Hunt away is left alone at once, and a paid Apify run is not lost to a short fault there.
+- Roles saved for later no longer count as ready to send.
+- "Applied", marked by mistake and taken back, leaves no trace in your numbers.
+
 ## 27.1.1
 
 - **Notices to you as a customer no longer count as an employer writing to you.** TestFlight invitations, orders, receipts

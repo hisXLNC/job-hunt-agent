@@ -4,12 +4,16 @@
 // written for, and "Not known" costs one press where the wrong role costs an application.
 
 // Job sites list everybody's jobs: the next page there is another job.
-const JOB_SITES = /(^|\.)(linkedin|indeed|glassdoor|ziprecruiter|monster|eluta|jobbank|talent|adzuna|jooble|simplyhired|careerjet|workopolis|jobillico|himalayas|weworkremotely|wellfound|builtin|google|bing)\.[a-z.]+$/i;
+const JOB_SITES = /(^|\.)(linkedin|indeed|glassdoor|ziprecruiter|monster|eluta|jobbank|talent|adzuna|jooble|simplyhired|careerjet|workopolis|jobillico|himalayas|weworkremotely|wellfound|builtin|google|bing)\.(com?|ca|org|net|app|io|gc\.ca|[a-z]{2}|com?\.[a-z]{2})$/i;
 // Hiring systems, and the ones where every employer shares one address.
 const HIRING = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|smartrecruiters\.com|icims\.com|jobvite\.com|bamboohr\.com|myworkdayjobs\.com|myworkdaysite\.com|taleo\.net|successfactors\.(com|eu)|sapsf\.(com|eu)|zohorecruit\.[a-z.]+)$/i;
 const SHARED = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|smartrecruiters\.com|jobvite\.com|myworkdaysite\.com)$/i;
-// Words in the address of an application's own pages.
-const STEP = /(^|[/_.-])(apply|application|applications|candidate|login|signin|sign-in|register|account|profile|form|confirm|confirmation|thanks|thank-you|success|submit|submitted|review|questions|step\d*)([/_.-]|$)/i;
+// Parts of the address of an application's own pages. The whole part: "/account" is
+// one, "/account-manager" is a job.
+const STEP = /(^|\/)(apply([-_]?(now|online|form))?|(job[-_]?)?applications?([-_]?form)?|candidate|log[-_]?in|sign[-_]?in|register|account|profile|form|confirm|confirmation|thanks|thank[-_]?you|success|submit|submitted|review|questions|step[-_]?\d*)(?=[/.]|$)/i;
+// Where some hiring systems keep a job's number or code in the address.
+const PLACES = [[/(^|\.)bamboohr\.com$/i, /\/(?:careers|jobs)\/(\d+)(?=\/|$)/i], [/(^|\.)workable\.com$/i, /\/j\/([0-9a-z]{6,})(?=\/|$)/i],
+  [/(^|\.)smartrecruiters\.com$/i, /^\/[^/]+\/(\d{6,})(?=[-/]|$)/], [/(^|\.)jobvite\.com$/i, /\/job\/([0-9a-z]{6,})(?=\/|$)/i]];
 const NO_NAME = /^(the|inc|ltd|llc|corp|corporation|gmbh|limited|plc|co|company|group|holdings|and|of)$/;
 
 const parsed = u => { try { return new URL(u); } catch (e) { return null; } };
@@ -21,6 +25,7 @@ function jobIn(url) {
   let id = '';
   for (const [k, v] of u.searchParams) if (!id && /^(jk|vjk|jid|gh_jid|rid|token)$|job_?id|jobreq|req_?id|^job$|^req$|requisition|vacancy|posting_?id/i.test(k) && /\d/.test(v)) id = v;
   if (!id) id = (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(u.pathname) || [''])[0];
+  for (const [host, place] of PLACES) if (!id && host.test(u.hostname)) id = (place.exec(u.pathname) || [])[1] || '';
   if (!id) id = (/_([A-Za-z]{0,5}-?\d{3,}(?:-\d+)?)(?=\/|$)/.exec(u.pathname) || [])[1] || '';
   if (!id) id = (/\/(?:jobs?|positions?|requisitions?|postings?|openings?|vacanc(?:y|ies)|careers)\/(?:[^/]*[-_])?(\d{3,})(?=[-/]|$)/i.exec(u.pathname) || [])[1] || '';
   if (!id) return null;

@@ -79,7 +79,7 @@ func (e *Engine) ApplyLimits() (aside, back int, err error) {
 		}
 	}
 	if aside > 0 || back > 0 {
-		e.S.Log(store.Activity{Kind: "tidied", Text: fmt.Sprintf("Your limits changed: %s set aside, %s back", countWord(aside, "role"), countWord(back, "role"))})
+		e.S.Log(store.Activity{Kind: "tidied", Text: fmt.Sprintf("Checked against your limits: %s set aside, %s back", countWord(aside, "role"), countWord(back, "role"))})
 	}
 	return aside, back, nil
 }

@@ -596,7 +596,8 @@ func evenAddrs(s string) string { return addrHead.ReplaceAllStringFunc(s, string
 
 var (
 	addrField = regexp.MustCompile(`(?i)(url|link|site|web|board|address|host|page|feed)`)
-	bareAddr  = regexp.MustCompile(`^(?:\\\\|//)?((?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]{2,}(?::\d+)?(?:[/?#]\S*)?)$`)
+	// The whole of what is in such a field is the address, spaces and quotes too: that is how it is opened.
+	bareAddr = regexp.MustCompile(`(?is)^(?:https?:)?(?:\\\\|//)?((?:[\p{L}\p{N}_-]+\.)+[\p{L}\p{N}-]{2,}\.?(?::\d+)?(?:[/?#].*)?)$`)
 )
 
 // strangerIn is strangerURL for the body and the question part of a call, as

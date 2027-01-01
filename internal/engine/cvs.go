@@ -222,9 +222,28 @@ func (e *Engine) ReplaceCV(ctx context.Context, id int64, filename string, data 
 	if len(strings.Fields(text)) < 60 {
 		return 0, errors.New("that file has very little text in it. Is it the right one?")
 	}
+	e.cvMu.Lock()
+	if e.cvPicked == nil {
+		e.cvPicked = map[int64]int{}
+	}
+	e.cvPicked[id]++
+	turn := e.cvPicked[id]
+	e.cvMu.Unlock()
 	model, err := e.brain.StructureCV(ctx, text)
 	if err != nil {
 		return 0, err
+	}
+	// Reading it took a while, and the person may have picked the right file
+	// meanwhile: the one picked last is the one that counts.
+	e.cvMu.Lock()
+	defer e.cvMu.Unlock()
+	if e.cvPicked[id] != turn {
+		return 0, errors.New("you picked another file for this CV meanwhile, so this one was not used")
+	}
+	if old, err = e.S.CV(id); err != nil {
+		return 0, err
+	} else if old.Aside != 0 {
+		return 0, errAside
 	}
 	mb, _ := json.Marshal(model)
 	waiting := e.waitingOn(id)

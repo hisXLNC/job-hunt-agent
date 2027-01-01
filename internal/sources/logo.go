@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 // An employer's picture is its own icon, taken from its own website the way
@@ -54,6 +55,48 @@ var (
 	attrRe    = regexp.MustCompile(`(?is)\b(rel|href|sizes|type)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))`)
 )
 
+type oneLookKey struct{}
+
+// oneLook remembers the home pages opened while one employer's logo is looked
+// for. The steps of a look ask for the same page again; the site is asked once.
+type oneLook struct {
+	mu    sync.Mutex
+	pages map[string]frontPage
+}
+
+type frontPage struct {
+	page  []byte
+	final *url.URL
+	err   error
+}
+
+// OneLook starts such a look: what is done with the context it returns shares
+// the pages.
+func OneLook(ctx context.Context) context.Context {
+	return context.WithValue(ctx, oneLookKey{}, &oneLook{pages: map[string]frontPage{}})
+}
+
+// frontPage opens a site's home page, or gives the one this look already has.
+// Running out of time is not an answer and is not remembered.
+func (c *Client) frontPage(ctx context.Context, address string) ([]byte, *url.URL, error) {
+	look, _ := ctx.Value(oneLookKey{}).(*oneLook)
+	if look != nil {
+		look.mu.Lock()
+		p, ok := look.pages[address]
+		look.mu.Unlock()
+		if ok {
+			return p.page, p.final, p.err
+		}
+	}
+	page, final, err := c.fetch(ctx, "GET", address, "text/html", nil)
+	if look != nil && ctx.Err() == nil {
+		look.mu.Lock()
+		look.pages[address] = frontPage{page, final, err}
+		look.mu.Unlock()
+	}
+	return page, final, err
+}
+
 // Logo fetches the icon of the site at host: the picture and its kind
 // ("image/png" and the like). Only ordinary pictures are accepted.
 //
@@ -71,9 +114,12 @@ func (c *Client) Logo(ctx context.Context, host, mustName string) ([]byte, strin
 		}
 	}
 	var tries []string
-	page, final, err := c.fetch(ctx, "GET", base.String(), "text/html", nil)
+	page, final, err := c.frontPage(ctx, base.String())
 	if mustName != "" && (err != nil || !pageNames(page, mustName) || parked(page, host) || final != nil && !Belongs(OwnSite(final.String()), mustName)) {
 		return nil, "", errors.New("sources: not the employer's site")
+	}
+	if turnedAway(err) {
+		return nil, "", err // its icon is behind the same door
 	}
 	if err == nil {
 		if final != nil {

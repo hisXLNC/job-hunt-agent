@@ -288,7 +288,7 @@ func (e *Engine) ScanRecruiters(ctx context.Context) error {
 	// Only senders whose mail looks like it is about work are opened.
 	var list []*senderSeen
 	for _, s := range senders {
-		if recruitWordRe.MatchString(s.subject) || !customerMail(s.name, s.addr, s.subject) && e.matchMail(s.name, s.addr, s.subject).companyID != 0 {
+		if recruitWordRe.MatchString(s.subject) || !customerMail(s.name, s.addr, s.subject) && e.matchMail(s.name, s.addr, s.subject, 0).companyID != 0 {
 			list = append(list, s)
 		}
 	}

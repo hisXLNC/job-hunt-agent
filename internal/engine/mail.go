@@ -473,13 +473,16 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 	if e.S.GetInt(mailLookBackKey) == 0 {
 		// Once: until 26.12.65 a message that couldn't be read was passed over
 		// for good, and while the sign-in to Claude had run out that was every
-		// one. The last two weeks are gone through again; what is on file is
+		// one; until 27.1.2 one older than two days was, after a single failed
+		// try. The last two weeks are gone through again; what is on file is
 		// not read twice.
 		e.S.Set(mailLookBackKey, e.Now().Unix())
 		set.LastUID, set.LastAt = 0, 0
 		later := e.mailLater()
 		for _, id := range e.S.MailsSaying(mailUnreadSummary) {
-			later[id] = laterMail{}
+			if _, ok := later[id]; !ok {
+				later[id] = laterMail{}
+			}
 		}
 		e.S.Set(mailLaterKey, later)
 	}
@@ -540,6 +543,7 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 		}
 	}
 	now := e.Now()
+	labels := e.lateLabels(set)
 	since := now.Add(-14 * 24 * time.Hour)
 	if set.LastAt > 0 {
 		since = time.Unix(set.LastAt, 0).Add(-48 * time.Hour)
@@ -566,7 +570,6 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 	}
 	var away error // Claude can't be asked: the rest is filed as it came
 	taken := 0
-	labels := map[string][]uint32{}
 	alerts, alertSeen, alertNew := e.alertsOn(), 0, 0
 	alertMails := 0
 	for start := 0; start < len(uids) && ctx.Err() == nil; start += 50 {
@@ -610,7 +613,7 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 					continue
 				}
 			}
-			match := e.matchMail(h.fromName, h.fromAddr, h.subject)
+			match := e.matchMail(h.fromName, h.fromAddr, h.subject, h.at)
 			if !match.relevant {
 				continue
 			}
@@ -655,7 +658,7 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 					// It may be an interview: the person sees it now, and it is
 					// read when Claude can be asked again.
 					away = err
-					if !e.fileMailUnread(m2, proof) {
+					if !e.fileMailUnread(m2, proof, mailPlace{UID: h.uid, Box: set.Box, Validity: set.Validity}) {
 						again(h)
 					}
 					continue
@@ -678,7 +681,9 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 		}
 	}
 	set.Note = ""
-	if !more {
+	// Only what has come since is looked for next time. One that has to be
+	// tried again, or a check that was stopped, leaves the day where it was.
+	if !more && hold == 0 && ctx.Err() == nil {
 		set.LastAt = now.Unix()
 	}
 	keep()
@@ -704,7 +709,7 @@ func (e *Engine) CheckMail(ctx context.Context) error {
 const mailMost = 2000
 
 const (
-	mailLookBackKey   = "mail:lookback"
+	mailLookBackKey   = "mail:lookback2"
 	mailLaterKey      = "mail:later"
 	mailUnreadSummary = "Job Hunt couldn't read this message by itself. Open it and see what they say."
 	mailAwaySummary   = "Not read yet: Claude can't be asked right now. Open it to see what they say; it is read as soon as Claude is back."
@@ -718,6 +723,46 @@ type laterMail struct {
 	Tries   int    `json:"tries,omitempty"`
 	// Quiet: not shown, for nothing in it is about a job. It is read all the same.
 	Quiet bool `json:"quiet,omitempty"`
+	// Place is where it is in the inbox, for its label.
+	Place mailPlace `json:"place,omitzero"`
+}
+
+// mailPlace is a message's number in the inbox. It holds for that folder
+// only, and only until the mail service numbers it anew.
+type mailPlace struct {
+	UID      uint32 `json:"uid,omitempty"`
+	Box      string `json:"box,omitempty"`
+	Validity uint32 `json:"validity,omitempty"`
+	Label    string `json:"label,omitempty"`
+}
+
+const mailLabelKey = "mail:label"
+
+// labelLater remembers the label of a message that was read after it was
+// filed, when the inbox wasn't open: the next check puts it on.
+func (e *Engine) labelLater(msgID string, at mailPlace) {
+	if at.Label = e.labelFor(msgID); at.Label == "" || at.UID == 0 || !e.MailSet().Labels {
+		return
+	}
+	var list []mailPlace
+	e.S.Get(mailLabelKey, &list)
+	e.S.Set(mailLabelKey, append(list, at))
+}
+
+// lateLabels are those, for the inbox as it is open now.
+func (e *Engine) lateLabels(set MailSet) map[string][]uint32 {
+	out := map[string][]uint32{}
+	var list []mailPlace
+	if e.S.Get(mailLabelKey, &list); len(list) == 0 {
+		return out
+	}
+	e.S.Drop(mailLabelKey)
+	for _, at := range list {
+		if at.Box == set.Box && at.Validity == set.Validity {
+			out[at.Label] = append(out[at.Label], at.UID)
+		}
+	}
+	return out
 }
 
 func (e *Engine) mailLater() map[int64]laterMail {
@@ -728,7 +773,7 @@ func (e *Engine) mailLater() map[int64]laterMail {
 
 // fileMailUnread puts a message under Replies as it came, to be read when
 // Claude can be asked. It says whether the message is on file.
-func (e *Engine) fileMailUnread(m store.Mail, proof mailProof) bool {
+func (e *Engine) fileMailUnread(m store.Mail, proof mailProof, at mailPlace) bool {
 	m.Kind, m.State, m.Summary = "person", "new", mailAwaySummary
 	quiet := quietMail(m)
 	if quiet {
@@ -741,7 +786,7 @@ func (e *Engine) fileMailUnread(m store.Mail, proof mailProof) bool {
 	}
 	if isNew {
 		later := e.mailLater()
-		later[id] = laterMail{ReplyTo: proof.replyTo, Failed: proof.failed, Quiet: quiet}
+		later[id] = laterMail{ReplyTo: proof.replyTo, Failed: proof.failed, Quiet: quiet, Place: at}
 		e.S.Set(mailLaterKey, later)
 		if !quiet {
 			e.Say(false, "An employer wrote to you", mailNoticeTitle(m), firstOf(m.Subject, m.Summary), "#/replies")
@@ -768,7 +813,9 @@ func (e *Engine) readMailLater(ctx context.Context) {
 		}
 		if l.Tries++; err == nil || l.Tries >= mailTries {
 			delete(later, id)
-			if err != nil {
+			if err == nil {
+				e.labelLater(m.MsgID, l.Place)
+			} else if cur, gone := e.S.Mail(id); gone == nil && cur.State == m.State {
 				m.Summary = mailUnreadSummary
 				e.S.SaveMail(m)
 			}
@@ -869,8 +916,8 @@ var (
 )
 
 // matchMail decides, from the envelope alone, whether a message has to do
-// with the search.
-func (e *Engine) matchMail(fromName, fromAddr, subject string) mailMatch {
+// with the search. at is when it was sent.
+func (e *Engine) matchMail(fromName, fromAddr, subject string, at int64) mailMatch {
 	var m mailMatch
 	domain := ""
 	if i := strings.LastIndexByte(fromAddr, '@'); i >= 0 {
@@ -891,7 +938,7 @@ func (e *Engine) matchMail(fromName, fromAddr, subject string) mailMatch {
 		}
 		for _, p := range people {
 			if strings.EqualFold(strings.TrimSpace(p.Name), strings.TrimSpace(name)) {
-				e.heardFrom(p, replied)
+				e.heardFrom(p, replied, at)
 				m.relevant, m.handled, m.personID = true, true, p.ID
 				return m
 			}
@@ -930,8 +977,13 @@ func (e *Engine) matchMail(fromName, fromAddr, subject string) mailMatch {
 var receiptRe = regexp.MustCompile(`(?i)\b(thank(?:s| you) for (?:applying|your application|your interest in)|application (?:received|confirmation|submitted|has been received)|we(?: have|'ve)? received your application|your application (?:to|for|with|at|has been)|successfully applied)\b`)
 
 // heardFrom records that someone accepted or answered on LinkedIn.
-func (e *Engine) heardFrom(p store.Person, replied bool) {
+// at is when they did. A message from before the note was sent is no answer to it
+// (an hour is allowed for: a note can be marked as sent some time after it was).
+func (e *Engine) heardFrom(p store.Person, replied bool, at int64) {
 	if n, err := e.S.LatestNote(p.ID); err == nil && n.State == "sent" && replied {
+		if at > 0 && n.SentAt > at+3600 {
+			return
+		}
 		e.S.NoteReplied(n.ID)
 		e.S.Log(store.Activity{Kind: "reply", PersonID: p.ID, CompanyID: p.CompanyID, Text: p.Name + " answered your note"})
 		return
@@ -986,9 +1038,18 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 			refs = append(refs, ref)
 		}
 	}
-	reading, err := e.brain.ReadMail(ctx, e.Person(), brain.Mail{From: strings.TrimSpace(m.FromName + " <" + m.FromAddr + ">"), Subject: m.Subject, Body: m.Body}, refs)
+	reading, err := e.brain.ReadMail(ctx, e.Person(), brain.Mail{From: strings.TrimSpace(m.FromName + " <" + m.FromAddr + ">"), Subject: m.Subject, Body: m.Body, Came: cameOn(m.At, e.Now().Location())}, refs)
 	if err != nil {
 		return err
+	}
+	seen := false
+	if m.ID != 0 {
+		// It was on file already, and the person can have dealt with it meanwhile.
+		cur, err := e.S.Mail(m.ID)
+		if err != nil {
+			return nil // removed
+		}
+		seen = m.State == "new" && cur.State != "new"
 	}
 	// No reply is written here: the person asks for one when they want it.
 	m.Kind, m.Summary, m.Next, m.RoleID = reading.Kind, reading.Summary, reading.Next, reading.RoleID
@@ -1013,6 +1074,9 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 		m.State = "new" // whatever it says it is, the person looks at it
 		m.Next = doubtNext
 	}
+	if seen {
+		m.State = "done"
+	}
 	id, isNew, err := e.fileMail(m)
 	if err != nil || !isNew {
 		return err
@@ -1025,7 +1089,7 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 	}
 	if m.PersonID != 0 {
 		if p, err := e.S.Person(m.PersonID); err == nil {
-			e.heardFrom(p, true)
+			e.heardFrom(p, true, m.At)
 		}
 	}
 	if m.RoleID == 0 && m.Kind == "receipt" {
@@ -1075,6 +1139,15 @@ func (e *Engine) takeMail(ctx context.Context, m store.Mail, proof mailProof) er
 		e.Say(plain != "", firstOf(plain, "An employer wrote to you"), r.Company+" wrote to you", firstOf(m.Summary, m.Subject), "#/replies")
 	}
 	return nil
+}
+
+// cameOn is the day a message was sent, as it is told to Claude: "Thursday" in
+// it means the Thursday after that day, and it may be read days later.
+func cameOn(at int64, loc *time.Location) string {
+	if at <= 0 {
+		return ""
+	}
+	return time.Unix(at, 0).In(loc).Format("Monday 2 January 2006, 15:04")
 }
 
 // bookFromMail puts a confirmed interview into Interviews, with prep, when
@@ -1202,7 +1275,7 @@ func (e *Engine) PasteMail(ctx context.Context, from, subject, body string, role
 			m.CompanyID = r.CompanyID
 		}
 	} else {
-		m.CompanyID = e.matchMail(m.FromName, m.FromAddr, m.Subject).companyID
+		m.CompanyID = e.matchMail(m.FromName, m.FromAddr, m.Subject, m.At).companyID
 	}
 	if e.S.MailSeen(m.MsgID) {
 		return 0, errors.New("that message is already here")

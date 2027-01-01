@@ -140,8 +140,30 @@ func (e *Engine) DraftNote(ctx context.Context, personID int64, purpose, channel
 	if err != nil {
 		return store.Note{}, err
 	}
+	// "Write it again" names no purpose: it is the draft's own. To somebody the
+	// person has written to, a first note would read as if they never had.
+	notes, _ := e.S.Notes(personID)
+	var last, sent store.Note
+	for _, n := range notes {
+		last = n
+		if n.SentAt > 0 {
+			sent = n
+		}
+	}
 	if purpose == "" {
-		purpose = brain.PurposeIntro
+		switch {
+		case last.State == "draft" && last.Purpose != "":
+			purpose, channel = last.Purpose, firstOf(channel, last.Channel)
+			if roleID == 0 {
+				roleID = last.RoleID
+			}
+		case last.State == "replied":
+			purpose = brain.PurposeThanks
+		case last.SentAt > 0:
+			purpose = brain.PurposeNudge
+		default:
+			purpose = brain.PurposeIntro
+		}
 	}
 	if channel == "" {
 		channel = "linkedin"
@@ -157,14 +179,12 @@ func (e *Engine) DraftNote(ctx context.Context, personID int64, purpose, channel
 		}
 	}
 	earlier := ""
-	if purpose == brain.PurposeNudge {
-		if n, err := e.S.LatestNote(personID); err == nil {
-			earlier = n.Body
-			if roleID == 0 {
-				roleID = n.RoleID
-			}
-			channel = n.Channel
+	if purpose == brain.PurposeNudge && sent.ID != 0 {
+		earlier = sent.Body
+		if roleID == 0 {
+			roleID = sent.RoleID
 		}
+		channel = sent.Channel
 	}
 	msg, err := e.brain.Note(ctx, e.Person(), brain.Target{Name: p.Name, Title: p.Title, Company: p.Company, Kind: p.Kind, Why: p.Why}, purpose, channel, post, earlier)
 	if err != nil {
@@ -472,6 +492,8 @@ func (e *Engine) ICS(id int64) (string, []byte, error) {
 	fmt.Fprintf(&b, "SUMMARY:%s\r\nDESCRIPTION:%s\r\n", esc.Replace(title), esc.Replace(desc))
 	if u := safeURL(t.Link); u != "" {
 		fmt.Fprintf(&b, "URL:%s\r\n", u)
+	} else if t.Link != "" {
+		fmt.Fprintf(&b, "LOCATION:%s\r\n", esc.Replace(t.Link))
 	}
 	b.WriteString("BEGIN:VALARM\r\nTRIGGER:-PT30M\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
 	return fileNameExt("ics", title), []byte(b.String()), nil

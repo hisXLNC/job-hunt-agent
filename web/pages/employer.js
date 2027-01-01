@@ -16,7 +16,8 @@ function postings(d, route) {
   const by = SORT[q.sort];
   if (by) { const dir = q.dir === 'up' ? -1 : 1; rows = rows.map((r, i) => [by(r), i, r]).sort((a, b) => (a[0] < b[0] ? -dir : a[0] > b[0] ? dir : a[1] - b[1])).map(x => x[2]); }
   const shown = rows.slice(0, listSize('employer'));
-  const wide = window.innerWidth >= 1280;
+  const room = document.getElementById('page')?.clientWidth || window.innerWidth;
+  const wide = room >= 1000, roomy = room >= 860; // else the title would be cut to a word
   const chip = (key, label, n) => !n && key && (q.show || '') !== key ? '' : html`<a class="chip ${(q.show || '') === key ? 'on' : ''}" href="${with_(route, { show: key})}">${label} ${n}</a>`;
   const th = (key, label, w) => html`<th style="${w ? `width:${w}` : ''}"><a class="${q.sort === key ? 'on' : ''}" href="${with_(route, { sort: key, dir: q.sort === key && q.dir !== 'up' ? 'up' : ''})}">${label}${q.sort === key ? (q.dir === 'up' ? ' ▲' : ' ▼') : ''}</a></th>`;
   const sel = (name, label, opts) => html`<select name="${name}" aria-label="${label}" data-on="change" data-act="filter" class="mini"><option value="">${label}: any</option>${opts.map(([v, t]) => html`<option value="${v}" ${q[name] == v ? 'selected' : ''}>${t}</option>`)}</select>`;
@@ -24,9 +25,9 @@ function postings(d, route) {
   return html`<div class="card span p0">
     <div class="row wrap filters g2" style="padding:8px 14px"><h4 class="grow">Postings</h4>${chip('', 'All', all.length)}${chip('open', 'Open', open.length)}${chip('applied', 'Applied', applied.length)}${chip('earlier', 'Earlier', earlier.length)}
       ${sel('where', 'Where', Object.entries(WHERE))}${types.length ? sel('type', 'Type', types.map(t => [t, t])) : ''}</div>
-    <table class="tbl today long"><thead><tr>${th('role', 'Role')}${wide ? html`<th style="width:15%">Part of the company</th>` : ''}<th style="width:68px">Where</th><th style="width:104px">Type</th>${th('pay', 'Pay', payWidth(all.map(r => r.pay)) + 'px')}${th('fit', 'Fit', '94px')}${th('posted', 'Posted', '70px')}${th('applicants', 'Applicants', '90px')}<th style="width:158px">Where it stands</th></tr></thead>
+    <table class="tbl today long"><thead><tr>${th('role', 'Role')}${wide ? html`<th style="width:15%">Part of the company</th>` : ''}${roomy ? html`<th style="width:68px">Where</th><th style="width:104px">Type</th>` : ''}${th('pay', 'Pay', payWidth(all.map(r => r.pay)) + 'px')}${th('fit', 'Fit', '94px')}${th('posted', 'Posted', '70px')}${th('applicants', 'Applicants', '90px')}<th style="width:158px">Where it stands</th></tr></thead>
       <tbody>${shown.length ? shown.map(r => html`<tr><td><a class="t" href="#/roles/${r.id}" title="${r.title}">${r.title}</a></td>${wide ? html`<td class="ink2" title="${r.division}">${r.division || ''}</td>` : ''}
-        <td>${WHERE[r.workplace] || ''}</td><td>${r.job_type || ''}</td><td title="${r.pay}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td><td>${pair(r)}</td>
+        ${roomy ? html`<td>${WHERE[r.workplace] || ''}</td><td>${r.job_type || ''}</td>` : ''}<td title="${r.pay}">${shortPay(r.pay) || html`<span class="m" title="The posting names no pay.">—</span>`}</td><td>${pair(r)}</td>
         <td title="${exact(r.posted_at || r.first_seen_at)}">${short(r.posted_at || r.first_seen_at)}</td><td>${r.applicants >= 0 ? html`<span style="${r.applicants < 10 ? 'color:var(--hot);font-weight:600' : ''}">${applicantsText(r.applicants)}</span>` : html`<span class="m">—</span>`}</td>
         <td>${r.gone_at && !r.closed ? html`<span class="chip">Taken down</span>` : r.applied_at && !r.closed && r.stage === 'applied' ? html`<span class="chip blue">Applied ${day(r.applied_at)}</span>` : stageChip(r)}</td></tr>`)
         : html`<tr><td colspan="9"><div class="empty" style="padding:22px"><h3>${all.length ? 'Nothing matches' : 'No postings seen yet'}</h3><p>${all.length ? html`<a href="${href(route.parts.join('/'))}">Show all</a>` : 'When this employer posts something that could suit you, it shows up here.'}</p></div></td></tr>`}</tbody></table>

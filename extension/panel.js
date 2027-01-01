@@ -601,7 +601,7 @@ function readyHere(tabId) {
   const rd = ready[tabId];
   if (!rd || !tab || tab.id !== tabId) return rd || null;
   const role = page.kind === 'role' ? page.role.id : 0;
-  if (Date.now() - rd.at > 2 * 3600 * 1000 || !['role', 'unknown'].includes(page.kind) || role !== rd.role || !page.url || !sameTrip(page.url, rd.url)) { delete ready[tabId]; return null; }
+  if (Date.now() - rd.at > 2 * 3600 * 1000 || !['role', 'unknown'].includes(page.kind) || role !== rd.role || !page.url || (page.url !== rd.url && !sameTrip(page.url, '', { url: rd.url }, ''))) { delete ready[tabId]; return null; }
   return rd;
 }
 function keepReady(t, p) {

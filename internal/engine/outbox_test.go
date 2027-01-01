@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"jobhunt/internal/brain"
 	"jobhunt/internal/sources"
@@ -28,6 +29,8 @@ type writeIMAP struct {
 	boxes  map[string]bool
 	copied map[string][]string // label → uids copied
 	log    []string
+	// sent is when a message came; one listed here is found only when the search reaches back that far.
+	sent map[int]time.Time
 }
 
 func newWriteIMAP(msgs map[int]string) *writeIMAP {
@@ -112,9 +115,12 @@ func (f *writeIMAP) serve(c net.Conn) {
 			f.copied[m[2]] = append(f.copied[m[2]], strings.Split(m[1], ",")...)
 			ok()
 		case strings.HasPrefix(up, "UID SEARCH"):
+			since, _ := time.Parse("UID SEARCH SINCE 2-Jan-2006", rest)
 			fmt.Fprintf(c, "* SEARCH")
 			for uid := range f.msgs {
-				fmt.Fprintf(c, " %d", uid)
+				if at, known := f.sent[uid]; !known || !at.Before(since) {
+					fmt.Fprintf(c, " %d", uid)
+				}
 			}
 			fmt.Fprintf(c, "\r\n")
 			ok()

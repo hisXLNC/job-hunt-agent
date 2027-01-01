@@ -149,7 +149,7 @@ func (c *Client) PageLogo(ctx context.Context, host, mustName string) ([]byte, s
 	if b := c.Base["logo"]; b != "" { // tests point this at their own server
 		base = b + "/"
 	}
-	page, final, err := c.fetch(ctx, "GET", base, "text/html", nil)
+	page, final, err := c.frontPage(ctx, base)
 	if err != nil {
 		return nil, "", err
 	}

@@ -796,7 +796,7 @@ func (e *Engine) talkEvent(t store.Talk) gEvent {
 	}
 	desc = append(desc, "Your prep pack: "+e.BaseURL+fmt.Sprintf("#/interviews/%d", t.ID), "Kept up to date by Job Hunt.")
 	return gEvent{
-		Summary: talkSummary(t), Description: strings.Join(desc, "\n"), Location: safeURL(t.Link),
+		Summary: talkSummary(t), Description: strings.Join(desc, "\n"), Location: t.Link,
 		Start: rfc(t.At, loc), End: rfc(t.At+int64(gMinutes(t.Minutes))*60, loc),
 		Reminders:          &gReminders{Overrides: gReminderPlan(t.At, loc)},
 		ExtendedProperties: &gExt{Private: map[string]string{"jobhunt": "talk", "jobhuntTalk": strconv.FormatInt(t.ID, 10)}},

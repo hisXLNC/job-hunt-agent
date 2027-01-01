@@ -276,7 +276,7 @@ func (e *Engine) Logo(ctx context.Context, id int64) (data []byte, kind string, 
 	defer func() { logoMu.Lock(); delete(logoBusy, id); logoMu.Unlock() }()
 	// The look goes on when the page that asked is redrawn and stops waiting,
 	// so the answer is kept for the next time.
-	ctx = context.WithoutCancel(ctx)
+	ctx = sources.OneLook(context.WithoutCancel(ctx))
 
 	sites, guesses := e.employerSites(id)
 	shown := e.shownLogo(id)

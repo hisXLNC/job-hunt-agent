@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -842,6 +843,9 @@ func (e *Engine) listBoard(ctx context.Context, c store.Company, p store.Profile
 			if firstErr == nil {
 				firstErr = err
 			}
+			if e.restBoard(b, err) {
+				break // it refused: the other words wait as well
+			}
 			continue
 		}
 		for _, post := range posts {
@@ -1329,7 +1333,7 @@ func (e *Engine) readAll(ctx context.Context, ids []int64, stats *RunStats) {
 			defer wg.Done()
 			for chunk := range work {
 				stop := false
-				for _, res := range e.readGroup(ctx, chunk) {
+				for _, res := range e.readSafely(ctx, chunk) {
 					// Whether Claude read it: a posting whose text has not
 					// come yet is no failure, and no sign of Claude either.
 					scored := false
@@ -1414,6 +1418,21 @@ type readResult struct {
 	id             int64
 	kept, prepared bool
 	err            error
+}
+
+// readSafely is readGroup, where a fault in this program is an answer like any
+// other: a reader runs on its own, and would take the whole program with it.
+func (e *Engine) readSafely(ctx context.Context, ids []int64) (out []readResult) {
+	defer func() {
+		if p := recover(); p != nil {
+			trace.Log("problem", "reading roles %v broke off: %v\n%s", ids, p, debug.Stack())
+			out = make([]readResult, len(ids))
+			for i, id := range ids {
+				out[i] = readResult{id: id, err: fmt.Errorf("a fault in Job Hunt: %v", p)}
+			}
+		}
+	}()
+	return e.readGroup(ctx, ids)
 }
 
 // readGroup reads a few roles. One role is read on its own; several are read
@@ -1773,7 +1792,11 @@ func (e *Engine) Prepare(ctx context.Context, id int64) error {
 	// A role not yet sent is written from the form of the CV in use now,
 	// whichever form it was read against (it may have been saved for later
 	// since). One already sent keeps the form it went out with.
-	if now := e.CVInUse(cvID); r.AppliedAt == 0 && now != cvID {
+	now := e.CVInUse(cvID)
+	if c, err := e.S.CV(now); err == nil && c.Aside != 0 {
+		now = p.CVs[0].ID // removed, with none in its place: nothing new is written from it
+	}
+	if r.AppliedAt == 0 && now != cvID {
 		cvID, reading.CVID = now, now
 		e.S.SetReading(id, r.Fit, r.Band, reading)
 	}

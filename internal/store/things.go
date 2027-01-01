@@ -743,10 +743,13 @@ func (s *Store) SetStage(id int64, stage string) error {
 		applied = 1
 	}
 	// A stage picked by mistake and put right again keeps the day they applied.
+	// "Applied" itself picked by mistake, and taken back the same day, is no such day.
 	var had int64
 	key := fmt.Sprintf("appliedwas:%d", id)
 	s.db.QueryRow(`SELECT applied_at FROM roles WHERE id = ?`, id).Scan(&had)
-	if applied == 0 && had > 0 {
+	if applied == 0 && had > 0 && now-had < 86400 {
+		s.Drop(key)
+	} else if applied == 0 && had > 0 {
 		s.Set(key, had)
 	} else if was := s.GetInt(key); applied == 1 && had == 0 && was > 0 {
 		s.db.Exec(`UPDATE roles SET applied_at = ? WHERE id = ?`, was, id)
@@ -1126,6 +1129,11 @@ func (s *Store) RoleCounts() (map[string]int, error) {
 	return out, rows.Err()
 }
 
+// ReadyNow counts the roles ready to send now: not the ones saved for later.
+func (s *Store) ReadyNow(now int64) int {
+	return s.Count(`SELECT COUNT(*) FROM roles WHERE closed = '' AND stage = 'ready' AND later_until <= ?`, now)
+}
+
 // OpenRoleKeys lists open, listed roles from one source at one company, for
 // working out which postings were taken down.
 func (s *Store) OpenRoleKeys(companyID int64, source string) (map[string]int64, error) {
@@ -1454,8 +1462,10 @@ func (s *Store) NotesForRole(roleID int64) ([]Note, error) {
 }
 
 // NotesDue lists sent notes whose follow-up time has come.
+// NotesDue lists the notes it is time to follow up. One whose follow-up is
+// written already is that draft's business.
 func (s *Store) NotesDue(now int64) ([]Note, error) {
-	return s.queryNotes(`WHERE state = 'sent' AND nudge_at > 0 AND nudge_at <= ? ORDER BY nudge_at`, now)
+	return s.queryNotes(`WHERE state = 'sent' AND nudge_at > 0 AND nudge_at <= ? AND NOT EXISTS (SELECT 1 FROM notes d WHERE d.person_id = notes.person_id AND d.state = 'draft') ORDER BY nudge_at`, now)
 }
 
 func (s *Store) NotesInState(state string) ([]Note, error) {

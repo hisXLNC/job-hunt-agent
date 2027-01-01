@@ -69,7 +69,12 @@ func (e *Engine) claudeBack() {
 // SigningIn is called when the person opens Claude's sign-in, SignedIn when
 // Claude Code says it is signed in.
 func (e *Engine) SigningIn() { e.meter.WakeSoon(90 * time.Second) }
-func (e *Engine) SignedIn()  { e.meter.WakeSoon(0) }
+func (e *Engine) SignedIn() {
+	if out, _ := e.meter.SignInNeeded(); out && e.LLM().Engine == "claude-code" {
+		e.meter.Fresh()
+		e.claudeBack()
+	}
+}
 
 // callsLimit is the most requests to Claude in a day; 0 for no limit.
 func (set LLMSettings) callsLimit() int {

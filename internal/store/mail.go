@@ -62,6 +62,9 @@ func (s *Store) MailSeen(msgID string) bool {
 	if s.Count(`SELECT COUNT(*) FROM mails WHERE msg_id = ?`, msgID) > 0 {
 		return true
 	}
+	if strings.HasPrefix(msgID, "paste:") {
+		return false // no inbox brings it back: pasted again, it is wanted again
+	}
 	var gone []string
 	s.Get(mailGoneKey, &gone)
 	return slices.Contains(gone, msgID)

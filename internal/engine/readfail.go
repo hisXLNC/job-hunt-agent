@@ -132,7 +132,8 @@ func (e *Engine) readFailed(id int64, why error) {
 		f.N, f.At = f.N+1, now.Unix()
 	}
 	if f.N <= len(readWaits) {
-		f.Until = now.Add(readWaits[f.N-1]).Unix()
+		// None is counted yet for a role that only waited for its text until now.
+		f.Until = now.Add(readWaits[max(f.N, 1)-1]).Unix()
 		if all.N > 0 {
 			f.Until = now.Add(readWaits[0]).Unix() // the rest of all reading is the wait
 		}

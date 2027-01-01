@@ -1,4 +1,4 @@
-import { html, api, post, put, toast, app } from '../app.js';
+import { html, api, post, put, toast, app, redraw } from '../app.js';
 import { oldCard, oldActions } from '../old.js';
 import { claudeCode, claudeActs } from '../claudecode.js';
 
@@ -65,7 +65,8 @@ export default {
       const file = el.files[0];
       if (!file) return false;
       document.getElementById('cvrow').innerHTML = '<span class="spin"></span><span class="s">Reading your CV. This takes about a minute.</span>';
-      await api('cvs?name=' + encodeURIComponent(file.name), { method: 'POST', raw: file });
+      try { await api('cvs?name=' + encodeURIComponent(file.name), { method: 'POST', raw: file }); }
+      catch (e) { redraw(); throw e; }   // the button to choose another file comes back
     },
     async finish({ f, data }) {
       const p = data.y.profile;

@@ -379,7 +379,10 @@ func icsTime(p icsProp, loc *time.Location) (time.Time, bool, bool) {
 	}
 	zone := loc
 	if id := p.params["TZID"]; id != "" {
-		if l := zoneNamed(id); l != nil {
+		// A name the time zone list has goes first: "EST" there has no summer time.
+		if l, err := time.LoadLocation(id); err == nil && id != "Local" {
+			zone = l
+		} else if l := zoneNamed(id); l != nil {
 			zone = l
 		}
 	}

@@ -1347,7 +1347,7 @@ func (s *Server) Handler() http.Handler {
 		f := store.MailFilter{State: q.Get("state"), Limit: size, Offset: (page - 1) * size}
 		if v := q.Get("kind"); v != "" {
 			f.Kinds = strings.Split(v, ",")
-		} else {
+		} else if f.State != "new" { // what waits for the person is shown whatever it is: a doubtful one is of no kind
 			f.Kinds = []string{"interview", "assessment", "question", "offer", "rejection", "receipt", "person"}
 		}
 		mails, total, err := st.Mails(f)
@@ -1405,23 +1405,24 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/talks", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		now := e.Now()
 		from := int64(qInt(r, "from", int(now.Add(-2*time.Hour).Unix())))
-		to := int64(qInt(r, "to", int(now.AddDate(0, 3, 0).Unix())))
+		to := int64(qInt(r, "to", int(now.AddDate(1, 0, 0).Unix())))
 		up, err := st.Talks(from, to)
-		past, _ := st.Talks(now.AddDate(0, -3, 0).Unix(), from)
+		past, _ := st.Talks(0, from)
 		for i, j := 0, len(past)-1; i < j; i, j = i+1, j-1 {
 			past[i], past[j] = past[j], past[i]
 		}
-		if len(past) > 6 {
+		behind := len(past)
+		if behind > 6 && r.URL.Query().Get("past") != "all" {
 			past = past[:6]
 		}
-		return map[string]any{"upcoming": up, "past": past}, err
+		return map[string]any{"upcoming": up, "past": past, "behind": behind}, err
 	})
 	h("POST /api/talks", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var t store.Talk
 		if err := read(r, &t); err != nil {
 			return nil, err
 		}
-		t.ID, t.Link = 0, safeLink(t.Link)
+		t.ID, t.Link = 0, linkOrPlace(t.Link)
 		id, err := e.AddTalk(t)
 		if err == nil {
 			e.GoogleSoon()
@@ -1491,7 +1492,7 @@ func (s *Server) Handler() http.Handler {
 			t.Kind = *in.Kind
 		}
 		if in.Link != nil {
-			t.Link = safeLink(*in.Link)
+			t.Link = linkOrPlace(*in.Link)
 		}
 		if in.Notes != nil {
 			t.Notes = *in.Notes
@@ -2361,6 +2362,24 @@ func safeLink(s string) string {
 	return s
 }
 
+// linkOrPlace is where a conversation is: a web address, or a place in plain
+// words ("307 Maple Street, second floor"). Any other kind of address is neither.
+func linkOrPlace(s string) string {
+	if u := safeLink(s); u != "" {
+		return u
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	if strings.Contains(s, "://") || notPlaceRe.MatchString(s) {
+		return ""
+	}
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return s
+}
+
+var notPlaceRe = regexp.MustCompile(`(?i)^(?:javascript|data|vbscript|file|blob):`)
+
 // clipAsk keeps what the person asked for to a few sentences.
 func clipAsk(s string) string {
 	r := []rune(strings.TrimSpace(s))
@@ -2451,14 +2470,15 @@ func (s *Server) state() State {
 	pending := s.pending.KeyHash != ""
 	s.mu.Unlock()
 	qs, _ := st.OpenQuestions()
+	due, _ := st.NotesDue(now.Unix())
 	return State{
 		SetupDone: p.SetupDone, Name: p.Name, City: p.City, Moving: moving, Days: days, Claude: e.Claude(), Status: e.Status(), ExtPending: pending, DoorAsk: s.doorCode(), Version: Version, Update: e.NewerVersion(), CanInstall: e.CanInstall(), AutoUpdate: e.AutoUpdate(), Checked: e.UpdateChecked(), WhatsNew: s.whatsNew(), Theme: e.Theme(), Notices: e.UnreadNotices(), Other: e.OtherComputer(),
 		MailCan: mailCan(e.MailSet()), Look: e.Look(),
 		Counts: map[string]int{
-			"ready":     counts["ready"],
+			"ready":     st.ReadyNow(now.Unix()),
 			"fresh":     st.Count(`SELECT COUNT(*) FROM roles WHERE closed = '' AND stage IN ('found','ready') AND fit >= 0 AND CASE WHEN posted_at > 0 THEN posted_at ELSE first_seen_at END > ?`, now.Add(-freshFor).Unix()),
 			"roles":     counts["found"] + counts["ready"] + counts["applied"] + counts["reply"] + counts["interview"] + counts["offer"],
-			"people":    st.Count(`SELECT COUNT(*) FROM notes WHERE state = 'draft'`) + st.Count(`SELECT COUNT(*) FROM notes WHERE state = 'sent' AND nudge_at > 0 AND nudge_at <= ?`, now.Unix()),
+			"people":    st.Count(`SELECT COUNT(*) FROM notes WHERE state = 'draft'`) + len(due),
 			"mail":      st.Count(`SELECT COUNT(*) FROM mails WHERE state = 'new'`),
 			"talks":     st.CountTalks(now.Add(-time.Hour).Unix(), now.AddDate(0, 0, 7).Unix()),
 			"questions": len(qs),

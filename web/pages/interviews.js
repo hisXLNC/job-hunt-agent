@@ -19,6 +19,7 @@ function row(t, past) {
 
 const ICS_TIP = 'Downloads a calendar file for this one. Open it and your calendar program adds it, with a reminder half an hour before.';
 let adding = false; // the Add a conversation form is open; kept so a redraw doesn't shut it
+let offered = 0;    // the time that form offers: worked out once when it opens, so a day already chosen stays
 // The button that opens the Add a conversation form. It lives on the Coming up card, which is always there.
 const addButton = open => html`<button class="btn sm" data-act="showadd" aria-expanded="${open ? 'true' : 'false'}" title="An interview, or a coffee with someone in your field. Job Hunt prepares you for it.">Add a conversation</button>`;
 
@@ -68,7 +69,7 @@ function addForm(q, soon, open) {
     <label class="field">What is it<select name="kind">${Object.entries(KINDS).map(([k, v]) => html`<option value="${k}" ${(q.role && k === 'interview') || (!q.role && q.person && k === 'chat') ? 'selected' : ''}>${v}</option>`)}</select></label>
     <label class="field">Title<input type="text" name="title" placeholder="Coffee with Leila"></label>
     <div class="grid2"><label class="field">When<input type="datetime-local" name="at" value="${local(soon / 1000)}" required></label><label class="field">Minutes<input type="number" name="minutes" value="30" min="10" max="480"></label></div>
-    <label class="field">Link or place<input type="url" name="link" placeholder="https://"></label>
+    <label class="field">Link or place<input type="text" name="link" maxlength="200" placeholder="https://… or an address"></label>
     <input type="hidden" name="role_id" value="${q.role || ''}"><input type="hidden" name="person_id" value="${q.person || ''}">
     ${q.role || q.person ? html`<p class="xs m">This will be tied to the ${q.role ? 'role' : 'person'} you came from.</p>` : ''}
     <div class="row g2"><button class="btn sm p">Add and prepare me</button><button type="button" class="btn sm ghost" data-act="showadd">Close</button></div></form></div>`;
@@ -76,14 +77,14 @@ function addForm(q, soon, open) {
 
 function list(d, route) {
   const q = route.q;
-  const soon = new Date(Date.now() + 86400000); soon.setMinutes(0, 0, 0);
   // Coming from a role, a person or a reply, the form is already open and tied to it.
   const open = adding || !!(q.role || q.person || q.mail);
+  if (!open || offered < Date.now()) offered = new Date(Date.now() + 86400000).setMinutes(0, 0, 0);
   return html`<div class="body"><div class="col g5">
-    ${addForm(q, soon, open)}
+    ${addForm(q, offered, open)}
     ${lookalikes(d.looks)}
     <div class="card"><div class="row"><h3 class="grow">Coming up</h3>${addButton(open)}</div>${d.upcoming?.length ? html`<div class="col g5 mt4">${d.upcoming.map(t => row(t))}</div>` : html`<p class="s m mt3">Nothing booked. A coffee with someone in your field counts: add it and Job Hunt prepares you for it.</p>`}</div>
-    ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col g5 mt4">${d.past.map(t => row(t, true))}</div></div>` : ''}
+    ${d.past?.length ? html`<div class="card"><h3>Behind you</h3><div class="col g5 mt4">${d.past.map(t => row(t, true))}</div>${d.behind > d.past.length ? html`<p class="s mt4"><a href="${with_(route, { past: 'all' })}">Show all ${d.behind}</a></p>` : ''}</div>` : ''}
   </div></div>`;
 }
 
@@ -91,7 +92,7 @@ function one(d) {
   const t = d.talk, p = t.prep && Object.keys(t.prep).length ? t.prep : null, link = safeUrl(t.link), past = t.at < Date.now() / 1000 - 3600;
   return html`<div class="body cols wide"><div class="col g5">
     <div class="card row g5">${tileDay(t.at, past)}<div class="grow"><div class="row wrap g3"><span class="chip blue">${KINDS[t.kind] || t.kind}</span><span class="s m">${when(t.at)} · ${past ? rel(t.at) : soon(t.at)} · ${t.minutes} min</span></div>
-      <h2 class="mt1" data-title>${t.title}</h2><div class="s m">${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}${t.role ? html` · ${t.role_id ? html`<a class="emp" href="#/roles/${t.role_id}">${t.role}</a>` : t.role}` : ''}</div></div>
+      <h2 class="mt1" data-title>${t.title}</h2><div class="s m">${t.person}${t.person && t.company ? ' · ' : ''}${employer(t.company, t.company_id)}${t.role ? html` · ${t.role_id ? html`<a class="emp" href="#/roles/${t.role_id}">${t.role}</a>` : t.role}` : ''}</div>${t.link && !link ? html`<div class="s">Where: ${t.link}</div>` : ''}</div>
       <div class="col g2">${link ? html`<a class="btn p" href="${link}" target="_blank" rel="noopener noreferrer">Join</a>` : ''}${d.in_google ? html`<span class="chip good" title="Job Hunt keeps this in your Google Calendar, with a prep block before it. Move or delete it there and it changes here too.">In Google Calendar</span>` : d.google && !past ? html`<a class="btn sm" href="${d.google}" target="_blank" rel="noopener noreferrer" title="Opens Google Calendar with this conversation filled in. Press Save there.">Add to Google Calendar</a>` : ''}<a class="btn sm" href="/api/talks/${t.id}/invite.ics" title="${ICS_TIP}">Calendar file</a></div></div>
     ${d.clash && !past ? html`<div class="card row" style="border-color:var(--warn);background:var(--warn-soft)"><div class="grow"><h4>This lands on something in your calendar</h4><p class="s">${d.clash.title || 'An entry'} · ${d.clash.all_day ? 'all day' : html`${when(d.clash.start)} until ${clock(d.clash.end)}`}. Move one of them, or ask for another time.</p></div></div>` : ''}
     ${past ? after(d) : ''}
@@ -110,7 +111,7 @@ function one(d) {
       <form data-act="notes" class="col mt3 g3"><textarea name="notes" rows="8" aria-label="Your notes">${t.notes}</textarea><button class="btn sm" style="align-self:flex-end">Save notes</button></form></div>
     <div class="card"><h4>Change it</h4><form data-act="edit" class="col mt3 g3"><label class="field">Title<input type="text" name="title" value="${t.title}"></label>
       <div class="grid2"><label class="field">When<input type="datetime-local" name="at" value="${local(t.at)}"></label><label class="field">Minutes<input type="number" name="minutes" value="${t.minutes}" min="10" max="480"></label></div>
-      <label class="field">Link<input type="url" name="link" value="${t.link}"></label>
+      <label class="field">Link or place<input type="text" name="link" maxlength="200" value="${t.link}"></label>
       <div class="row"><button class="btn sm">Save</button>${p ? html`<button type="button" class="btn sm" data-act="prep">Prepare again</button>` : ''}<span class="grow"></span><button type="button" class="btn sm danger" data-act="remove" data-confirm="Remove this conversation?">Remove</button></div></form></div>
     ${t.person_id ? html`<a class="btn" href="#/people/${t.person_id}">Open ${t.person}</a>` : ''}${t.role_id ? html`<a class="btn" href="#/roles/${t.role_id}">Open the role</a>` : ''}
   </div></div>`;
@@ -140,7 +141,7 @@ export default {
   load(route) {
     if (route.parts[1]) return api('talks/' + route.parts[1]);
     if (route.q.view === 'month') { location.replace('#/calendar' + (route.q.m ? '?m=' + route.q.m : '')); return new Promise(() => {}); }
-    return Promise.all([api('talks'), api('google/lookalikes').catch(() => null)]).then(([t, g]) => ({ ...t, looks: g?.lookalikes || [] }));
+    return Promise.all([api('talks' + (route.q.past === 'all' ? '?past=all' : '')), api('google/lookalikes').catch(() => null)]).then(([t, g]) => ({ ...t, looks: g?.lookalikes || [] }));
   },
   view: (d, route) => route.parts[1] ? one(d) : list(d, route),
   actions: {
@@ -158,8 +159,8 @@ export default {
     async add({ f }) {
       const at = ts(f.at);
       if (!at) throw new Error('Choose when it is.');
-      adding = false;
       const r = await post('talks', { kind: f.kind, title: f.title.trim(), at, minutes: +f.minutes || 30, link: f.link, role_id: +f.role_id || 0, person_id: +f.person_id || 0 });
+      adding = false; offered = 0;
       location.hash = `#/interviews/${r.id}`;
       return false;
     },

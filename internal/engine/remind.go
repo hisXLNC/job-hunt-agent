@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -124,7 +125,7 @@ func (e *Engine) remind(now time.Time) {
 			if !ok {
 				continue
 			}
-			left := int(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, now.Location()).Sub(midnight).Hours() / 24)
+			left := int(math.Round(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, now.Location()).Sub(midnight).Hours() / 24)) // a day can have 23 hours
 			if left < 0 || left > 2 || !e.saidOnce(fmt.Sprintf("closes:%d", r.ID)) {
 				continue
 			}
@@ -148,7 +149,6 @@ func (e *Engine) remind(now time.Time) {
 func (e *Engine) morning(now time.Time) (title, text string) {
 	p := e.S.Profile()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	counts, _ := e.S.RoleCounts()
 	var parts []string
 	talks, _ := e.S.Talks(now.Unix(), midnight.Add(24*time.Hour).Unix())
 	for _, t := range talks {
@@ -157,7 +157,7 @@ func (e *Engine) morning(now time.Time) (title, text string) {
 	if _, n, _ := e.S.Mails(store.MailFilter{State: "new", Limit: 1}); n > 0 {
 		parts = append(parts, countWord(n, "reply")+" to answer")
 	}
-	if n := counts["ready"]; n > 0 {
+	if n := e.S.ReadyNow(now.Unix()); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d ready to send", n))
 	}
 	due, _ := e.S.NotesDue(now.Unix())

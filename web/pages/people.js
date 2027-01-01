@@ -89,8 +89,9 @@ function one(d) {
         <div class="row wrap">
           ${n.state === 'draft' ? html`<button type="button" class="btn p" data-act="copyopen" data-url="${url}">Copy${url ? ' and open their profile' : ''}</button><button type="button" class="btn" data-act="sent" data-id="${n.id}">I sent it</button>${n.channel === 'email' ? outButtons('note', n.id) : ''}` : ''}
           ${n.state === 'sent' ? html`<button type="button" class="btn p" data-act="replied" data-id="${n.id}">They answered</button><button type="button" class="btn" data-act="nudge" data-busy="Writing…">Write a follow-up</button><button type="button" class="btn" data-act="quiet" data-id="${n.id}">Let it go</button>` : ''}
+          ${n.state === 'quiet' ? html`<button type="button" class="btn" data-act="nudge" data-busy="Writing…">Write a follow-up</button>` : ''}
           ${n.state === 'replied' ? html`<button type="button" class="btn" data-act="thanks" data-busy="Writing…">Write a thank-you</button><a class="btn" href="#/interviews?person=${p.id}">Book a conversation</a>` : ''}
-          <span class="grow"></span><button class="btn sm">Save changes</button><button type="button" class="btn sm" data-act="again" data-busy="Writing…">Write it again</button></div></form></div>`
+          <span class="grow"></span><button class="btn sm">Save changes</button>${n.state === 'draft' ? html`<button type="button" class="btn sm" data-act="again" data-busy="Writing…">Write it again</button>` : ''}</div></form></div>`
       : html`<div class="card row"><div class="grow"><h4>No note yet</h4><p class="s m">Job Hunt writes a short, specific note with one clear ask. You read it and send it.</p></div><button class="btn p" data-act="again" data-busy="Writing…">Write a note</button></div>`}
     ${d.notes?.length > 1 ? html`<div class="card"><h4>Earlier notes</h4><div class="col mt4 g4">${d.notes.slice(1).map(x => html`<div class="s"><span class="xs m">${rel(x.sent_at || x.created_at)} · ${x.state}</span><div class="quote pre">${x.body}</div></div>`)}</div></div>` : ''}
   </div>
@@ -137,7 +138,8 @@ export default {
     },
     save: ({ d, f }) => put(`notes/${d.id}`, { subject: f.subject || '', body: f.body }).then(() => toast('Saved')),
     async copyopen({ el, d }) { const form = el.closest('form'), body = form.querySelector('textarea').value; await put(`notes/${form.dataset.id}`, { subject: form.querySelector('[name=subject]')?.value || '', body }); await copy(body); if (d.url) window.open(d.url, '_blank', 'noopener'); },
-    sent: ({ d }) => post(`notes/${d.id}/sent`).then(() => toast('Noted. Job Hunt reminds you in a week if they are quiet.')),
+    // What went out is what is in the box, saved or not.
+    async sent({ el, d }) { const form = el.closest('form'), body = form?.querySelector('textarea').value || ''; if (body.trim()) await put(`notes/${d.id}`, { subject: form.querySelector('[name=subject]')?.value || '', body }); await post(`notes/${d.id}/sent`); toast('Noted. Job Hunt reminds you in a week if they are quiet.'); },
     replied: ({ d }) => post(`notes/${d.id}/replied`).then(() => toast('One more person who knows you')),
     quiet: ({ d }) => post(`notes/${d.id}/quiet`),
     again: ({ route }) => post(`people/${route.parts[1]}/note`, {}),

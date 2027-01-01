@@ -224,6 +224,7 @@ func (e *Engine) Today() Brief {
 
 	// Headline figures.
 	counts, _ := e.S.RoleCounts()
+	counts["ready"] = e.S.ReadyNow(now.Unix())
 	weekAgo := weekStart(now).Unix() // weeks run Monday to Sunday, as on Progress
 	appliedWeek := e.S.Count(`SELECT COUNT(*) FROM roles WHERE applied_at >= ?`, weekAgo)
 	early := e.S.Count(`SELECT COUNT(*) FROM roles WHERE applied_at >= ? AND applied_at - CASE WHEN posted_at > 0 THEN posted_at ELSE first_seen_at END < 86400`, weekAgo)

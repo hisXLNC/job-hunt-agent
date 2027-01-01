@@ -103,6 +103,9 @@ func (c *Client) findApify(ctx context.Context, k Keys, qs []Query) ([]Posting, 
 	return posts, err
 }
 
+// askAgain is how long is waited after each answer missed in a row.
+var askAgain = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second}
+
 // runApify starts a scraper with this input, waits for it and hands back
 // what it saved, one item a posting. most is what it may charge. A run that stopped part-way gives an
 // error and what it had saved by then, which was paid for.
@@ -146,13 +149,19 @@ func (c *Client) runApify(ctx context.Context, token, most, actor string, in map
 		if err := c.keyedJSON(ctx, "GET", base+path, "api.apify.com/v2/actor-runs/…", headers, nil, &run); err != nil {
 			// The search is under way and paid for: one answer missed is asked for again.
 			var he *HTTPError
-			if missed++; missed > 4 || errors.As(err, &he) && he.Status < 500 && he.Status != 429 {
+			if missed++; missed > len(askAgain) || errors.As(err, &he) && he.Status < 500 && he.Status != 429 {
 				return nil, err
 			}
-			if err := c.pause(ctx, kindApify); err != nil {
+			wait := askAgain[missed-1]
+			if he != nil && he.Wait > 0 {
+				wait = min(he.Wait, time.Minute)
+			}
+			if err := c.rest(ctx, kindApify, wait); err != nil {
 				return nil, err
 			}
+			continue
 		}
+		missed = 0
 	}
 	var stopped error
 	if run.Data.Status != "SUCCEEDED" {

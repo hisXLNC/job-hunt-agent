@@ -210,6 +210,9 @@ func (e *Engine) InstallUpdate() error {
 		e.Report(ctx, 0, 3, "Downloading")
 		file, err := e.fetchInstaller(ctx, *u)
 		if err != nil {
+			if ctx.Err() == nil {
+				e.countUpdate(u.Version) // a file that fails its check would be fetched again every half hour
+			}
 			return fmt.Errorf("the update could not be downloaded: %w", err)
 		}
 		// Something may have started while the installer was coming down.

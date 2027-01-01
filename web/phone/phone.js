@@ -71,7 +71,7 @@ async function watch() {
   if (done.length) {
     toast('Finished: ' + done.join(', ').replace(/^./, c => c.toLowerCase()));
     // What it found or wrote is on the list now, unless the person is in the middle of typing.
-    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) show();
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !typed()) show();
   }
   if (jobs.length) workTimer = setTimeout(watch, 2000);
 }
@@ -274,12 +274,13 @@ function letterView(text) {
 
 async function role(id, stay) {
   const d = await get('roles/' + id), r = d.role, now = d.now;
+  if (!location.hash.endsWith('/' + id)) return stay; // another page was opened meanwhile
   top(r.title, lastList === 'people' || lastList === 'add' ? 'today' : lastList);
   nav(lastList === 'replies' ? 'replies' : listOf(lastList) === 'roles' ? 'roles' : 'today');
   const url = safeUrl(r.apply_url || r.url), ready = !!d.letter, later = !r.closed && r.later_until > now;
   const act = (name, body, done) => async ev => {
     const b = ev.currentTarget; b.disabled = true;
-    try { await post(`roles/${id}/${name}`, body); toast(done); await role(id); } catch (e) { fail(e); b.disabled = false; }
+    try { await keepNotes(); await post(`roles/${id}/${name}`, body); toast(done); await role(id, true); } catch (e) { fail(e); b.disabled = false; }
   };
   const workplace = r.workplace ? r.workplace[0].toUpperCase() + r.workplace.slice(1) : '';
   const facts = dots(tidyPlace(r.location), workplace, shortPay(r.pay));
@@ -310,7 +311,7 @@ async function role(id, stay) {
     const reading = el('div', { class: 'col' }, view, el('div', { class: 'two' },
       el('button', { class: 'btn', type: 'button', on: { click: () => { reading.hidden = true; editing.hidden = false; text.focus(); } } }, 'Edit the letter'), doing('Copy', () => copyText(view.textContent))));
     const editing = el('div', { class: 'col', hidden: true }, text, el('p', { class: 'm' }, 'Words between two asterisks print in bold; a line that starts with a dash is a bullet.'),
-      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/letter`, { text: text.value }); toast('Letter saved'); await role(id, true); }, 'btn p'),
+      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/letter`, { text: text.value }); text.value = text.defaultValue; toast('Letter saved'); await role(id, true); }, 'btn p'),
         el('button', { class: 'btn', type: 'button', on: { click: () => { text.value = text.defaultValue; editing.hidden = true; reading.hidden = false; } } }, 'Cancel')));
     kids.push(sec('Your letter'), el('div', { class: 'card col' }, reading, editing,
       ask(id, 'askletter', 'undoletter', d.letter_prev, 'What to change in the letter', 'Shorter, and lead with my project', 'Letter written again', 'The letter is as it was')));
@@ -319,11 +320,28 @@ async function role(id, stay) {
     el('p', { class: 's' }, `${(d.cv.doc.changes || []).filter(c => !c.off).length} changes to your CV for this role. Read them on your computer, or ask for something different here.`),
     ask(id, 'askcv', 'undocv', d.cv.doc.prev, 'What to change in the CV', 'Make more of the team I managed', 'CV tailored again', 'The CV changes are as they were')));
   const notes = el('textarea', { rows: 3, 'aria-label': 'Your notes on this role', placeholder: 'Who referred you, what the recruiter said…' }, d.my_notes || '');
-  kids.push(sec('Your notes'), el('div', { class: 'card col' }, notes, doing('Save notes', async () => { await post(`roles/${id}/notes`, { text: notes.value }); toast('Saved'); })));
+  // Notes not saved yet are saved by any button that draws the page again.
+  const keepNotes = async () => { if (notes.value === notes.defaultValue) return; await post(`roles/${id}/notes`, { text: notes.value }); notes.defaultValue = notes.value; };
+  kids.push(sec('Your notes'), el('div', { class: 'card col' }, notes, doing('Save notes', async () => { await keepNotes(); toast('Saved'); })));
   kids.push(el('p', { class: 'm mid' }, 'Filling the form for you happens in the side panel on your computer.'));
+  const was = stay ? unsaved() : new Map();
   page.replaceChildren(...kids);
+  putBack(was);
   nameOnce(page.querySelector('h2'));
   return stay;
+}
+
+// What is typed and not saved stays when the page is drawn again under it; the box it is in is opened again.
+const boxes = () => [...page.querySelectorAll('textarea, input')];
+const unsaved = () => new Map(boxes().filter(x => x.value !== x.defaultValue).map(x => [x.getAttribute('aria-label') + '|' + x.defaultValue, x.value]));
+function putBack(was) {
+  for (const x of boxes()) {
+    const v = was.get(x.getAttribute('aria-label') + '|' + x.defaultValue);
+    if (v === undefined) continue;
+    x.value = v;
+    const shut = x.closest('[hidden]');
+    if (shut) { shut.hidden = false; shut.previousElementSibling.hidden = true; }
+  }
 }
 
 // Asking Claude to change the letter or the CV, with a way back.
@@ -333,7 +351,7 @@ function ask(id, what, undo, prev, label, example, done, undone) {
     box, doing('Ask for this change', async b => {
       if (!box.value.trim()) { toast('Say what to change.'); return; }
       b.textContent = 'Writing…';
-      await post(`roles/${id}/${what}`, { ask: box.value.trim() }); toast(done); await role(id, true);
+      await post(`roles/${id}/${what}`, { ask: box.value.trim() }); toast(done); box.value = ''; await role(id, true);
     }),
     prev ? doing('Undo the last change' + (prev.ask ? `: "${prev.ask.slice(0, 40)}"` : ''), async () => { await post(`roles/${id}/${undo}`); toast(undone); await role(id, true); }, 'btn q') : '');
 }
@@ -346,8 +364,8 @@ function chasePart(id, d) {
   if (c?.body && !c.dropped_at) {
     const subj = el('input', { type: 'text', 'aria-label': 'Subject', value: c.subject || '' }), text = el('textarea', { rows: 8, 'aria-label': 'Your follow-up' }, c.body);
     return [sec('Your follow-up'), el('div', { class: 'card col' }, c.to ? el('div', { class: 's' }, 'To ' + dots(c.to, c.email)) : '', subj, text,
-      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); toast('Saved'); }), doing('Copy', () => copyText(text.value))),
-      el('div', { class: 'two' }, doing('I sent it', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); await post(`roles/${id}/chasesent`); toast('Noted'); await role(id, true); }, 'btn p'),
+      el('div', { class: 'two' }, doing('Save', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); subj.defaultValue = subj.value; text.defaultValue = text.value; toast('Saved'); }), doing('Copy', () => copyText(text.value))),
+      el('div', { class: 'two' }, doing('I sent it', async () => { await post(`roles/${id}/chasesave`, { subject: subj.value, text: text.value }); await post(`roles/${id}/chasesent`); subj.defaultValue = subj.value; text.defaultValue = text.value; toast('Noted'); await role(id, true); }, 'btn p'),
         doing('Let it go', async () => { await post(`roles/${id}/chasedrop`); toast('No follow-up for this one'); await role(id, true); }, 'btn q')),
       el('p', { class: 'm' }, 'Job Hunt wrote it; you send it, from your own mail.'))];
   }
@@ -385,15 +403,15 @@ async function person(id, stay) {
   if (n) {
     const subj = n.channel === 'email' ? el('input', { type: 'text', 'aria-label': 'Subject', value: n.subject || '' }) : null;
     const body = el('textarea', { rows: n.channel === 'email' ? 9 : 6, 'aria-label': 'Your note' }, n.body);
-    const save = () => put(`notes/${n.id}`, { subject: subj?.value || '', body: body.value });
+    const save = async () => { await put(`notes/${n.id}`, { subject: subj?.value || '', body: body.value }); body.defaultValue = body.value; if (subj) subj.defaultValue = subj.value; };
     const mark = (what, said) => async () => { await save(); await post(`notes/${n.id}/${what}`); toast(said); await person(id, true); };
     kids.push(sec(n.state === 'draft' ? 'Your note, a draft' : n.sent_at ? 'Your note, sent ' + ago(n.sent_at, now) : 'Your note'),
       el('div', { class: 'card col' }, el('p', { class: 'm' }, (n.channel === 'linkedin' ? 'For the LinkedIn connect box. ' : 'An email. ') + 'Nothing is sent until you send it yourself.'), subj || '', body,
         el('div', { class: 'two' }, doing('Save', async () => { await save(); toast('Saved'); }), doing('Copy', async () => { await save(); copyText(body.value); })),
         n.state === 'draft' ? doing('I sent it', mark('sent', 'Noted. A reminder comes in a week if they are quiet.'), 'btn p') : '',
         n.state === 'sent' ? el('div', { class: 'two' }, doing('They answered', mark('replied', 'One more person who knows you'), 'btn p'), doing('Let it go', mark('quiet', 'Let go'), 'btn q')) : '',
-        n.state === 'sent' ? doing('Write a follow-up', again('nudge')) : '', n.state === 'replied' ? doing('Write a thank-you', again('thanks')) : '',
-        doing('Write it again', again(''))));
+        n.state === 'sent' || n.state === 'quiet' ? doing('Write a follow-up', again('nudge')) : '', n.state === 'replied' ? doing('Write a thank-you', again('thanks')) : '',
+        n.state === 'draft' ? doing('Write it again', again('')) : ''));
   } else kids.push(doing('Write a note', again(''), 'btn p'));
   page.replaceChildren(...kids);
   nameOnce(page.querySelector('h2'));
@@ -513,7 +531,7 @@ async function interviews() {
   top('Interviews');
   nav('interviews');
   // "Join" stands out only on the day: a conversation next week is not something to press now.
-  const one = coming => t => { const link = coming && safeUrl(t.link), soon = t.at - now < 86400; return el('div', { class: 'col' }, el('div', {}, el('div', { class: 't' }, t.title), el('div', { class: 's' }, dots(t.person, t.company)), el('div', { class: 'm' }, dots(when(t.at), `${t.minutes} min`))),
+  const one = coming => t => { const link = coming && safeUrl(t.link), soon = t.at - now < 86400; return el('div', { class: 'col' }, el('div', {}, el('div', { class: 't' }, t.title), el('div', { class: 's' }, dots(t.person, t.company)), el('div', { class: 'm' }, dots(when(t.at), `${t.minutes} min`, coming && !safeUrl(t.link) ? t.link : ''))),
     link ? el('a', { class: soon ? 'btn p' : 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, soon ? 'Join' : 'Open the meeting link') : ''); };
   const up = d.upcoming || [], past = (d.past || []).slice(0, 5);
   page.replaceChildren(up.length ? el('div', { class: 'card list' }, up.map(one(true))) : el('div', { class: 'empty' }, 'Nothing booked.'), ...(past.length ? [sec('Behind you'), el('div', { class: 'card list' }, past.map(one(false)))] : []));

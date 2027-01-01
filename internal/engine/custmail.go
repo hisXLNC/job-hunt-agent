@@ -73,8 +73,9 @@ func customerMail(fromName, fromAddr, subject string) bool {
 
 // quietMail says whether a message Claude couldn't be asked about can wait
 // without being shown: a machine sent it, and no word in it is about a job.
+// One whose text never came says nothing either way, so it is shown.
 func quietMail(m store.Mail) bool {
-	return m.PersonID == 0 && machineSent(m.FromAddr) && !domainIn(mailDomain(m.FromAddr), mailSenders) &&
+	return strings.TrimSpace(m.Body) != "" && m.PersonID == 0 && machineSent(m.FromAddr) && !domainIn(mailDomain(m.FromAddr), mailSenders) &&
 		!receiptRe.MatchString(m.Subject) && !jobWordRe.MatchString(mailWords(m.FromName, m.FromAddr, m.Subject, m.Body))
 }
 

@@ -82,10 +82,12 @@ type Engine struct {
 	mailDial func(ctx context.Context, host string) (net.Conn, error) // tests replace it
 	smtpDial func(ctx context.Context, host string) (net.Conn, error) // tests replace it
 
-	preparedNow atomic.Int32 // documents the search under way has written by itself
-	startWork   int64        // the newest activity in the data when the program started
-	srcMu       sync.Mutex   // the keys and the state of the searches that take one
-	failMu      sync.Mutex   // the book of roles that could not be read (readfail.go)
+	preparedNow atomic.Int32  // documents the search under way has written by itself
+	startWork   int64         // the newest activity in the data when the program started
+	srcMu       sync.Mutex    // the keys and the state of the searches that take one
+	failMu      sync.Mutex    // the book of roles that could not be read (readfail.go)
+	cvMu        sync.Mutex    // one CV file put in place of another at a time (cvs.go)
+	cvPicked    map[int64]int // how often a new file was picked for each CV
 
 	oldMu     sync.Mutex // one import from the old Job Hunt at a time
 	oldSeen   *OldLook   // the last look at the old data on this computer, kept a minute
@@ -171,8 +173,13 @@ func (e *Engine) LLM() LLMSettings {
 
 // SetLLM changes how Claude is reached.
 func (e *Engine) SetLLM(set LLMSettings) error {
+	was := e.LLM()
 	if err := e.S.Set("llm", set); err != nil {
 		return err
+	}
+	if out, _ := e.meter.SignInNeeded(); out && (was.Engine != set.Engine || was.Key != set.Key || was.CLI != set.CLI) {
+		e.meter.Fresh()
+		e.claudeBack()
 	}
 	e.meter.Wake()
 	e.readFresh()

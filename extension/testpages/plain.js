@@ -36,6 +36,17 @@ const trips = [
   ['https://careers.northwind.example/candidate/login', '', 'https://careers.northwind.example/jobs/tax-analyst', 'Northwind', true],
   ['https://careers.northwind.example/jobs/222/apply', '', 'https://careers.northwind.example/jobs/111', 'Northwind', false],
   ['https://news.example.com/', '', LI, 'Northwind', false],
+  // A word of an application's own pages inside a job's name, and the systems with a place of their own for the number.
+  ...['account-manager', 'customer-success-manager', 'application-support-analyst', 'form-designer'].map(x => [`https://careers.northwind.example/jobs/${x}`, '', 'https://careers.northwind.example/jobs/tax-analyst', 'Northwind', false]),
+  ['https://careers.northwind.example/o/account-manager', '', 'https://careers.northwind.example/o/tax-analyst', 'Northwind', false],
+  ['https://careers.northwind.example/apply-now', '', 'https://careers.northwind.example/jobs/tax-analyst', 'Northwind', true],
+  ['https://northwind.bamboohr.com/careers/46', '', 'https://northwind.bamboohr.com/careers/45', 'Northwind', false],
+  ['https://northwind.bamboohr.com/careers/45/apply', '', 'https://northwind.bamboohr.com/careers/45', 'Northwind', true],
+  ['https://apply.workable.com/northwind/j/0BBBBBBBBB/', '', 'https://apply.workable.com/northwind/j/0AAAAAAAAA/', 'Northwind', false],
+  ['https://apply.workable.com/northwind/j/0AAAAAAAAA/apply/', '', 'https://apply.workable.com/northwind/j/0AAAAAAAAA/', 'Northwind', true],
+  ['https://jobs.smartrecruiters.com/Northwind/743999222222222-cook', '', 'https://jobs.smartrecruiters.com/Northwind/743999111111111-tax-analyst', 'Northwind', false],
+  ['https://jobs.jobvite.com/northwind/job/oBBBB222', '', 'https://jobs.jobvite.com/northwind/job/oAAAA111', 'Northwind', false],
+  ['https://talent.northwind.example/jobs/tax-analyst/apply', '', 'https://talent.northwind.example/jobs/tax-analyst', 'Northwind', true],
 ];
 for (const [now, title, url, company, want] of trips) is(`${now} after ${url}`, !!sameTrip(now, title, { url }, company), want);
 // From LinkedIn to the employer's form, and then to another of its jobs.
@@ -43,6 +54,19 @@ const first = sameTrip(GH, '', { url: LI }, 'Northwind');
 is('the form is remembered', first, { form: 'greenhouse.io|number|5550001' });
 is('its own next page', !!sameTrip(GH + '/confirmation', '', { url: LI, form: first.form }, 'Northwind'), true);
 is('another job of the same employer', sameTrip('https://job-boards.greenhouse.io/northwind/jobs/5550002', '', { url: LI, form: first.form }, 'Northwind'), null);
+
+// ---- the form just filled: the Submit card stays with it, and only with it
+// readyHere is taken out of panel.js as it is, for the panel itself needs a browser.
+const src = require('fs').readFileSync(path.join(__dirname, '..', 'panel.js'), 'utf8');
+const ready = {}, tab = { id: 7 }, page = { kind: 'role', role: { id: 3 }, url: '' };
+const readyHere = new Function('ready', 'tab', 'page', 'sameTrip', /function readyHere[\s\S]*?\n}/.exec(src)[0] + '; return readyHere;')(ready, tab, page, sameTrip);
+for (const [filled, now, want] of [
+  [GH, GH, true], [GH, GH + '/confirmation', true], [GH, 'https://job-boards.greenhouse.io/northwind/jobs/5550002', false],
+  ['https://jobs.northwind.example/f?x=1', 'https://jobs.northwind.example/f?x=1', true], [GH, 'https://news.example.com/', false]]) {
+  ready[7] = { at: Date.now(), role: 3, url: filled };
+  page.url = now;
+  is(`the Submit card on ${now} after filling ${filled}`, !!readyHere(7), want);
+}
 
 // ---- what goes in a field
 const f = (label, x) => ({ label, name: '', auto: '', section: '', kind: 'text', type: 'text', ...x });

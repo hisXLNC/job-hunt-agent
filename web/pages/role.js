@@ -351,10 +351,10 @@ export default {
     read: ({ route }) => post(`roles/${route.parts[1]}/read`),
     applied: ({ route }) => post(`roles/${route.parts[1]}/applied`).then(() => toast('Marked as applied', false, () => post(`roles/${route.parts[1]}/unapply`))),
     unapply: ({ route }) => post(`roles/${route.parts[1]}/unapply`).then(() => toast('Put back. It is no longer counted as applied.')),
-    async no({ route, value, data }) {
+    async no({ el, route, value, data }) {
       if (!value) return false;
       const id = route.parts[1], mute = value === 'mute';
-      if (mute && !confirm(`Never show roles at ${data.role.company} again? Roles you already applied to or prepared stay. You can undo this on the employer's page.`)) return false;
+      if (mute && !confirm(`Never show roles at ${data.role.company} again? Roles you already applied to or prepared stay. You can undo this on the employer's page.`)) { el.value = ''; return false; }
       await post(`roles/${id}/no`, { why: mute ? 'Not this employer' : value === 'No reason' ? '' : value, mute });
       toast(mute ? `You won't be shown ${data.role.company} again` : 'It won\'t be shown again', false, mute ? undefined : () => post(`roles/${id}/reopen`)); location.hash = '#/roles'; return false;
     },
@@ -382,7 +382,7 @@ export default {
       location.href = `mailto:${mailAddr(el.form.to?.value.trim() || data.chase?.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
       toast('Opened in your mail. Press "I sent it" once it has gone.');
     },
-    chasesent: ({ route }) => post(`roles/${route.parts[1]}/chasesent`).then(() => toast('Noted in this role\'s history')),
+    async chasesent({ route, el }) { if (el.form?.text.value.trim()) await post(`roles/${route.parts[1]}/chasesave`, { subject: el.form.subject.value, text: el.form.text.value }); await post(`roles/${route.parts[1]}/chasesent`); toast('Noted in this role\'s history'); },
     chasedrop: ({ route }) => post(`roles/${route.parts[1]}/chasedrop`),
     reopen: ({ route }) => post(`roles/${route.parts[1]}/reopen`),
     close: ({ route, d }) => post(`roles/${route.parts[1]}/close`, { stage: d.how }),

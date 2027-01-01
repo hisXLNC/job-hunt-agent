@@ -328,6 +328,22 @@ func (c *Client) pause(ctx context.Context, kind string) error {
 	}
 }
 
+// rest waits this long before something is asked for again, or until ctx
+// ends. A test server is not waited for.
+func (c *Client) rest(ctx context.Context, kind string, d time.Duration) error {
+	if c.Base[kind] != "" {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
 // fetch performs one request and returns the body (at most maxBody bytes)
 // and the URL that finally answered, after redirects. A non-2xx answer is an
 // *HTTPError. There are no retries: a throttled caller must back off.
